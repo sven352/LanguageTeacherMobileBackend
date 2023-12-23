@@ -1,0 +1,48 @@
+import axios from "axios";
+import { User } from "../types/UserType";
+
+const API_URL = "http://localhost:8000/";
+
+class AuthService {
+  async login(username: string, password: string) {
+    try {
+      const formData = new URLSearchParams();
+      formData.append("username", username);
+      formData.append("password", password);
+
+      const response = await axios.post(`${API_URL}login`, formData);
+
+      if (response.data.accessToken) {
+        localStorage.setItem("user", JSON.stringify(response.data));
+      }
+      return response.data;
+    } catch (error: any) {
+      console.error("Login error: ", error);
+      throw error;
+      //   return null;
+    }
+  }
+
+  logout(): void {
+    localStorage.removeItem("user");
+  }
+
+  async register(user: User): Promise<any> {
+    try {
+      const response = await axios.post(`${API_URL}register`, user);
+      return response.data;
+    } catch (error) {
+      console.error("Registration error: ", error);
+      throw error;
+    }
+  }
+
+  getCurrentUser(): User | null {
+    const userStr = localStorage.getItem("user");
+    if (userStr) return JSON.parse(userStr);
+
+    return null;
+  }
+}
+
+export default new AuthService();
