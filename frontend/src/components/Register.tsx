@@ -3,6 +3,7 @@ import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import AuthService from "../services/AuthService";
 import { User } from "../types/UserType";
+import { Link, Navigate } from "react-router-dom";
 
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
@@ -32,7 +33,8 @@ const Register: React.FC = () => {
   const handleRegister = async (formValues: User) => {
     try {
       const response = await AuthService.register(formValues);
-      setMessage(response.data.message);
+      console.log("response", response);
+      setMessage(`User created: ${response.username}`); // TODO: what is this?
       setSuccessful(true);
     } catch (error: any) {
       const resMessage =
@@ -91,6 +93,15 @@ const Register: React.FC = () => {
                     Sign Up
                   </button>
                 </div>
+              </div>
+            )}
+
+            {successful && (
+              <div className="form-group">
+                {/* Login Button */}
+                <Link to={"/login"} className="btn btn-primary btn-block">
+                  Login
+                </Link>
               </div>
             )}
 

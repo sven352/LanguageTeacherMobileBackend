@@ -13,7 +13,15 @@ class AuthService {
       const response = await axios.post(`${API_URL}login`, formData);
 
       if (response.data.accessToken) {
-        localStorage.setItem("user", JSON.stringify(response.data));
+        const User: User = {
+          id: response.data.id,
+          username: response.data.username,
+          email: response.data.email,
+          // password: response.data.password,
+          roles: response.data.roles,
+          accessToken: response.data.accessToken,
+        };
+        localStorage.setItem("user", JSON.stringify(User)); //JSON.stringify(response.data));
       }
       return response.data;
     } catch (error: any) {

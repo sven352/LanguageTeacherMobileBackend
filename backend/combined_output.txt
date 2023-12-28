@@ -1,0 +1,715 @@
+--- .env ---
+OPEN_AI_ORG=org-xwW6VeQanFDG830HLTlhmTJ9
+OPEN_AI_KEY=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
+ELEVEN_LABS_API_KEY=eef8ecd89c154f8296cbdfac67a5c098
+AZURE_SPEECH_API_KEY=c10f3be2af6746fe8a495891c93a7ed7
+POSTGRES_PASSWORD=postgres
+MONGODB_PASSWORD=tsiGq3IyDlK2nVVT
+MONGODB_USERNAME=svenwallau--- .gitignore ---
+venv
+.env
+__pycache__--- app/api/controllers/authController.js ---
+const { registerUser, loginUser } = require('../../services/authService');
+
+exports.register = async (req, res) => {
+    try {
+        const { username, email, password, role = 'user' } = req.body; // Adjust as per your frontend structure
+        const user = await registerUser({ username, email, password, role });
+        res.status(201).json({ id: user.id, username: user.username, email: user.email, role: user.role });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.login = async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const { user, token } = await loginUser({ username, password });
+        res.json({
+            accessToken: token,
+            token_type: "bearer",
+            roles: user.role,
+            id: user.id,
+            username: user.username,
+            email: user.email
+        });
+    } catch (error) {
+        res.status(401).json({ message: error.message });
+    }
+};
+--- app/api/controllers/chatController.js ---
+// Include necessary modules and services
+
+exports.resetConversation = async (req, res) => {
+    // Implement reset conversation logic
+};
+
+// Additional chat-related endpoints can be implemented here
+--- app/api/controllers/healthController.js ---
+
+exports.checkHealth = (req, res) => {
+    res.json({ response: "healthy" });
+};
+--- app/api/controllers/userController.js ---
+// Include necessary modules, e.g., user model
+
+exports.getUserDetails = async (req, res) => {
+    // Implement logic to get user details
+};
+
+// Other user-related endpoints can be added here
+--- app/api/routes/authRoutes.js ---
+const express = require('express');
+const router = express.Router();
+const authController = require('../controllers/authController');
+
+// Define specific routes for login and register
+router.post('/', authController.register); // For registering
+router.post('/', authController.login); // For login
+
+module.exports = router;
+--- app/api/routes/chatRoutes.js ---
+const express = require('express');
+const router = express.Router();
+const chatController = require('../controllers/chatController');
+
+router.get('/reset', chatController.resetConversation);
+
+module.exports = router;
+--- app/api/routes/healthRoutes.js ---
+const express = require('express');
+const router = express.Router();
+const healthController = require('../controllers/healthController');
+
+router.get('/health', healthController.checkHealth);
+
+module.exports = router;
+--- app/api/routes/userRoutes.js ---
+// Example: Protecting the user route
+const express = require('express');
+const router = express.Router();
+const userController = require('../controllers/userController');
+const verifyToken = require('../../utils/verifyToken');
+
+
+router.get('/user', verifyToken, userController.getUserDetails);
+
+module.exports = router;
+--- app/app.js ---
+const express = require('express');
+const app = express();
+const swaggerUi = require('swagger-ui-express');
+const swaggerJsdoc = require('swagger-jsdoc');
+
+const options = {
+  definition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'My API',
+      version: '1.0.0',
+    },
+  },
+  apis: ['./api/routes/*.js'], // Path to your route files
+};
+
+const swaggerSpec = swaggerJsdoc(options);
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Import routes
+const healthRoutes = require('./api/routes/healthRoutes');
+const authRoutes = require('./api/routes/authRoutes');
+const userRoutes = require('./api/routes/userRoutes');
+const chatRoutes = require('./api/routes/chatRoutes');
+
+// Middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Setting up routes
+app.use('/health', healthRoutes); // Adjusted path
+app.use('/login', authRoutes); // Adjusted path for login
+app.use('/register', authRoutes); // Adjusted path for register
+app.use('/user', userRoutes);
+app.use('/chat', chatRoutes);
+
+// Error handling and additional middleware
+
+// Start the server on port 8000
+const PORT = 8000;
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
+
+module.exports = app;
+
+--- app/combined_output_refactored_code.txt ---
+
+--- app.js ---
+
+const express = require('express');
+const app = express();
+
+// Import routes
+const healthRoutes = require('./api/routes/healthRoutes');
+const authRoutes = require('./api/routes/authRoutes');
+const userRoutes = require('./api/routes/userRoutes');
+const chatRoutes = require('./api/routes/chatRoutes');
+
+// Middleware for parsing JSON and urlencoded data
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Use the imported routes
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/user', userRoutes);
+app.use('/api/chat', chatRoutes);
+
+// Additional middleware like error handlers, logging, etc.
+
+// Start the server
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
+
+module.exports = app;
+
+--- api\controllers\authController.js ---
+
+const { registerUser, loginUser } = require('../../services/authService');
+
+exports.register = async (req, res) => {
+    try {
+        const { username, email, password, role = 'user' } = req.body; // Adjust as per your frontend structure
+        const user = await registerUser({ username, email, password, role });
+        res.status(201).json({ id: user.id, username: user.username, email: user.email, role: user.role });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.login = async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const { user, token } = await loginUser({ username, password });
+        res.json({
+            accessToken: token,
+            token_type: "bearer",
+            roles: user.role,
+            id: user.id,
+            username: user.username,
+            email: user.email
+        });
+    } catch (error) {
+        res.status(401).json({ message: error.message });
+    }
+};
+
+--- api\controllers\chatController.js ---
+
+// Include necessary modules and services
+
+exports.resetConversation = async (req, res) => {
+    // Implement reset conversation logic
+};
+
+// Additional chat-related endpoints can be implemented here
+
+--- api\controllers\healthController.js ---
+
+
+exports.checkHealth = (req, res) => {
+    res.json({ response: "healthy" });
+};
+
+--- api\controllers\userController.js ---
+
+// Include necessary modules, e.g., user model
+
+exports.getUserDetails = async (req, res) => {
+    // Implement logic to get user details
+};
+
+// Other user-related endpoints can be added here
+
+--- api\routes\authRoutesjs ---
+
+const express = require('express');
+const router = express.Router();
+const authController = require('../controllers/authController');
+
+// Define specific routes for login and register
+router.post('/', authController.register); // For registering
+router.post('/', authController.login); // For login
+
+module.exports = router;
+
+--- api\routes\chatRoutes.js ---
+
+const express = require('express');
+const router = express.Router();
+const chatController = require('../controllers/chatController');
+
+router.get('/reset', chatController.resetConversation);
+
+module.exports = router;
+
+--- api\routes\healthRoutes.js ---
+
+const express = require('express');
+const router = express.Router();
+const healthController = require('../controllers/healthController');
+
+router.get('/health', healthController.checkHealth);
+
+module.exports = router;
+
+--- api\routes\userRoutes.js ---
+
+// Example: Protecting the user route
+const express = require('express');
+const router = express.Router();
+const userController = require('../controllers/userController');
+const verifyToken = require('../utils/verifyToken');
+
+router.get('/user', verifyToken, userController.getUserDetails);
+
+module.exports = router;
+
+--- db\mongodbConnection.js ---
+
+
+--- db\postgresConnection.js ---
+
+const { Sequelize } = require('sequelize');
+
+const sequelize = new Sequelize('database', 'username', 'password', {
+  host: 'localhost',
+  dialect: 'postgres',
+});
+
+module.exports = sequelize;
+
+--- models\User.js ---
+
+// This is a Sequelize model example
+const { DataTypes } = require('sequelize');
+const sequelize = require('../db/postgresConnection');
+
+const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  username: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  email: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  hashed_password: DataTypes.STRING,
+  role: DataTypes.STRING
+});
+
+module.exports = User;
+
+--- services\authService.js ---
+
+const User = require('../models/User');
+const { hashPassword, verifyPassword, generateToken } = require('../utils/hashUtil');
+
+const registerUser = async ({ username, email, password, role }) => {
+    const hashedPassword = await hashPassword(password);
+    const newUser = await User.create({
+        username,
+        email,
+        hashed_password: hashedPassword,
+        role: 'user' // default role, adjust as necessary
+    });
+    return { id: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role };
+};
+
+const loginUser = async ({ username, password }) => {
+    const user = await User.findOne({ where: { username } });
+    if (!user) {
+        throw new Error('User not found');
+    }
+    const isPasswordValid = await verifyPassword(password, user.hashed_password);
+    if (!isPasswordValid) {
+        throw new Error('Invalid password');
+    }
+    const token = generateToken(user);
+    return { user: { id: user.id, username: user.username, email: user.email, role: user.role }, token };
+};
+
+module.exports = { registerUser, loginUser };
+
+
+--- services\chatService.js ---
+
+
+--- utils\errorHandling.js ---
+
+const errorHandler = (err, req, res, next) => {
+    console.error(err);
+    res.status(500).send({ error: 'An internal error occurred' });
+};
+
+module.exports = errorHandler;
+
+--- utils\hashUtil.js ---
+
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+
+const hashPassword = async (password) => {
+    return await bcrypt.hash(password, 10);
+};
+
+const verifyPassword = async (password, hashedPassword) => {
+  return bcrypt.compare(password, hashedPassword);
+};
+const generateToken = (user) => {
+    return jwt.sign(
+        { id: user.id, username: user.username, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+    );
+};
+
+module.exports = {
+    hashPassword,
+    verifyPassword,
+    generateToken
+};
+
+--- utils\veryfyToken.js ---
+
+
+const jwt = require('jsonwebtoken');
+
+// Middleware for Token Verification
+const verifyToken = (req, res, next) => {
+    const token = req.headers.authorization?.split(' ')[1]; // Assumes Bearer token
+    if (!token) {
+        return res.status(403).json({ message: "A token is required for authentication" });
+    }
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+    } catch (err) {
+        return res.status(401).json({ message: "Invalid Token" });
+    }
+    return next();
+};
+
+module.exports = verifyToken;
+
+--- websockets\websocketServer.js ---
+
+const WebSocket = require('ws');
+
+const initWebSocketServer = (server) => {
+    const wss = new WebSocket.Server({ server });
+    
+    wss.on('connection', (ws) => {
+        console.log('WebSocket connection established');
+
+        ws.on('message', (message) => {
+            // Handle incoming messages
+        });
+
+        ws.on('close', () => {
+            // Handle connection close
+        });
+    });
+};
+
+module.exports = initWebSocketServer;
+--- app/compbine_file_content.ps1 ---
+# Define the output file
+$outputFile = "combined_output_refactored_code.txt"
+
+# Get the full path of the script itself
+$scriptPath = $MyInvocation.MyCommand.Definition
+
+# Clear the content of the output file if it already exists
+if (Test-Path $outputFile) {
+    Clear-Content $outputFile
+}
+
+# Function to recursively get all files excluding node_modules and the script file
+function Get-FilesRecursively {
+    param (
+        [string]$Path
+    )
+
+    Get-ChildItem -Path $Path -Recurse -File | Where-Object { -not ($_.FullName -match "\\node_modules\\") -and $_.FullName -ne $scriptPath }
+}
+
+# Get all files from the current directory, excluding node_modules and the script file
+$files = Get-FilesRecursively -Path "."
+
+# Loop through each file and append its content to the output file
+foreach ($file in $files) {
+    # Write the relative path and file name to the output file
+    $relativePath = $file.FullName.Substring((Get-Location).Path.Length + 1)
+    Write-Host "Processing file: $relativePath"
+    Add-Content -Path $outputFile -Value "`n--- $relativePath ---`n"
+
+    # Append the file content to the output file
+    Get-Content $file.FullName | Add-Content -Path $outputFile
+}
+
+Write-Host "All files have been combined into $outputFile"
+--- app/db/mongodbConnection.js ---
+--- app/db/postgresConnection.js ---
+const { Sequelize } = require('sequelize');
+
+const sequelize = new Sequelize('database', 'username', 'password', {
+  host: 'localhost',
+  dialect: 'postgres',
+});
+
+module.exports = sequelize;
+--- app/models/User.js ---
+// This is a Sequelize model example
+const { DataTypes } = require('sequelize');
+const sequelize = require('../db/postgresConnection');
+
+const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  username: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  email: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  hashed_password: DataTypes.STRING,
+  role: DataTypes.STRING
+});
+
+module.exports = User;
+--- app/services/authService.js ---
+const User = require('../models/User');
+const { hashPassword, verifyPassword, generateToken } = require('../utils/hashUtil');
+
+const registerUser = async ({ username, email, password, role }) => {
+    const hashedPassword = await hashPassword(password);
+    const newUser = await User.create({
+        username,
+        email,
+        hashed_password: hashedPassword,
+        role: 'user' // default role, adjust as necessary
+    });
+    return { id: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role };
+};
+
+const loginUser = async ({ username, password }) => {
+    const user = await User.findOne({ where: { username } });
+    if (!user) {
+        throw new Error('User not found');
+    }
+    const isPasswordValid = await verifyPassword(password, user.hashed_password);
+    if (!isPasswordValid) {
+        throw new Error('Invalid password');
+    }
+    const token = generateToken(user);
+    return { user: { id: user.id, username: user.username, email: user.email, role: user.role }, token };
+};
+
+module.exports = { registerUser, loginUser };
+
+--- app/services/chatService.js ---
+--- app/utils/errorHandling.js ---
+const errorHandler = (err, req, res, next) => {
+    console.error(err);
+    res.status(500).send({ error: 'An internal error occurred' });
+};
+
+module.exports = errorHandler;
+--- app/utils/hashUtil.js ---
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+
+const hashPassword = async (password) => {
+    return await bcrypt.hash(password, 10);
+};
+
+const verifyPassword = async (password, hashedPassword) => {
+  return bcrypt.compare(password, hashedPassword);
+};
+const generateToken = (user) => {
+    return jwt.sign(
+        { id: user.id, username: user.username, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+    );
+};
+
+module.exports = {
+    hashPassword,
+    verifyPassword,
+    generateToken
+};
+--- app/utils/verifyToken.js ---
+
+const jwt = require('jsonwebtoken');
+
+// Middleware for Token Verification
+const verifyToken = (req, res, next) => {
+    const token = req.headers.authorization?.split(' ')[1]; // Assumes Bearer token
+    if (!token) {
+        return res.status(403).json({ message: "A token is required for authentication" });
+    }
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+    } catch (err) {
+        return res.status(401).json({ message: "Invalid Token" });
+    }
+    return next();
+};
+
+module.exports = verifyToken;
+--- app/websockets/websocketServer.js ---
+const WebSocket = require('ws');
+
+const initWebSocketServer = (server) => {
+    const wss = new WebSocket.Server({ server });
+    
+    wss.on('connection', (ws) => {
+        console.log('WebSocket connection established');
+
+        ws.on('message', (message) => {
+            // Handle incoming messages
+        });
+
+        ws.on('close', () => {
+            // Handle connection close
+        });
+    });
+};
+
+module.exports = initWebSocketServer;
+--- combined_files.sh ---
+#!/bin/bash
+
+# Define the output file
+outputFile="combined_output.txt"
+
+# Clear the content of the output file if it already exists
+> "$outputFile"
+
+# Find all files, excluding node_modules and venv directories, and process them
+while IFS= read -r -d '' file; do
+    # Write the relative path and file name to the output file
+    relativePath="${file#./}"
+    echo "--- $relativePath ---" >> "$outputFile"
+    
+    # Append the file content to the output file
+    cat "$file" >> "$outputFile"
+done < <(find . -type f -not -path '*/node_modules/*' -not -path '*/venv/*' -not -name 'package.json' -not -name 'package-lock.json' -print0)
+
+
+echo "All files have been combined into $outputFile"
+--- combined_output.txt ---
+--- config/swagger.yaml ---
+openapi: 3.0.0
+info:
+  title: Sample API
+  description: API for testing auth endpoints
+  version: "1.0.0"
+servers:
+  - url: http://localhost:3000/api
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+                role:
+                  type: string
+      responses:
+        '201':
+          description: Successfully registered
+  /auth/login:
+    post:
+      summary: Login a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successfully logged in
+--- main.py ---
+# main.py
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.websockets.socket import ChatSocketManager
+
+app = FastAPI()
+
+
+# CORS - Origins
+origins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:4173",
+    "http://localhost:3000",
+]
+
+# CORS - Middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# connect to database
+
+
+chat_socket_manager = ChatSocketManager(app)
+chat_socket_manager.register_events()
+
+# Mount routes
+# app.include_router(route1_router, prefix="/api")
+
+# Attach Socket.IO
+# socket_manager.attach(app)
+
+
+@app.get("/")
+async def read_root():
+    return {"message": "Welcome to the FastAPI application!"}

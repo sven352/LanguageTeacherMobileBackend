@@ -1,0 +1,290 @@
+
+
+
+
+--- app.js ---
+
+const express = require('express');
+const app = express();
+
+// Import routes
+const healthRoutes = require('./api/routes/healthRoutes');
+const authRoutes = require('./api/routes/authRoutes');
+const userRoutes = require('./api/routes/userRoutes');
+const chatRoutes = require('./api/routes/chatRoutes');
+
+// Middleware for parsing JSON and urlencoded data
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Use the imported routes
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/user', userRoutes);
+app.use('/api/chat', chatRoutes);
+
+// Additional middleware like error handlers, logging, etc.
+
+// Start the server
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
+
+module.exports = app;
+
+--- api\controllers\authController.js ---
+
+const { registerUser, loginUser } = require('../../services/authService');
+
+exports.register = async (req, res) => {
+    try {
+        const { username, email, password, role = 'user' } = req.body; // Adjust as per your frontend structure
+        const user = await registerUser({ username, email, password, role });
+        res.status(201).json({ id: user.id, username: user.username, email: user.email, role: user.role });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.login = async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const { user, token } = await loginUser({ username, password });
+        res.json({
+            accessToken: token,
+            token_type: "bearer",
+            roles: user.role,
+            id: user.id,
+            username: user.username,
+            email: user.email
+        });
+    } catch (error) {
+        res.status(401).json({ message: error.message });
+    }
+};
+
+--- api\controllers\chatController.js ---
+
+// Include necessary modules and services
+
+exports.resetConversation = async (req, res) => {
+    // Implement reset conversation logic
+};
+
+// Additional chat-related endpoints can be implemented here
+
+--- api\controllers\healthController.js ---
+
+
+exports.checkHealth = (req, res) => {
+    res.json({ response: "healthy" });
+};
+
+--- api\controllers\userController.js ---
+
+// Include necessary modules, e.g., user model
+
+exports.getUserDetails = async (req, res) => {
+    // Implement logic to get user details
+};
+
+// Other user-related endpoints can be added here
+
+--- api\routes\authRoutesjs ---
+
+const express = require('express');
+const router = express.Router();
+const authController = require('../controllers/authController');
+
+// Define specific routes for login and register
+router.post('/', authController.register); // For registering
+router.post('/', authController.login); // For login
+
+module.exports = router;
+
+--- api\routes\chatRoutes.js ---
+
+const express = require('express');
+const router = express.Router();
+const chatController = require('../controllers/chatController');
+
+router.get('/reset', chatController.resetConversation);
+
+module.exports = router;
+
+--- api\routes\healthRoutes.js ---
+
+const express = require('express');
+const router = express.Router();
+const healthController = require('../controllers/healthController');
+
+router.get('/health', healthController.checkHealth);
+
+module.exports = router;
+
+--- api\routes\userRoutes.js ---
+
+// Example: Protecting the user route
+const express = require('express');
+const router = express.Router();
+const userController = require('../controllers/userController');
+const verifyToken = require('../utils/verifyToken');
+
+router.get('/user', verifyToken, userController.getUserDetails);
+
+module.exports = router;
+
+--- db\mongodbConnection.js ---
+
+
+--- db\postgresConnection.js ---
+
+const { Sequelize } = require('sequelize');
+
+const sequelize = new Sequelize('database', 'username', 'password', {
+  host: 'localhost',
+  dialect: 'postgres',
+});
+
+module.exports = sequelize;
+
+--- models\User.js ---
+
+// This is a Sequelize model example
+const { DataTypes } = require('sequelize');
+const sequelize = require('../db/postgresConnection');
+
+const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  username: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  email: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  hashed_password: DataTypes.STRING,
+  role: DataTypes.STRING
+});
+
+module.exports = User;
+
+--- services\authService.js ---
+
+const User = require('../models/User');
+const { hashPassword, verifyPassword, generateToken } = require('../utils/hashUtil');
+
+const registerUser = async ({ username, email, password, role }) => {
+    const hashedPassword = await hashPassword(password);
+    const newUser = await User.create({
+        username,
+        email,
+        hashed_password: hashedPassword,
+        role: 'user' // default role, adjust as necessary
+    });
+    return { id: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role };
+};
+
+const loginUser = async ({ username, password }) => {
+    const user = await User.findOne({ where: { username } });
+    if (!user) {
+        throw new Error('User not found');
+    }
+    const isPasswordValid = await verifyPassword(password, user.hashed_password);
+    if (!isPasswordValid) {
+        throw new Error('Invalid password');
+    }
+    const token = generateToken(user);
+    return { user: { id: user.id, username: user.username, email: user.email, role: user.role }, token };
+};
+
+module.exports = { registerUser, loginUser };
+
+
+--- services\chatService.js ---
+
+
+--- utils\errorHandling.js ---
+
+const errorHandler = (err, req, res, next) => {
+    console.error(err);
+    res.status(500).send({ error: 'An internal error occurred' });
+};
+
+module.exports = errorHandler;
+
+--- utils\hashUtil.js ---
+
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+
+const hashPassword = async (password) => {
+    return await bcrypt.hash(password, 10);
+};
+
+const verifyPassword = async (password, hashedPassword) => {
+  return bcrypt.compare(password, hashedPassword);
+};
+const generateToken = (user) => {
+    return jwt.sign(
+        { id: user.id, username: user.username, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+    );
+};
+
+module.exports = {
+    hashPassword,
+    verifyPassword,
+    generateToken
+};
+
+--- utils\veryfyToken.js ---
+
+
+const jwt = require('jsonwebtoken');
+
+// Middleware for Token Verification
+const verifyToken = (req, res, next) => {
+    const token = req.headers.authorization?.split(' ')[1]; // Assumes Bearer token
+    if (!token) {
+        return res.status(403).json({ message: "A token is required for authentication" });
+    }
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+    } catch (err) {
+        return res.status(401).json({ message: "Invalid Token" });
+    }
+    return next();
+};
+
+module.exports = verifyToken;
+
+--- websockets\websocketServer.js ---
+
+const WebSocket = require('ws');
+
+const initWebSocketServer = (server) => {
+    const wss = new WebSocket.Server({ server });
+    
+    wss.on('connection', (ws) => {
+        console.log('WebSocket connection established');
+
+        ws.on('message', (message) => {
+            // Handle incoming messages
+        });
+
+        ws.on('close', () => {
+            // Handle connection close
+        });
+    });
+};
+
+module.exports = initWebSocketServer;

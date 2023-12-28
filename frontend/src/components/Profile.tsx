@@ -27,6 +27,8 @@ const Profile: React.FC = () => {
     }
     // TODO: user does not need to be checket as this already happens in ProtectedRoute.tsx. Instead just set userReady to true
     // check how currentUser should be set (use context correctly) --> same for other routes, e.g /chat?
+    // currentUser is probably not set ofter login --> check if this is the case
+    // What happens if token expires? --> check if user is logged out automatically
   }, []);
 
   if (redirect) {
@@ -57,10 +59,10 @@ const Profile: React.FC = () => {
           </p>
           <strong>Authorities:</strong>
           <ul>
-            {currentUser.roles &&
+            {/* {currentUser.roles &&
               currentUser.roles.map((role, index) => (
                 <li key={index}>{role}</li>
-              ))}
+              ))} */}
           </ul>
         </div>
       )}

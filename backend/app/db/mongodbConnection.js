@@ -1,0 +1,19 @@
+// mongodb connection
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const connectMongoDB = async () => {
+    try {
+        const conn = await mongoose.connect(process.env.MONGODB_URI, {
+            dbName: process.env.MONGODB_NAME, // name of the database: e.g. 'dev'
+        });
+        console.log('MongoDB connected');
+    } catch (error) {
+        console.log('MongoDB connection failed')
+        console.log(error);
+    }
+}
+
+export default connectMongoDB;

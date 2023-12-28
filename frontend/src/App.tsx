@@ -9,13 +9,17 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 
 const App: React.FC = () => {
+  // initialize currentUser with undefined to indicate that the user is not logged in
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    // set currentUser to the user stored in the local storage if it exists
     const user = AuthService.getCurrentUser();
     if (user) {
       setCurrentUser(user);
     }
+    setIsLoading(false);
   }, []);
 
   const logOut = () => {
@@ -31,6 +35,9 @@ const App: React.FC = () => {
     currentUser?.roles?.includes("ROLE_MODERATOR") ?? false;
   const showAdminBoard = currentUser?.roles?.includes("ROLE_ADMIN") ?? false;
 
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
   return (
     <Router>
       <UserContext.Provider
