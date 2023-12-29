@@ -4,7 +4,7 @@ import AuthService from "./services/AuthService";
 import { User } from "./types/UserType";
 import Navbar from "./components/NavBar";
 import AppRoutes from "./components/AppRoutes";
-import { UserContext } from "./context/UserContext";
+import { UserContext } from "./context/user";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 

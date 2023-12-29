@@ -20,7 +20,7 @@ const generateToken = (user) => {
             role: user.role 
         },
         jwtSecret,
-        { expiresIn: '1h' }
+        { expiresIn: '1h' } // TODO prolong expiration when user is active
     );
     return jwtToken
 };

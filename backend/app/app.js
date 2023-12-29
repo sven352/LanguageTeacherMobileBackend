@@ -8,6 +8,7 @@ import healthRoutes from './api/routes/healthRoutes.js';
 import authRoutes from './api/routes/authRoutes.js';
 import userRoutes from './api/routes/userRoutes.js';
 import chatRoutes from './api/routes/chatRoutes.js';
+import chatSocketHandler from './sockets/chatSocketHandler.js';
 
 dotenv.config();
 
@@ -46,6 +47,9 @@ const io = new Server(server, {
         methods: ['GET', 'POST'],
     }
 });
-// chatSocketHandler(io)
+io.on('connection', (socket) => {
+    console.log('a user connected');
+    chatSocketHandler(socket)
+});
 
 export default app;

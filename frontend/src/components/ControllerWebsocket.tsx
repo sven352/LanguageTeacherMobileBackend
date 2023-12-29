@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import Title from "./Title";
-import axios from "axios";
 import RecordMessage from "./RecordMessage";
 import SendPromptButton from "./SendPromptButton";
 import AuthService from "../services/AuthService";
@@ -27,19 +26,11 @@ const ControllerWebsocket = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [ws, setWs] = useState<WebSocket | null>(null);
-  const [ongoingBotText, setOngoingBotText] = useState("");
 
-  // define isNewMessage
-  const [currentResponseId, setCurrentResponseId] = useState(0);
-  const [isNewMessage, setIsNewMessage] = useState(false);
-
-  const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const audioRef = useRef(new Audio());
 
   const [audioQueue, setAudioQueue] = useState<Blob[]>([]); // Queue to store audio chunks
   const [isPlaying, setIsPlaying] = useState(false); // State to track if audio is currently playing
-  const [concatenatedAudio, setConcatenatedAudio] = useState<Blob[]>([]);
 
   // use effect to set up websocket
   useEffect(() => {
@@ -69,11 +60,6 @@ const ControllerWebsocket = () => {
   }, []);
 
   // some console logs to check the state of the messages
-  useEffect(() => {
-    console.log("Updated Bot Text: ", ongoingBotText);
-
-    console.log(ongoingBotText);
-  }, [ongoingBotText]);
 
   useEffect(() => {
     console.log("Messages state after update:", messages);

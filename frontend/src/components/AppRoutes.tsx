@@ -3,12 +3,14 @@ import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import Login from "./Login";
 import Register from "./Register";
-import ControllerWebsocket from "./ControllerWebsocket";
+// import ControllerWebsocket from "./ControllerWebsocket";
+import ControllerSocket from "./ControllerSocket";
 import Profile from "./Profile";
+// import { SocketContext, socket } from "../context/socket";
 // import BoardUser from "./BoardUser";
 // import BoardModerator from "./BoardModerator";
 // import BoardAdmin from "./BoardAdmin";
-import { UserContext } from "../context/UserContext";
+import { UserContext } from "../context/user";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -20,7 +22,9 @@ const AppRoutes: React.FC = () => {
         path="/chat"
         element={
           <ProtectedRoute>
-            <ControllerWebsocket />
+            {/* <SocketContext.Provider value={socket}> */}
+            <ControllerSocket />
+            {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }
       />
