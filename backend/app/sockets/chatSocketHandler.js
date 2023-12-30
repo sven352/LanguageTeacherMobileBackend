@@ -1,22 +1,28 @@
 import spawn from 'child_process';
 import {verifyTokenSocket} from '../utils/verifyToken.js';
-// import processAudio from '../utils/processAudio.js';
+import TranscriptionService from '../services/transcriptionService.js';
+import BotService from '../services/botService.js';
+
+const transcriptionService = new TranscriptionService();
+const botService = new BotService();
 // import processText from '../utils/processText.js';
 
 const chatSocketHandler = (socket) => {
     socket.use(verifyTokenSocket(socket));
     socket.on('audioMessage', async (data) => {
-        console.log(data)
+        // console.log(data)
         const { messageId, audioData } = data;
-        const responseText = "hello audio" //await processAudio(audioData);
-        socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: responseText });
+        const transcript = await transcriptionService.transcribe(audioData);
+        socket.emit('message', { id: messageId, sender: 'user', blobUrl: '',  text: transcript });
+        const botMessage = await botService.conversation(transcript, socket);
+        // socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'botMessage' });
     });
 
     socket.on('textMessage', async (data) => {
         const { text, messageId } = data;
         console.log(text)
-        const responseText = "hello text" //await processText(text);
-        socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: responseText });
+        const botMessage = await botService.conversation(text, socket);
+        // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
     });
 
     socket.on('disconnect', () => {

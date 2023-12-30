@@ -38,16 +38,19 @@ const ControllerSocket = () => {
         sender: "user",
         blobUrl,
         text: "",
+        blob: null,
+        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
 
+      // get wav file from blobUrl
       const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
-      const audioArrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to ArrayBuffer
-
+      const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
+      // const audioData = new Uint8Array(arrayBuffer); // Convert arrayBuffer to Uint8Array
       // prepare and send the audio message
       const audioMessage = {
-        messageid: messageId,
-        audioData: audioArrayBuffer,
+        messageId: messageId,
+        audioData: arrayBuffer,
       };
       if (!socket) {
         console.log("No socket connection available");
@@ -71,6 +74,8 @@ const ControllerSocket = () => {
         sender: "user",
         blobUrl: "",
         text: prompt,
+        blob: null,
+        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
 
@@ -93,16 +98,37 @@ const ControllerSocket = () => {
     }
   };
 
-  useEffect(() => {
-    console.log("Messages state after update:", messages);
-  }, [messages]);
+  const handleMessage = (newMessage: Message) => {
+    setMessages((prevMessages) => {
+      const existingMessageIndex = prevMessages.findIndex(
+        (message) => message.id === newMessage.id
+      );
+
+      if (existingMessageIndex !== -1) {
+        return prevMessages.map((message, index) =>
+          index === existingMessageIndex
+            ? { ...message, text: (message.text ?? "") + newMessage.text }
+            : message
+        );
+      }
+      return [...prevMessages, newMessage];
+    });
+  };
+
+  // useEffect(() => {
+  //   console.log("Messages state after update:", messages);
+  // }, [messages]);
 
   useEffect(() => {
     if (socket) {
       // Listen for new messages from the server
-      socket.on("botMessage", (newMessage: Message) => {
-        setMessages((prev) => [...prev, newMessage]);
+      socket.on("message", (newMessage: Message) => {
+        handleMessage(newMessage);
       });
+
+      // socket.on("userMessage", (newMessage: Message) => {
+      //   setMessages((prev) => [...prev, newMessage]);
+      // });
       // Listen for unauthorized events from the server (sent if token could not be verified. E.g if token has expired)
       socket.on("unauthorized", () => {
         setRedirect(true);
