@@ -34,6 +34,7 @@ class BotService {
     }
 
     async conversation(userMessage, socket) {
+        // TODO: data leakage between users
         try {
             const id = Date.now();
             const chatPrompt = ChatPromptTemplate.fromMessages([

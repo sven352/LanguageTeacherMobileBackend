@@ -53,7 +53,6 @@ const ControllerSocket = () => {
         blobUrl,
         text: "",
         arrayBuffer: new ArrayBuffer(0),
-        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
 
@@ -89,7 +88,6 @@ const ControllerSocket = () => {
         blobUrl: "",
         text: prompt,
         arrayBuffer: new ArrayBuffer(0),
-        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
 
