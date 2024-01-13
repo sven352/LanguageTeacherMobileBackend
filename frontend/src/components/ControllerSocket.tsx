@@ -141,10 +141,6 @@ const ControllerSocket = () => {
     );
 
     console.log("Existing Message Index:", existingMessageIndex);
-    console.log(
-      "setAudioQueue currentMessage.arrayBuffer",
-      currentMessage.arrayBuffer
-    );
     if (
       currentMessage.arrayBuffer?.byteLength > 0 &&
       currentMessage.sender === "bot"
@@ -174,19 +170,13 @@ const ControllerSocket = () => {
         completeAudioArrayBuffer = await convertBlobToArrayBuffer(
           completeAudioBlob
         );
-        if (currentMessage.isComplete) {
-          console.log("completeAudio", completeAudio);
-          console.log("completeAudioBlob", completeAudioBlob);
-          blobUrl = URL.createObjectURL(completeAudioBlob);
-          console.log("blobUrl", blobUrl, "blob", completeAudioBlob);
-        }
+        blobUrl = URL.createObjectURL(completeAudioBlob);
       } else {
         // Process new message
         const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
           type: "audio/wav",
         });
         blobUrl = URL.createObjectURL(newMessageBlob);
-        console.log("blobUrl", blobUrl, "blob", newMessageBlob);
       }
     }
 
@@ -204,9 +194,7 @@ const ControllerSocket = () => {
                     ? completeAudioArrayBuffer
                     : message.arrayBuffer,
                 blobUrl:
-                  currentMessage.sender !== "user" && currentMessage.isComplete
-                    ? blobUrl
-                    : message.blobUrl,
+                  currentMessage.sender !== "user" ? blobUrl : message.blobUrl,
               }
             : message
         );
@@ -243,9 +231,8 @@ const ControllerSocket = () => {
           setIsPlaying(false);
           return; // Exit the function if the next chunk is not valid
         }
-        console.log("play next audio chunk", nextAudioChunk);
+        // console.log("play next audio chunk", nextAudioChunk);
         const audioUrl = URL.createObjectURL(nextAudioChunk);
-        console.log(audioUrl);
         audioRef.current.src = audioUrl;
         audioRef.current
           .play()
@@ -273,12 +260,7 @@ const ControllerSocket = () => {
     if (socket) {
       // Listen for new messages from the server
       socket.on("message", async (newMessage: Message) => {
-        console.log(
-          "received message Event",
-          newMessage.id,
-          newMessage.text,
-          newMessage
-        );
+        console.log("received message Event", newMessage.id, newMessage.text);
         handleMessage(newMessage);
       });
 

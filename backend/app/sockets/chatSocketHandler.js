@@ -15,14 +15,14 @@ const chatSocketHandler = (socket) => {
         const { messageId, audioData } = data;
         const transcript = await transcriptionService.transcribe(audioData);
         socket.emit('message', { id: messageId, sender: 'user', blobUrl: '',  text: transcript, isComplete: true });
-        const botMessage = await botService.conversation(transcript, socket);
+        await botService.conversation(transcript, socket);
         // socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'botMessage' });
     });
 
     socket.on('textMessage', async (data) => {
         const { text, messageId } = data;
         console.log(text)
-        const botMessage = await botService.conversation(text, socket);
+        await botService.conversation(text, socket);
         // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
     });
 

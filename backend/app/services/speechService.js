@@ -1,8 +1,5 @@
 import dotenv from 'dotenv';
 import sdk from 'microsoft-cognitiveservices-speech-sdk';
-import fs from 'fs';
-import { PassThrough } from 'stream';
-import { Buffer } from 'buffer';
 import config from '../../config/config.js';
 
 dotenv.config();
