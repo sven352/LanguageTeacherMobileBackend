@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useRef } from "react";
 
 import Title from "./Title";
 import RecordMessage from "./RecordMessage";
@@ -20,8 +20,13 @@ import { Navigate } from "react-router-dom";
 const ControllerSocket = () => {
   // initialize messages with empty array
   const [messages, setMessages] = useState<Message[]>([]);
+
   const [messageQueue, setMessageQueue] = useState<Message[]>([]); // Queue to hold messages from server
   const [isProcessingMessage, setIsProcessingMessage] = useState(false); // Flag to indicate if a message is currently being processed
+
+  const [audioQueue, setAudioQueue] = useState<Blob[]>([]); // Queue to store audio chunks
+  const [isPlaying, setIsPlaying] = useState(false); // State to track if audio is currently playing
+  const audioRef = useRef(new Audio());
 
   const [prompt, setPrompt] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -136,7 +141,19 @@ const ControllerSocket = () => {
     );
 
     console.log("Existing Message Index:", existingMessageIndex);
-
+    console.log(
+      "setAudioQueue currentMessage.arrayBuffer",
+      currentMessage.arrayBuffer
+    );
+    if (
+      currentMessage.arrayBuffer?.byteLength > 0 &&
+      currentMessage.sender === "bot"
+    ) {
+      setAudioQueue((prevQueue) => [
+        ...prevQueue,
+        new Blob([currentMessage.arrayBuffer]),
+      ]);
+    }
     if (existingMessageIndex !== -1) {
       // Update existing message
       const oldMessage = messages[existingMessageIndex];
@@ -157,12 +174,12 @@ const ControllerSocket = () => {
         completeAudioArrayBuffer = await convertBlobToArrayBuffer(
           completeAudioBlob
         );
-        // if (currentMessage.isComplete) {
-        console.log("completeAudio", completeAudio);
-        console.log("completeAudioBlob", completeAudioBlob);
-        blobUrl = URL.createObjectURL(completeAudioBlob);
-        console.log("blobUrl", blobUrl, "blob", completeAudioBlob);
-        // }
+        if (currentMessage.isComplete) {
+          console.log("completeAudio", completeAudio);
+          console.log("completeAudioBlob", completeAudioBlob);
+          blobUrl = URL.createObjectURL(completeAudioBlob);
+          console.log("blobUrl", blobUrl, "blob", completeAudioBlob);
+        }
       } else {
         // Process new message
         const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
@@ -213,9 +230,44 @@ const ControllerSocket = () => {
   useEffect(() => {
     const intervalId = setInterval(() => {
       processMessageQueue();
-    }, 500); //
+    }, 250); //
     return () => clearInterval(intervalId);
   }, [messageQueue, isProcessingMessage]);
+
+  useEffect(() => {
+    const playNextAudioChunk = () => {
+      if (audioQueue.length > 0 && !isPlaying) {
+        setIsPlaying(true);
+        const nextAudioChunk = audioQueue[0];
+        if (!nextAudioChunk) {
+          setIsPlaying(false);
+          return; // Exit the function if the next chunk is not valid
+        }
+        console.log("play next audio chunk", nextAudioChunk);
+        const audioUrl = URL.createObjectURL(nextAudioChunk);
+        console.log(audioUrl);
+        audioRef.current.src = audioUrl;
+        audioRef.current
+          .play()
+          .then(() => {
+            setAudioQueue((prevQueue) => prevQueue.slice(1));
+          })
+          .catch((error) => {
+            console.error("Error playing audio:", error);
+            setIsPlaying(false);
+            // empty the queue
+            setAudioQueue([]);
+          });
+
+        audioRef.current.onended = () => {
+          setIsPlaying(false);
+          URL.revokeObjectURL(audioUrl);
+        };
+      }
+    };
+
+    playNextAudioChunk();
+  }, [audioQueue, isPlaying]);
 
   useEffect(() => {
     if (socket) {
