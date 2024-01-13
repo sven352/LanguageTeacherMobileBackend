@@ -1,6 +1,12 @@
 import { useState, useEffect, useContext } from "react";
+
 import Title from "./Title";
 import RecordMessage from "./RecordMessage";
+
+import {
+  convertBlobToArrayBuffer,
+  concatenateWavBuffers,
+} from "./utils/audioUtils";
 
 import { UserContext } from "../context/user";
 import { User } from "../types/UserType";
@@ -14,6 +20,9 @@ import { Navigate } from "react-router-dom";
 const ControllerSocket = () => {
   // initialize messages with empty array
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messageQueue, setMessageQueue] = useState<Message[]>([]); // Queue to hold messages from server
+  const [isProcessingMessage, setIsProcessingMessage] = useState(false); // Flag to indicate if a message is currently being processed
+
   const [prompt, setPrompt] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [redirect, setRedirect] = useState(false);
@@ -38,7 +47,7 @@ const ControllerSocket = () => {
         sender: "user",
         blobUrl,
         text: "",
-        blob: null,
+        arrayBuffer: new ArrayBuffer(0),
         isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
@@ -74,7 +83,7 @@ const ControllerSocket = () => {
         sender: "user",
         blobUrl: "",
         text: prompt,
-        blob: null,
+        arrayBuffer: new ArrayBuffer(0),
         isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
@@ -99,30 +108,125 @@ const ControllerSocket = () => {
   };
 
   const handleMessage = (newMessage: Message) => {
-    setMessages((prevMessages) => {
-      const existingMessageIndex = prevMessages.findIndex(
-        (message) => message.id === newMessage.id
-      );
-
-      if (existingMessageIndex !== -1) {
-        return prevMessages.map((message, index) =>
-          index === existingMessageIndex
-            ? { ...message, text: (message.text ?? "") + newMessage.text }
-            : message
-        );
-      }
-      return [...prevMessages, newMessage];
-    });
+    // add the new message to the queue
+    setMessageQueue((prevQueue) => [...prevQueue, newMessage]);
+    console.log("message added to queue", newMessage.id, newMessage.text);
   };
 
-  // useEffect(() => {
-  //   console.log("Messages state after update:", messages);
-  // }, [messages]);
+  // TODO: sometimes very firs bot message is merged into user message
+  // TODO: url reloaded, for every sentences. Should only be done at the end.
+  const processMessageQueue = async () => {
+    if (isProcessingMessage || messageQueue.length === 0) {
+      return;
+    }
+    setIsProcessingMessage(true);
+    const currentMessage = messageQueue[0];
+    console.log(
+      "process message from queue",
+      currentMessage.id,
+      currentMessage.text
+    );
+
+    // First, handle the asynchronous part outside of setMessages
+    let completeAudioArrayBuffer: ArrayBuffer;
+    let blobUrl: string;
+
+    const existingMessageIndex = messages.findIndex(
+      (message) => message.id === currentMessage.id
+    );
+
+    console.log("Existing Message Index:", existingMessageIndex);
+
+    if (existingMessageIndex !== -1) {
+      // Update existing message
+      const oldMessage = messages[existingMessageIndex];
+
+      // const completeAudio = [
+      //   oldMessage.arrayBuffer,
+      //   currentMessage.arrayBuffer,
+      // ];
+      if (currentMessage.sender === "bot") {
+        const completeAudio = concatenateWavBuffers(
+          oldMessage.arrayBuffer,
+          currentMessage.arrayBuffer
+        );
+
+        const completeAudioBlob = new Blob([completeAudio], {
+          type: "audio/wav",
+        });
+        completeAudioArrayBuffer = await convertBlobToArrayBuffer(
+          completeAudioBlob
+        );
+        // if (currentMessage.isComplete) {
+        console.log("completeAudio", completeAudio);
+        console.log("completeAudioBlob", completeAudioBlob);
+        blobUrl = URL.createObjectURL(completeAudioBlob);
+        console.log("blobUrl", blobUrl, "blob", completeAudioBlob);
+        // }
+      } else {
+        // Process new message
+        const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
+          type: "audio/wav",
+        });
+        blobUrl = URL.createObjectURL(newMessageBlob);
+        console.log("blobUrl", blobUrl, "blob", newMessageBlob);
+      }
+    }
+
+    // Then, update the state
+    setMessages((prevMessages) => {
+      if (existingMessageIndex !== -1) {
+        // Update existing message
+        return prevMessages.map((message, index) =>
+          index === existingMessageIndex
+            ? {
+                ...message,
+                text: (message.text ?? "") + currentMessage.text,
+                arrayBuffer:
+                  currentMessage.sender !== "user"
+                    ? completeAudioArrayBuffer
+                    : message.arrayBuffer,
+                blobUrl:
+                  currentMessage.sender !== "user" && currentMessage.isComplete
+                    ? blobUrl
+                    : message.blobUrl,
+              }
+            : message
+        );
+      } else {
+        // Add new message
+        return [
+          ...prevMessages,
+          {
+            ...currentMessage,
+            // blobUrl: blobUrl,
+          },
+        ];
+      }
+    });
+    console.log("message processed", currentMessage.id, currentMessage.text);
+    // Remove the message from the queue and set isProcessingMessage to false
+    setMessageQueue((prevQueue) => prevQueue.slice(1));
+    setIsProcessingMessage(false);
+  };
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      processMessageQueue();
+    }, 500); //
+    return () => clearInterval(intervalId);
+  }, [messageQueue, isProcessingMessage]);
 
   useEffect(() => {
     if (socket) {
       // Listen for new messages from the server
-      socket.on("message", (newMessage: Message) => {
+      socket.on("message", async (newMessage: Message) => {
+        console.log(
+          "received message Event",
+          newMessage.id,
+          newMessage.text,
+          newMessage
+        );
         handleMessage(newMessage);
       });
 
@@ -133,13 +237,20 @@ const ControllerSocket = () => {
       socket.on("unauthorized", () => {
         setRedirect(true);
       });
+      socket.on("connect", () => {
+        console.log("Connected to server", socket.id);
+      });
 
-      // Listen for disconnects
+      socket.on("error", (err: Error) => {
+        console.log("Socket error:", err);
+      });
+      // Listen for disconnects. This runs when the server goes down
       socket.on("disconnect", () => {
         console.warn("Disconnected from server");
       });
     }
     return () => {
+      // Clean up listeners. This runs when the component unmounts
       socket?.off("message");
     };
   }, [socket]);

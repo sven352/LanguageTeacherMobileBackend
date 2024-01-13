@@ -5,6 +5,7 @@ import BotService from '../services/botService.js';
 
 const transcriptionService = new TranscriptionService();
 const botService = new BotService();
+console.log('Initializing chatSocketHandler');
 // import processText from '../utils/processText.js';
 
 const chatSocketHandler = (socket) => {
@@ -13,7 +14,7 @@ const chatSocketHandler = (socket) => {
         // console.log(data)
         const { messageId, audioData } = data;
         const transcript = await transcriptionService.transcribe(audioData);
-        socket.emit('message', { id: messageId, sender: 'user', blobUrl: '',  text: transcript });
+        socket.emit('message', { id: messageId, sender: 'user', blobUrl: '',  text: transcript, isComplete: true });
         const botMessage = await botService.conversation(transcript, socket);
         // socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'botMessage' });
     });
@@ -26,7 +27,7 @@ const chatSocketHandler = (socket) => {
     });
 
     socket.on('disconnect', () => {
-        console.log('User disconnected');
+        console.log('User disconnected', socket.id);
     });
 };
 

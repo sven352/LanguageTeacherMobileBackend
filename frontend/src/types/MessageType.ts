@@ -3,7 +3,7 @@ interface Message {
   sender: "user" | "bot";
   blobUrl: string;
   text?: string;
-  blob: Blob | null;
+  arrayBuffer: ArrayBuffer;
   isComplete: boolean;
   // isComplete?: boolean;
 }
