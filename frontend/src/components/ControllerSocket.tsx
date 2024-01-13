@@ -6,7 +6,7 @@ import RecordMessage from "./RecordMessage";
 import {
   convertBlobToArrayBuffer,
   concatenateWavBuffers,
-} from "./utils/audioUtils";
+} from "../utils/audioUtils";
 
 import { UserContext } from "../context/user";
 import { User } from "../types/UserType";
