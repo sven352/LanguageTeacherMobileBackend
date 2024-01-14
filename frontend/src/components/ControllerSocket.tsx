@@ -318,7 +318,8 @@ const ControllerSocket = () => {
         <MessageList messages={messages} isLoading={isLoading} />
         <div
           onKeyDown={handleKeyPress}
-          className="fixed bottom-0 w-full py-6 border-t text-center bg-sky-800">
+          className="fixed bottom-0 w-full py-6 border-t text-center bg-violet-700"
+        >
           <SendPromptInput
             prompt={prompt}
             setPrompt={setPrompt}

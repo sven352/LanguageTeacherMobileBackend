@@ -12,12 +12,12 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
   setPrompt,
   handleSendPrompt,
 }) => (
-  <div className="mb-4">
+  <div className="flex mb-4 items-center justify-center">
     <input
       value={prompt}
       onChange={(e) => setPrompt(e.target.value)}
       placeholder="Enter your message"
-      className="w-2/4 p-2 rounded-full border"
+      className="w-2/4 p-3 rounded-full border"
     />
     <SendPromptButton handleSendPrompt={handleSendPrompt} />
   </div>

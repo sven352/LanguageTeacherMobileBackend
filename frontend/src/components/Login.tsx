@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import AuthService from "../services/AuthService";
-
+import "../styles/Buttons.css";
 interface Props {
   onLoginSuccess: () => void;
 }
@@ -49,7 +49,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
 
   return (
     <div className="col-md-12">
-      <div className="card card-container">
+      <div className="card card-container bg-violet-700 rounded">
         <img
           src="//ssl.gstatic.com/accounts/ui/avatar_2x.png"
           alt="profile-img"
@@ -59,11 +59,19 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={handleLogin}>
+          onSubmit={handleLogin}
+        >
           <Form>
             <div className="form-group">
-              <label htmlFor="username">Username</label>
-              <Field name="username" type="text" className="form-control" />
+              <label htmlFor="username" className="text-white">
+                Username
+              </label>
+              <Field
+                name="username"
+                type="text"
+                className="form-control"
+                id="usernameField"
+              />
               <ErrorMessage
                 name="username"
                 component="div"
@@ -72,8 +80,15 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
             </div>
 
             <div className="form-group">
-              <label htmlFor="password">Password</label>
-              <Field name="password" type="password" className="form-control" />
+              <label htmlFor="password" className="text-white">
+                Password
+              </label>
+              <Field
+                name="password"
+                type="password"
+                className="form-control"
+                id="passwordField"
+              />
               <ErrorMessage
                 name="password"
                 component="div"
@@ -84,8 +99,9 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
             <div className="form-group">
               <button
                 type="submit"
-                className="btn btn-primary btn-block"
-                disabled={loading}>
+                className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
+                disabled={loading}
+              >
                 {loading && (
                   <span className="spinner-border spinner-border-sm"></span>
                 )}

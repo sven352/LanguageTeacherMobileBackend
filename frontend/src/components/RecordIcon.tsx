@@ -12,7 +12,7 @@ function RecordIcon({ classText }: Props) {
         fill="none"
         viewBox="0 0 24 24"
         strokeWidth={1.5}
-        stroke="currentColor"
+        stroke="#581C87"
         className={"w-12 h-12 " + classText}
       >
         <path

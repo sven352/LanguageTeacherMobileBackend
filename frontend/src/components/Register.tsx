@@ -4,7 +4,7 @@ import * as Yup from "yup";
 import AuthService from "../services/AuthService";
 import { User } from "../types/UserType";
 import { Link, Navigate } from "react-router-dom";
-
+import "../styles/Buttons.css";
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,16 +46,20 @@ const Register: React.FC = () => {
 
   return (
     <div className="col-md-12">
-      <div className="card card-container">
+      <div className="card card-container bg-violet-700 rounded">
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={handleRegister}>
+          onSubmit={handleRegister}
+        >
           <Form>
             {!successful && (
               <div>
                 <div className="form-group">
-                  <label htmlFor="username"> Username </label>
+                  <label htmlFor="username" className="text-white">
+                    {" "}
+                    Username{" "}
+                  </label>
                   <Field name="username" type="text" className="form-control" />
                   <ErrorMessage
                     name="username"
@@ -65,7 +69,10 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="email"> Email </label>
+                  <label htmlFor="email" className="text-white">
+                    {" "}
+                    Email{" "}
+                  </label>
                   <Field name="email" type="email" className="form-control" />
                   <ErrorMessage
                     name="email"
@@ -75,7 +82,10 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="password"> Password </label>
+                  <label htmlFor="password" className="text-white">
+                    {" "}
+                    Password{" "}
+                  </label>
                   <Field
                     name="password"
                     type="password"
@@ -89,7 +99,10 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <button type="submit" className="btn btn-primary btn-block">
+                  <button
+                    type="submit"
+                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
+                  >
                     Sign Up
                   </button>
                 </div>
@@ -99,7 +112,7 @@ const Register: React.FC = () => {
             {successful && (
               <div className="form-group">
                 {/* Login Button */}
-                <Link to={"/login"} className="btn btn-primary btn-block">
+                <Link to={"/login"} className="btn btn-block">
                   Login
                 </Link>
               </div>
@@ -111,7 +124,8 @@ const Register: React.FC = () => {
                   className={
                     successful ? "alert alert-success" : "alert alert-danger"
                   }
-                  role="alert">
+                  role="alert"
+                >
                   {message}
                 </div>
               </div>

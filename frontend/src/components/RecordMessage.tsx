@@ -15,7 +15,8 @@ const RecordMessage = ({ handleStopRecording }: Props) => {
           <button
             onMouseDown={startRecording}
             onMouseUp={stopRecording}
-            className="bg-white p-4 rounded-full">
+            className="bg-white p-4 rounded-full"
+          >
             <RecordIcon
               classText={
                 status == "recording"
