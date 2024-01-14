@@ -31,6 +31,7 @@ class BotService {
             })
         this.outputParser = new StringOutputParser();
         this.chatHistory=[]
+        console.log("bot service initialized")
     }
 
     async conversation(userMessage, socket) {
@@ -47,8 +48,7 @@ class BotService {
             ]);
 
             const chain = chatPrompt.pipe(this.chatModel).pipe(this.outputParser)
-            console.log('actual prompt',)
-            const stream = await chain.stream({ input: userMessage, history: this.chatHistory, userContext: 'The user is called Boyka and he is the most complete fighter in the world' });
+            const stream = await chain.stream({ input: userMessage, history: this.chatHistory, userContext: 'The user is 28 years old' });
 
             let textBuffer = ''; // buffer to hold words until punctuation is reached
             let response = ''; 
@@ -60,7 +60,7 @@ class BotService {
                         // check if buffer is full sentence by checking for punctuation
                     if (textBuffer.match(/[\.\?\!]/g)) {
                         const arrayBuffer = await this.speechService.synthesizeSpeech(textBuffer);
-                        // const audioBuffer = Buffer.from(arrayBuffer)                  
+                        const audioBuffer = Buffer.from(arrayBuffer)  
                         socket.emit('message', { id: id, sender: 'bot', blobUrl: '',  text: textBuffer, arrayBuffer: arrayBuffer});
                         textBuffer = '';
                     }
