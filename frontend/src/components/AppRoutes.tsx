@@ -11,13 +11,85 @@ import Profile from "./Profile";
 // import BoardModerator from "./BoardModerator";
 // import BoardAdmin from "./BoardAdmin";
 import { UserContext } from "../context/user";
-
+import HomePage from "../pages/HomePage";
+import Focus from "../pages/Focus";
+import StudyPlan from "../pages/StudyPlan";
+import Vocabulary from "../pages/Vocabulary";
+import Speaking from "../pages/Speaking";
+import Grammarly from "../pages/Grammarly";
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
   return (
     <Routes>
       <Route path="/" element={<Login onLoginSuccess={handleLoginSuccess} />} />
+
+      <Route
+        path="/home"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <HomePage />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/fokus"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <Focus />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/vocabulary"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <Vocabulary />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/speaking"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <Speaking />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/grammarly"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <Grammarly />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/studyplan"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <StudyPlan />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
       <Route
         path="/chat"
         element={
@@ -28,10 +100,12 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
+
       <Route
         path="/login"
         element={<Login onLoginSuccess={handleLoginSuccess} />}
       />
+
       <Route path="/register" element={<Register />} />
       <Route
         path="/profile"
@@ -41,30 +115,6 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
-      {/* <Route
-        path="/user"
-        element={
-          <ProtectedRoute>
-            <BoardUser />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/mod"
-        element={
-          <ProtectedRoute>
-            <BoardModerator />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute>
-            <BoardAdmin />
-          </ProtectedRoute>
-        }
-      /> */}
     </Routes>
   );
 };

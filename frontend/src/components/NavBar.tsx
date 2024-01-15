@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { UserContext } from "../context/user";
 import Modal from "./Modal";
 import axios from "axios";
@@ -15,6 +15,7 @@ const Navbar: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState("");
   const [editableContent, setEditableContent] = useState(""); // New state for editable text
+  const navigate = useNavigate();
 
   const API_URL = "http://localhost:8000/";
   const handleModalOpen = async () => {
@@ -56,24 +57,27 @@ const Navbar: React.FC = () => {
     <>
       <nav className="flex justify-between items-center w-full p-12 bg-violet-700 text-white font-bold shadow">
         <div className="navbar-nav mr-auto">
-          {location.pathname !== "/chat" && (
-            <li className="nav-item">
-              <Link to={"/chat"} className="nav-link">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.5}
-                  stroke="currentColor"
-                  className="w-6 h-6"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
-                  />
-                </svg>
-              </Link>
+          {/* Arrow that goes back to home page */}
+          {location.pathname !== "/home" && (
+            <li
+              className="nav-item"
+              onClick={() => navigate(-1)}
+              style={{ cursor: "pointer" }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-6 h-6"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
+                />
+              </svg>
             </li>
           )}
 
@@ -96,6 +100,20 @@ const Navbar: React.FC = () => {
         {currentUser ? (
           <div className="flex items-center">
             {/* Flex container for the links */}
+
+            <div className="nav-item">
+              <Link to={"/chat"} className="nav-link">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  strokeWidth={1.5}
+                  className="w-6 h-6"
+                >
+                  <path d="M17.5 15.5c0 1.11-.89 2-2 2s-2-.89-2-2 .9-2 2-2 2 .9 2 2m-9-2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.89 2-2-.89-2-2-2M23 15v3c0 .55-.45 1-1 1h-1v1c0 1.11-.89 2-2 2H5a2 2 0 01-2-2v-1H2c-.55 0-1-.45-1-1v-3c0-.55.45-1 1-1h1c0-3.87 3.13-7 7-7h1V5.73c-.6-.34-1-.99-1-1.73 0-1.1.9-2 2-2s2 .9 2 2c0 .74-.4 1.39-1 1.73V7h1c3.87 0 7 3.13 7 7h1c.55 0 1 .45 1 1m-2 1h-2v-2c0-2.76-2.24-5-5-5h-4c-2.76 0-5 2.24-5 5v2H3v1h2v3h14v-3h2v-1z" />
+                </svg>
+              </Link>
+            </div>
+
             <div className="nav-item">
               <button
                 className="nav-link flex items-center"
@@ -123,6 +141,7 @@ const Navbar: React.FC = () => {
                 </svg>
               </button>
             </div>
+
             <div className="nav-item">
               <Link to={"/profile"} className="nav-link flex items-center">
                 {/* Profile Icon */}
