@@ -14,6 +14,7 @@ const Navbar: React.FC = () => {
   const location = useLocation();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState("");
+  const [editableContent, setEditableContent] = useState(""); // New state for editable text
 
   const API_URL = "http://localhost:8000/";
   const handleModalOpen = async () => {
@@ -26,6 +27,7 @@ const Navbar: React.FC = () => {
 
       // Assuming data contains the text you want to display
       setModalContent(data[0]["content"]); // You need to define this state variable
+      setEditableContent(data[0]["content"]); // Set editable content
       setIsModalOpen(true);
     } catch (error) {
       console.error("Error fetching settings", error);
@@ -33,6 +35,16 @@ const Navbar: React.FC = () => {
       // or set a default value for modalContent.
       setModalContent("An error occurred while fetching settings.");
       setIsModalOpen(true);
+    }
+  };
+
+  // Function to save the edited text
+  const handleSave = async () => {
+    try {
+      await axios.put(`${API_URL}savePrompt`, { content: editableContent });
+      setIsModalOpen(false);
+    } catch (error) {
+      console.error("Error saving changes", error);
     }
   };
 
@@ -157,9 +169,13 @@ const Navbar: React.FC = () => {
         )}
       </nav>
 
-      <Modal open={isModalOpen} onClose={handleModalClose}>
-        <>{modalContent}</>
-      </Modal>
+      <Modal
+        open={isModalOpen}
+        onClose={handleModalClose}
+        onSave={handleSave}
+        editableContent={editableContent}
+        setEditableContent={setEditableContent}
+      ></Modal>
     </>
   );
 };
