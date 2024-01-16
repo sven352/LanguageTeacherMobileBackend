@@ -56,7 +56,6 @@ const ControllerSocket = () => {
         isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
-
       // get wav file from blobUrl
       const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
       const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
@@ -325,7 +324,9 @@ const ControllerSocket = () => {
             setPrompt={setPrompt}
             handleSendPrompt={handleSendPrompt}
           />
-          <RecordMessage handleStopRecording={handleSendAudio} />
+          <div className="flex justify-center">
+            <RecordMessage handleStopRecording={handleSendAudio} />
+          </div>
         </div>
       </div>
     </div>
