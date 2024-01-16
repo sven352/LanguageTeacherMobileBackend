@@ -2,6 +2,7 @@ import spawn from 'child_process';
 import {verifyTokenSocket} from '../utils/verifyToken.js';
 import TranscriptionService from '../services/transcriptionService.js';
 import BotService from '../services/botService.js';
+import TranslationService from '../services/translationService.js';
 
 console.log('Initializing chatSocketHandler');
 // import processText from '../utils/processText.js';
@@ -25,6 +26,13 @@ const chatSocketHandler = (socket) => {
         await botService.conversation(text, socket);
         // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
     });
+
+    socket.on('translateMessage', async (data) => {
+        const { text, messageId, targetLanguage } = data;
+        console.log('text', text)
+        const translatedText = await TranslationService.translate(text, targetLanguage);
+        socket.emit('translation', { id: messageId, text: translatedText});    
+    })
 
     // socket.on('resetChatHistory', async (data) => {
     //     botService.chatHistory = [];
