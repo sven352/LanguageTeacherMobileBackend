@@ -4,67 +4,71 @@ import { PassThrough } from 'stream';
 import { Buffer } from 'buffer';
 import SpeechService from './speechService.js';
 
+import { ChatOpenAI } from "@langchain/openai";
+import { ChatPromptTemplate  } from "@langchain/core/prompts";
+import { StringOutputParser } from "@langchain/core/output_parsers";
+import { createStuffDocumentsChain } from "langchain/chains/combine_documents";
+import { MessagesPlaceholder } from "@langchain/core/prompts";
+import { HumanMessage, AIMessage } from "@langchain/core/messages";
+import { ConversationChain } from "langchain/chains";
+import { BufferMemory } from "langchain/memory";
+import { Messages } from 'openai/resources/beta/threads/messages/messages.js';
+import { ChatMessageHistory } from "langchain/memory"
+import { LLMChain } from "langchain/chains";
+
 dotenv.config();
 
-// class BotService extends SpeechService {
-//     constructor(...args) {
-//         super(...args);
-//         this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
-//     }
 class BotService {
     constructor() {
-        this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
+        // this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
+        // this.chatModel = new ChatOpenAI({
+        //     openAIApiKey: process.env.OPEN_AI_KEY,
+        // });
         this.speechService = new SpeechService();
+
+        this.chatModel = new ChatOpenAI({
+            openAIApiKey: process.env.OPEN_AI_KEY,
+            })
+        this.outputParser = new StringOutputParser();
+        this.chatHistory=[]
+        console.log("bot service initialized")
     }
 
     async conversation(userMessage, socket) {
+        // TODO: data leakage between users
         try {
             const id = Date.now();
-            const stream =  await this.openai.chat.completions.create({
-                messages: [
-                    {"role": "system", "content": "Asume to be an evil AI. Your name is Svenny Boy. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words."},
-                    {"role": "user", "content": userMessage},
+            const chatPrompt = ChatPromptTemplate.fromMessages([
+                [
+                    "system", 
+                    "You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}"
                 ],
-                model: 'gpt-3.5-turbo',
-                stream: true
-            });
-            let word; // word to be added to buffer
+                new MessagesPlaceholder("history"),
+                ["user", "{input}"],
+            ]);
+
+            const chain = chatPrompt.pipe(this.chatModel).pipe(this.outputParser)
+            const stream = await chain.stream({ input: userMessage, history: this.chatHistory, userContext: 'The user is 28 years old' });
+
             let textBuffer = ''; // buffer to hold words until punctuation is reached
             let response = ''; 
             for await (const chunk of stream) {
-                word = chunk.choices[0].delta.content
-            // for await (const i of ['hello. ', 'how are you?']) {
-            //     word = i;
-                if (word){
-                    response += word;
-                    textBuffer += word
+                if (chunk){
+                    response += chunk;
+                    textBuffer += chunk
+                           
+                        // check if buffer is full sentence by checking for punctuation
+                    if (textBuffer.match(/[\.\?\!]/g)) {
+                        const arrayBuffer = await this.speechService.synthesizeSpeech(textBuffer);
+                        const audioBuffer = Buffer.from(arrayBuffer)  
+                        socket.emit('message', { id: id, sender: 'bot', blobUrl: '',  text: textBuffer, arrayBuffer: arrayBuffer});
+                        textBuffer = '';
+                    }
                 }
-                const isComplete = chunk.choices[0].finish_reason === 'stop' ? true : false;
-                console.log('response', response)
-                console.log('finish_reason', chunk.choices[0].finish_reason)                
-                    // check if buffer is full sentence by checking for punctuation
-                if (textBuffer.match(/[\.\?\!]/g) && !isComplete) {
-                    console.log('buffer', textBuffer)
-                    const arrayBuffer = await this.speechService.synthesizeSpeech(textBuffer);
-                    console.log(arrayBuffer)
-                    const audioBuffer = Buffer.from(arrayBuffer)                  
-                    // const blob = new Blob([audioData], { type: 'audio/wav' });
-                    // console.log('send audioBuffer to FE', audioBuffer)
-                    socket.emit('message', { id: id, sender: 'bot', blobUrl: '',  text: textBuffer, arrayBuffer: arrayBuffer, isComplete: isComplete });
-                    textBuffer = '';
-                }
-                if (isComplete){
-                    socket.emit('message', { id: id, sender: 'bot', blobUrl: '',  text: '', arrayBuffer: new ArrayBuffer(0), isComplete: isComplete });
-                }
-                // if (chunk.choices[0].delta.content) {
-                //     console.log("sending message", chunk.choices[0].delta.content)
-                //     socket.emit('message', { id: id, sender: 'bot', blobUrl: '',  text: chunk.choices[0].delta.content });
-                // }
             }
-            // return complet response
-            console.log('response', response);
-            // return stream;
-            return response;
+            this.chatHistory.push(new HumanMessage(userMessage))
+            this.chatHistory.push(new AIMessage(response))
+
         } catch (error) {
             console.error("Error during chat completion: ", error);
             throw error;
