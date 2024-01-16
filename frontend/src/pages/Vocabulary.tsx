@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { CSSProperties } from "react"; // Import CSSProperties
+import { Dashboard } from "../components/Dashboard";
 
 const Vocabulary: React.FC<{}> = () => {
   const navigate = useNavigate();
@@ -15,7 +16,7 @@ const Vocabulary: React.FC<{}> = () => {
 
   return (
     <div className="home-container" style={pageStyle}>
-      <div>VOCABULARY</div>
+      <Dashboard />
     </div>
   );
 };
