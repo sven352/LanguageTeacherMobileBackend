@@ -7,6 +7,7 @@ dotenv.config();
 class TranscriptionService {
     constructor() {
         this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
+        console.log("transcription service initialized")
     }
 
     async transcribe(arrayBuffer) {

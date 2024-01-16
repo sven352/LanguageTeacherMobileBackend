@@ -53,7 +53,6 @@ const ControllerSocket = () => {
         blobUrl,
         text: "",
         arrayBuffer: new ArrayBuffer(0),
-        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
       // get wav file from blobUrl
@@ -88,7 +87,6 @@ const ControllerSocket = () => {
         blobUrl: "",
         text: prompt,
         arrayBuffer: new ArrayBuffer(0),
-        isComplete: true,
       };
       setMessages((prev) => [...prev, userMessage]);
 
@@ -140,10 +138,6 @@ const ControllerSocket = () => {
     );
 
     console.log("Existing Message Index:", existingMessageIndex);
-    console.log(
-      "setAudioQueue currentMessage.arrayBuffer",
-      currentMessage.arrayBuffer
-    );
     if (
       currentMessage.arrayBuffer?.byteLength > 0 &&
       currentMessage.sender === "bot"
@@ -154,13 +148,8 @@ const ControllerSocket = () => {
       ]);
     }
     if (existingMessageIndex !== -1) {
-      // Update existing message
       const oldMessage = messages[existingMessageIndex];
-
-      // const completeAudio = [
-      //   oldMessage.arrayBuffer,
-      //   currentMessage.arrayBuffer,
-      // ];
+      // for bot messages, concatenate the audio buffers and update the blobUrl
       if (currentMessage.sender === "bot") {
         const completeAudio = concatenateWavBuffers(
           oldMessage.arrayBuffer,
@@ -173,20 +162,15 @@ const ControllerSocket = () => {
         completeAudioArrayBuffer = await convertBlobToArrayBuffer(
           completeAudioBlob
         );
-        if (currentMessage.isComplete) {
-          console.log("completeAudio", completeAudio);
-          console.log("completeAudioBlob", completeAudioBlob);
-          blobUrl = URL.createObjectURL(completeAudioBlob);
-          console.log("blobUrl", blobUrl, "blob", completeAudioBlob);
-        }
-      } else {
-        // Process new message
-        const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
-          type: "audio/wav",
-        });
-        blobUrl = URL.createObjectURL(newMessageBlob);
-        console.log("blobUrl", blobUrl, "blob", newMessageBlob);
+        blobUrl = URL.createObjectURL(completeAudioBlob);
       }
+      // }
+    } else {
+      // for new message box, create a new blobUrl
+      const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
+        type: "audio/wav",
+      });
+      blobUrl = URL.createObjectURL(newMessageBlob);
     }
 
     // Then, update the state
@@ -197,25 +181,24 @@ const ControllerSocket = () => {
           index === existingMessageIndex
             ? {
                 ...message,
-                text: (message.text ?? "") + currentMessage.text,
+                text: (message.text ?? "") + currentMessage.text, // Append the text
                 arrayBuffer:
                   currentMessage.sender !== "user"
                     ? completeAudioArrayBuffer
                     : message.arrayBuffer,
                 blobUrl:
-                  currentMessage.sender !== "user" && currentMessage.isComplete
-                    ? blobUrl
-                    : message.blobUrl,
+                  currentMessage.sender !== "user" ? blobUrl : message.blobUrl,
               }
             : message
         );
       } else {
-        // Add new message
+        // New message box to the list
+        blobUrl = currentMessage.sender === "user" ? "" : blobUrl;
         return [
           ...prevMessages,
           {
             ...currentMessage,
-            // blobUrl: blobUrl,
+            blobUrl: blobUrl,
           },
         ];
       }
@@ -227,6 +210,14 @@ const ControllerSocket = () => {
   };
 
   useEffect(() => {
+    // play silent audio to initialize audio context
+    const silentAudioDataURL =
+      "data:audio/mp3;base64,UklGRjoAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YRYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const silentAudio = new Audio(silentAudioDataURL);
+    silentAudio.play().then(() => {});
+  }, [messages]);
+
+  useEffect(() => {
     const intervalId = setInterval(() => {
       processMessageQueue();
     }, 250); //
@@ -234,6 +225,7 @@ const ControllerSocket = () => {
   }, [messageQueue, isProcessingMessage]);
 
   useEffect(() => {
+    const audioElement = audioRef.current;
     const playNextAudioChunk = () => {
       if (audioQueue.length > 0 && !isPlaying) {
         setIsPlaying(true);
@@ -242,26 +234,37 @@ const ControllerSocket = () => {
           setIsPlaying(false);
           return; // Exit the function if the next chunk is not valid
         }
-        console.log("play next audio chunk", nextAudioChunk);
         const audioUrl = URL.createObjectURL(nextAudioChunk);
-        console.log(audioUrl);
-        audioRef.current.src = audioUrl;
-        audioRef.current
-          .play()
-          .then(() => {
-            setAudioQueue((prevQueue) => prevQueue.slice(1));
-          })
-          .catch((error) => {
-            console.error("Error playing audio:", error);
-            setIsPlaying(false);
-            // empty the queue
-            setAudioQueue([]);
-          });
+        audioElement.src = audioUrl;
+        audioElement.preload = "auto";
 
-        audioRef.current.onended = () => {
-          setIsPlaying(false);
-          URL.revokeObjectURL(audioUrl);
+        const onAudioLoaded = () => {
+          audioElement.volume = 1.0; // Ensure the volume is at maximum
+          audioElement
+            .play()
+            .then(() => {
+              setAudioQueue((prevQueue) => prevQueue.slice(1));
+            })
+            .catch((error) => {
+              console.error("Error playing audio:", error);
+              setIsPlaying(false);
+              setAudioQueue([]);
+            });
+
+          audioElement.onended = () => {
+            setIsPlaying(false);
+            URL.revokeObjectURL(audioUrl);
+          };
+
+          audioElement.removeEventListener("canplaythrough", onAudioLoaded);
         };
+
+        if (audioElement.readyState >= 4) {
+          // Ready to play
+          onAudioLoaded();
+        } else {
+          audioElement.addEventListener("canplaythrough", onAudioLoaded);
+        }
       }
     };
 
@@ -272,12 +275,7 @@ const ControllerSocket = () => {
     if (socket) {
       // Listen for new messages from the server
       socket.on("message", async (newMessage: Message) => {
-        console.log(
-          "received message Event",
-          newMessage.id,
-          newMessage.text,
-          newMessage
-        );
+        console.log("received message Event", newMessage.id, newMessage.text);
         handleMessage(newMessage);
       });
 

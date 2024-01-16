@@ -4,8 +4,6 @@ interface Message {
   blobUrl: string;
   text?: string;
   arrayBuffer: ArrayBuffer;
-  isComplete: boolean;
-  // isComplete?: boolean;
 }
 
 export type { Message };
