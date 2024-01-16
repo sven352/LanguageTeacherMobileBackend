@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BrowserRouter as Router } from "react-router-dom";
+import { BrowserRouter as Router, Navigate } from "react-router-dom";
 import AuthService from "./services/AuthService";
 import { User } from "./types/UserType";
 import Navbar from "./components/NavBar";
@@ -29,6 +29,7 @@ const App: React.FC = () => {
 
   const handleLoginSuccess = () => {
     setCurrentUser(AuthService.getCurrentUser() ?? undefined);
+    window.location.href = "/home";
   };
 
   const showModeratorBoard =
@@ -48,7 +49,8 @@ const App: React.FC = () => {
           showAdminBoard,
           logOut,
           handleLoginSuccess,
-        }}>
+        }}
+      >
         <Navbar />
         <AppRoutes />
       </UserContext.Provider>

@@ -1,0 +1,13 @@
+/* Custom styles for Login button */
+.btn-custom {
+  background-color: #c4b5fd; /* Custom button color */
+  border-color: #3b0764; /* Custom button border color */
+  color: #3b0764; /* Custom button text color */
+}
+
+/* Hover state for custom button */
+.btn-custom:hover {
+  background-color: #9333ea; /* Darker shade for hover */
+  border-color: #3b0764; /* Darker border color for hover */
+  color: #3b0764;
+}

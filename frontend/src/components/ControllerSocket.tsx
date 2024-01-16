@@ -55,7 +55,6 @@ const ControllerSocket = () => {
         arrayBuffer: new ArrayBuffer(0),
       };
       setMessages((prev) => [...prev, userMessage]);
-
       // get wav file from blobUrl
       const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
       const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
@@ -316,13 +315,16 @@ const ControllerSocket = () => {
         <MessageList messages={messages} isLoading={isLoading} />
         <div
           onKeyDown={handleKeyPress}
-          className="fixed bottom-0 w-full py-6 border-t text-center bg-sky-800">
+          className="fixed bottom-0 w-full py-6 border-t text-center bg-violet-700"
+        >
           <SendPromptInput
             prompt={prompt}
             setPrompt={setPrompt}
             handleSendPrompt={handleSendPrompt}
           />
-          <RecordMessage handleStopRecording={handleSendAudio} />
+          <div className="flex justify-center">
+            <RecordMessage handleStopRecording={handleSendAudio} />
+          </div>
         </div>
       </div>
     </div>
