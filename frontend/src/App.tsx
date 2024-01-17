@@ -45,12 +45,13 @@ const App: React.FC = () => {
         value={{
           currentUser,
           setCurrentUser,
+          firstLanguage: "de",
+          studyLanguage: "en",
           showModeratorBoard,
           showAdminBoard,
           logOut,
           handleLoginSuccess,
-        }}
-      >
+        }}>
         <Navbar />
         <AppRoutes />
       </UserContext.Provider>
