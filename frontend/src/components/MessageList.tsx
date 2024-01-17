@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
+import { UserContext } from "../context/user";
+import { User } from "../types/UserType";
 import AudioPlayer from "./AudioPlayer"; // Assume this is defined in AudioPlayer.tsx
 import { Message } from "../types/MessageType";
 
@@ -20,10 +22,15 @@ const MessageList: React.FC<MessageListProps> = ({
   // State to track which message's dropdown is open
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
 
+  const { firstLanguage } = useContext(UserContext) as {
+    firstLanguage: string;
+  };
+
   const handleDropdownOpen = (messageId: number, text: string) => {
     toggleDropdown(messageId);
     if (!messages.find((msg) => msg.id === messageId)?.translatedText) {
-      onTranslate(messageId, text, "de"); // Add actual target language
+      console.log("firstLanguage", firstLanguage);
+      onTranslate(messageId, text, firstLanguage); // Add actual target language
     }
   };
   // Function to toggle dropdown visibility for a specific message
