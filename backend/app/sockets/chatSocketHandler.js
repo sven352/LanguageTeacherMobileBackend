@@ -35,6 +35,12 @@ const chatSocketHandler = (socket) => {
         socket.emit('translated', { id: messageId, text: translatedText});    
     })
 
+    socket.on('explainWord', async (data) => {
+        const { message, word, messageId, firstLanguage } = data;
+        const displayText = await botService.explainWord(message, word, firstLanguage);
+        socket.emit("wordExplained", { id: messageId, displayText: displayText});
+    })
+
     // socket.on('resetChatHistory', async (data) => {
     //     botService.chatHistory = [];
     //     socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'Chat history reset' });

@@ -221,6 +221,19 @@ const ControllerSocket = () => {
     socket.emit("translateMessage", { text, messageId, targetLanguage });
   };
 
+  const handleExplainWord = (
+    message: string,
+    word: string,
+    messageId: number,
+    firstLanguage: string
+  ) => {
+    if (!socket) {
+      console.log("No socket connection available");
+      throw new Error("No socket connection available");
+    }
+    socket.emit("explainWord", { message, word, messageId, firstLanguage });
+  };
+
   useEffect(() => {
     // play silent audio to initialize audio context
     const silentAudioDataURL =
@@ -299,6 +312,19 @@ const ControllerSocket = () => {
           )
         );
       });
+      socket.on(
+        "wordExplained",
+        (data: { id: number; displayText: string }) => {
+          console.log("word explained", data);
+          setMessages((prevMessages) =>
+            prevMessages.map((msg) =>
+              msg.id === data.id
+                ? { ...msg, explainedWords: data.displayText }
+                : msg
+            )
+          );
+        }
+      );
 
       // socket.on("userMessage", (newMessage: Message) => {
       //   setMessages((prev) => [...prev, newMessage]);
@@ -337,6 +363,7 @@ const ControllerSocket = () => {
           messages={messages}
           isLoading={isLoading}
           onTranslate={handleTranslate}
+          onExplainWord={handleExplainWord}
         />
         <div
           onKeyDown={handleKeyPress}

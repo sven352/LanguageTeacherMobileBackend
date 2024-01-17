@@ -4,6 +4,7 @@ interface Message {
   blobUrl: string;
   text?: string;
   translatedText?: string;
+  explainedWords?: string;
   arrayBuffer: ArrayBuffer;
 }
 
