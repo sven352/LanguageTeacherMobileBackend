@@ -28,10 +28,11 @@ const chatSocketHandler = (socket) => {
     });
 
     socket.on('translateMessage', async (data) => {
+        const translationService = new TranslationService();
         const { text, messageId, targetLanguage } = data;
         console.log('text', text)
-        const translatedText = await TranslationService.translate(text, targetLanguage);
-        socket.emit('translation', { id: messageId, text: translatedText});    
+        const translatedText = await translationService.translate(text, targetLanguage);
+        socket.emit('translated', { id: messageId, text: translatedText});    
     })
 
     // socket.on('resetChatHistory', async (data) => {

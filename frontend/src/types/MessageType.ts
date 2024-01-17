@@ -1,8 +1,9 @@
 interface Message {
-  id?: number;
+  id: number;
   sender: "user" | "bot";
   blobUrl: string;
   text?: string;
+  translatedText?: string;
   arrayBuffer: ArrayBuffer;
 }
 

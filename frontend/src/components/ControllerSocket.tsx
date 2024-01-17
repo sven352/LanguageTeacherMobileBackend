@@ -209,6 +209,18 @@ const ControllerSocket = () => {
     setIsProcessingMessage(false);
   };
 
+  const handleTranslate = (
+    messageId: number,
+    text: string,
+    targetLanguage: string
+  ) => {
+    if (!socket) {
+      console.log("No socket connection available");
+      throw new Error("No socket connection available");
+    }
+    socket.emit("translateMessage", { text, messageId, targetLanguage });
+  };
+
   useEffect(() => {
     // play silent audio to initialize audio context
     const silentAudioDataURL =
@@ -279,6 +291,15 @@ const ControllerSocket = () => {
         handleMessage(newMessage);
       });
 
+      socket.on("translated", (data: { id: number; text: string }) => {
+        console.log("translated message", data);
+        setMessages((prevMessages) =>
+          prevMessages.map((msg) =>
+            msg.id === data.id ? { ...msg, translatedText: data.text } : msg
+          )
+        );
+      });
+
       // socket.on("userMessage", (newMessage: Message) => {
       //   setMessages((prev) => [...prev, newMessage]);
       // });
@@ -312,11 +333,14 @@ const ControllerSocket = () => {
     <div className="h-screen overflow-y-hidden">
       <Title setMessages={setMessages} token={token} />
       <div className="flex flex-col justify-between h-full overflow-y-scroll pb-96">
-        <MessageList messages={messages} isLoading={isLoading} />
+        <MessageList
+          messages={messages}
+          isLoading={isLoading}
+          onTranslate={handleTranslate}
+        />
         <div
           onKeyDown={handleKeyPress}
-          className="fixed bottom-0 w-full py-6 border-t text-center bg-violet-700"
-        >
+          className="fixed bottom-0 w-full py-6 border-t text-center bg-violet-700">
           <SendPromptInput
             prompt={prompt}
             setPrompt={setPrompt}
