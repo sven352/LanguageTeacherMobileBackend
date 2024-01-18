@@ -58,6 +58,20 @@ const Navbar: React.FC = () => {
       <nav className="flex justify-between items-center w-full p-12 bg-violet-700 text-white font-bold shadow">
         <div className="navbar-nav mr-auto">
           {/* Arrow that goes back to home page */}
+
+          <div className="nav-item">
+            <Link to={"/home"} className="nav-link">
+              <svg
+                viewBox="0 0 1024 1024"
+                fill="currentColor"
+                height="3em"
+                width="3em"
+              >
+                <path d="M904 160H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8zm0 624H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8zm0-312H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8z" />
+              </svg>
+            </Link>
+          </div>
+
           {location.pathname !== "/home" && (
             <li
               className="nav-item"

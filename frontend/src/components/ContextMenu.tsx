@@ -1,7 +1,6 @@
 // ContextMenu.tsx
-import React from 'react';
-import './ContextMenu'; // For styling
-
+import React from "react";
+import "./ContextMenu"; // For styling
 
 interface ContextMenuProps {
   id: number;
@@ -12,7 +11,14 @@ interface ContextMenuProps {
   onRename: () => void; // Added this prop
 }
 
-export const ContextMenu: React.FC<ContextMenuProps> = ({ id, top, left, onClose, onDelete, onRename }) => {
+export const ContextMenu: React.FC<ContextMenuProps> = ({
+  id,
+  top,
+  left,
+  onClose,
+  onDelete,
+  onRename,
+}) => {
   return (
     <div className="context-menu" style={{ top, left }}>
       <ul>

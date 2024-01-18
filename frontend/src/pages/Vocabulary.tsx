@@ -11,6 +11,7 @@ const Vocabulary: React.FC<{}> = () => {
     minHeight: "100vh", // Make sure it covers the full height
     padding: "20px",
     textAlign: "center",
+
     //TODO add background color
   };
 
