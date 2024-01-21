@@ -2,6 +2,7 @@ import { useState, useEffect, useContext, useRef } from "react";
 
 import Title from "./Title";
 import RecordMessage from "./RecordMessage";
+import { CSSProperties } from "react"; // Import CSSProperties
 
 import {
   convertBlobToArrayBuffer,
@@ -354,9 +355,16 @@ const ControllerSocket = () => {
   if (redirect) {
     return <Navigate to="/login" />;
   }
+  const pageStyle: CSSProperties = {
+    backgroundColor: "#F5F3FF", // Your desired background color
+    // minHeight: "100vh", // Make sure it covers the full height
+    // padding: "20px",
+    // textAlign: "center",
+    //TODO add background color
+  };
 
   return (
-    <div className="h-screen overflow-y-hidden">
+    <div className="h-screen flex flex-col justify-between" style={pageStyle}>
       <Title setMessages={setMessages} token={token} />
       <div className="flex flex-col justify-between h-full overflow-y-scroll pb-96">
         <MessageList
@@ -365,17 +373,17 @@ const ControllerSocket = () => {
           onTranslate={handleTranslate}
           onExplainWord={handleExplainWord}
         />
-        <div
-          onKeyDown={handleKeyPress}
-          className="fixed bottom-0 w-full py-6 border-t text-center bg-violet-700">
-          <SendPromptInput
-            prompt={prompt}
-            setPrompt={setPrompt}
-            handleSendPrompt={handleSendPrompt}
-          />
-          <div className="flex justify-center">
-            <RecordMessage handleStopRecording={handleSendAudio} />
-          </div>
+      </div>
+      <div
+        onKeyDown={handleKeyPress}
+        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700">
+        <SendPromptInput
+          prompt={prompt}
+          setPrompt={setPrompt}
+          handleSendPrompt={handleSendPrompt}
+        />
+        <div className="flex justify-center">
+          <RecordMessage handleStopRecording={handleSendAudio} />
         </div>
       </div>
     </div>

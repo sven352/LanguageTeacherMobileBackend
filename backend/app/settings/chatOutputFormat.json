@@ -1,0 +1,32 @@
+[
+    {
+        "response": "He's been doing this for a while now. He is loosing his mind. Don't know why he's still the most valuable player",
+        "tokens": {
+            "sentences": [
+                [
+                    "He",
+                    "has been doing",
+                    "this",
+                    "for",
+                    "a",
+                    "while",
+                    "now",
+                    "."
+                ],
+                [
+                    "Do",
+                    "n't",
+                    "know",
+                    "why",
+                    "he",
+                    "'s",
+                    "still",
+                    "the",
+                    "most",
+                    "valuable",
+                    "player"
+                ]
+            ],
+        }
+    }
+]
