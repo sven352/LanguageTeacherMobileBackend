@@ -52,8 +52,12 @@ const App: React.FC = () => {
           logOut,
           handleLoginSuccess,
         }}>
-        <Navbar />
-        <AppRoutes />
+        <div className="overflow-y-hidden h-screen">
+          <Navbar />
+          <div className="pt-20">
+            <AppRoutes />
+          </div>
+        </div>
       </UserContext.Provider>
     </Router>
   );

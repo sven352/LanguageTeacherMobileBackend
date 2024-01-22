@@ -1,0 +1,65 @@
+[
+    {
+        "cat":
+        {   
+            "partOfSpeech": "noun",
+            "singular": "cat",
+            "plural": "cats",
+            "article": "a",
+            "translation": {
+                "es": "gato",
+                "fr": "chat",
+                "de": "Katze",
+                "it": "gatto"
+            }
+        },
+        "to be":
+        {
+            "partOfSpeech": "verb",
+            "conjugation": {
+                "present": {
+                    "firstPerson": "am",
+                    "secondPerson": "are",
+                    "thirdPerson": "is",
+                    "firstPersonPlural": "are",
+                    "secondPersonPlural": "are",
+                    "thirdPersonPlural": "are"
+                },
+                "past": {
+                    "firstPerson": "was",
+                    "secondPerson": "were",
+                    "thirdPerson": "was",
+                    "firstPersonPlural": "were",
+                    "secondPersonPlural": "were",
+                    "thirdPersonPlural": "were"
+                },
+                "future": {
+                    "firstPerson": "will be",
+                    "secondPerson": "will be",
+                    "thirdPerson": "will be",
+                    "firstPersonPlural": "will be",
+                    "secondPersonPlural": "will be",
+                    "thirdPersonPlural": "will be"
+                }
+            },
+            "translation": {
+                "es": "ser",
+                "fr": "être",
+                "de": "sein",
+                "it": "essere"
+            }
+        },
+        "the":
+        {
+            "partOfSpeech": "specific article",
+            "singular": "the",
+            "plural": "the",
+            "translation": {
+                "es": "el/la",
+                "fr": "le/la",
+                "de": "der/die/das",
+                "it": "il/la"
+            }
+        }
+    }
+]

@@ -18,6 +18,7 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
       onChange={(e) => setPrompt(e.target.value)}
       placeholder="Enter your message"
       className="w-2/4 p-3 rounded-full border"
+      style={{ backgroundColor: "#F5F3FF" }}
     />
     <SendPromptButton handleSendPrompt={handleSendPrompt} />
   </div>

@@ -8,6 +8,7 @@ import systemPrompt from "../settings/settings.prompt.json" assert { type: "json
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { StringOutputParser } from "@langchain/core/output_parsers";
+import { JsonOutputParser } from "@langchain/core/output_parsers";
 import { createStuffDocumentsChain } from "langchain/chains/combine_documents";
 import { MessagesPlaceholder } from "@langchain/core/prompts";
 import { HumanMessage, AIMessage } from "@langchain/core/messages";
@@ -25,30 +26,88 @@ class BotService {
     // this.chatModel = new ChatOpenAI({
     //     openAIApiKey: process.env.OPEN_AI_KEY,
     // });
-    this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content];
+    this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
+    this.explainWordPrompt = [
+      "human", 
+      "Provide an explanation for the word {word} that is used in the text {text}. \
+Always provide the baseform of the word, the translation and a very simpel, short and commonly used example sentence for the word. \
+The example sentence should be different from the text used in the query\
+If the word is a noun, also provide the plural form of the word. \
+if the word is a verb, also provide the conjugation of the word in the most commonly used tense for the relevant personal pronouns. \
+if the word is an adjective, also provide the base form comparative and superlative form of the word. \
+If the word is a contraction, provide the long form of the contraction (base form) \
+Else, only provide the baseform, translation and example sentence \
+For translation and explaination use the language {firstLanguage}. Format your response in json format with the following keys:\n\
+'baseForm': provide base form of the word; mandatory; \n\
+'partOfSpeech': the part of speech of the word,\n\
+'translation': base form of the word in the user's first language {firstLanguage},\n\
+'pluralForm': plural form of the word,\n\
+'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
+'exampleSentence': simpel and common example sentence for the word,\n\
+'exampleSentenceTranslation': translation of the example sentence in the user's first language {firstLanguage},\n\
+\n\
+If one of these keys does not apply for the word, the value for this key is ''.\n\
+Only return the json and nothing else.\n\
+\n\
+Example input: 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german .\n\
+Example output:\n\
+{{\n\
+  'baseForm': 'to go',\n\
+  'partOfSpeech': 'verb',\n\
+  'translation': 'gehen',\n\
+  'pluralForm': '',\n\
+  'conjugation':'[\n\
+    'I go',\n\
+    'you go',\n\
+    'he/she/it goes',\n\
+    'we go',\n\
+    'they g'\n\
+  ],\n\
+'exampleSentence': 'I go to school every day',\n\
+'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
+}}"
+  ]
     this.speechService = new SpeechService();
 
     this.chatModel = new ChatOpenAI({
+      // modelName: "gpt-4",
       openAIApiKey: process.env.OPEN_AI_KEY,
     });
-    this.outputParser = new StringOutputParser();
+    this.stringOutputParser = new StringOutputParser();
+    this.JsonOutputParser = new JsonOutputParser();
     this.chatHistory = [];
     console.log("bot service initialized");
   }
 
-  // transform the systemPrompt from this:
-  // system prompt:  [
-  //   {
-  //     role: 'system',
-  //     content: 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
-  //   }
-  // ]
-
-  // to this:
-  // [
-  //   "system",
-  //   "You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}",
-  // ],
+  async explainWord(message, word, firstLanguage) {
+    try {
+      const id = Date.now();
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        this.explainWordPrompt, 
+      ]);
+      console.log("exlain word", word, "in message", message)
+      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);    
+      const response = await chain.invoke({
+        word: word,
+        text: message,
+        firstLanguage: "german",
+        studyLanguage: "english",
+      });
+      console.log("response", response)
+      // extract value from json and introduce them into a text
+      // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
+      // ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\
+      // ${response.irregular? "\n" + response.irregular : ""}`
+      const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
+      ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\n\
+      ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`      
+      return displayText;
+      // socket.emit("translated", { id: messageId, text: displayText});
+    } catch (error) {
+      console.error("Error during word explaination: ", error);
+      throw error;
+    }
+  }
 
   async conversation(userMessage, socket) {
     // TODO: data leakage between users
@@ -60,7 +119,7 @@ class BotService {
         ["user", "{input}"],
       ]);
 
-      const chain = chatPrompt.pipe(this.chatModel).pipe(this.outputParser);
+      const chain = chatPrompt.pipe(this.chatModel).pipe(this.stringOutputParser);
       const stream = await chain.stream({
         input: userMessage,
         history: this.chatHistory,
