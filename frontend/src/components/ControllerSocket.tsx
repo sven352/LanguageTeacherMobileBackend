@@ -17,6 +17,7 @@ import SendPromptInput from "./SendPromptInput"; // New component for sending te
 import useSocket from "../hooks/useSocket"; // Custom hook for Socket.IO
 import { Message } from "../types/MessageType";
 import { Navigate } from "react-router-dom";
+import Navbar from "./NavBar";
 
 const ControllerSocket = () => {
   // initialize messages with empty array
@@ -376,7 +377,8 @@ const ControllerSocket = () => {
       </div>
       <div
         onKeyDown={handleKeyPress}
-        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700">
+        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700"
+      >
         <SendPromptInput
           prompt={prompt}
           setPrompt={setPrompt}

@@ -28,7 +28,7 @@ class BotService {
     // });
     this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
     this.explainWordPrompt = [
-      "human", 
+      "human",
       "Provide an explanation for the word {word} that is used in the text {text}. \
 Always provide the baseform of the word, the translation and a very simpel, short and commonly used example sentence for the word. \
 The example sentence should be different from the text used in the query\
@@ -65,8 +65,29 @@ Example output:\n\
   ],\n\
 'exampleSentence': 'I go to school every day',\n\
 'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
-}}"
-  ]
+}}",
+    ];
+    this.generateFlashCardsPrompt = [
+      "human",
+      "Generate flashcards for the provided text.\n\
+    The frontside of the flashcard should be in the language {firstLanguage}.\n\
+    The backside of the flashcard should be in the language {studyLanguage}.\n\
+    If the text is plain text, the flashcards should be generated for every sentence in the text.\n\
+    If the text is a list, the flashcards should be generated for every item in the list.\n\
+    The flashcards should be generated in JSON format.\n\
+    Format your response in json format with the key 'flashcards'. The value for this key is a list containing the flashcard data. \
+    For each flashcard use the following keys:\n\
+    {{\n\
+    'id': use item number here; \n\
+    'frontHTML': text to be displayed on the frontside of the flashcard; mandatory; \n\
+    'backHTML': text to be displayed on the backside of the flashcard; mandatory; \n\
+    'options': three similar word as seperat items in a list; mandatory; \n\
+    }}\n\
+    Now generate the flashcards for the input below and return them in json format. \n\
+    Input: {text}\
+    ",
+    ];
+
     this.speechService = new SpeechService();
 
     this.chatModel = new ChatOpenAI({
@@ -83,24 +104,32 @@ Example output:\n\
     try {
       const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
-        this.explainWordPrompt, 
+        this.explainWordPrompt,
       ]);
-      console.log("exlain word", word, "in message", message)
-      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);    
+      console.log("exlain word", word, "in message", message);
+      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
       const response = await chain.invoke({
         word: word,
         text: message,
         firstLanguage: "german",
         studyLanguage: "english",
       });
-      console.log("response", response)
+      console.log("response", response);
       // extract value from json and introduce them into a text
       // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
       // ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\
       // ${response.irregular? "\n" + response.irregular : ""}`
-      const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
-      ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\n\
-      ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`      
+      const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${
+        response.translation
+      }\n\
+      ${
+        response.conjugation
+          ? response.conjugation.join("\n")
+          : response.plural
+          ? response.plural + "(plur.)"
+          : ""
+      }\n\
+      ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
       return displayText;
       // socket.emit("translated", { id: messageId, text: displayText});
     } catch (error) {
@@ -119,7 +148,9 @@ Example output:\n\
         ["user", "{input}"],
       ]);
 
-      const chain = chatPrompt.pipe(this.chatModel).pipe(this.stringOutputParser);
+      const chain = chatPrompt
+        .pipe(this.chatModel)
+        .pipe(this.stringOutputParser);
       const stream = await chain.stream({
         input: userMessage,
         history: this.chatHistory,
@@ -154,6 +185,33 @@ Example output:\n\
       this.chatHistory.push(new AIMessage(response));
     } catch (error) {
       console.error("Error during chat completion: ", error);
+      throw error;
+    }
+  }
+
+  // TODO: The generateFlashCards method recives a text from the frontend and then uses OpenAi should return an array of flashcards like the one above
+
+  async generateFlashCards(text) {
+    // initialize cards
+    console.log("text", text);
+
+    try {
+      const id = Date.now();
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        this.generateFlashCardsPrompt,
+      ]);
+
+      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      const response = await chain.invoke({
+        text: text,
+        firstLanguage: "german",
+        studyLanguage: "english",
+      });
+      console.log("response", response);
+
+      return response;
+    } catch (error) {
+      console.error("Error during word explaination: ", error);
       throw error;
     }
   }

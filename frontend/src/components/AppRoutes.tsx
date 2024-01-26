@@ -17,6 +17,7 @@ import StudyPlan from "../pages/StudyPlan";
 import Vocabulary from "../pages/Vocabulary";
 import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
+import FlashcardPage from "../pages/Flashcards";
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
@@ -85,6 +86,17 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
             <StudyPlan />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/flashcard"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <FlashcardPage />
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }
