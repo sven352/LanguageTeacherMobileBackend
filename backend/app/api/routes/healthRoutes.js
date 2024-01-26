@@ -1,8 +1,10 @@
 import express from 'express';
 import healthController from '../controllers/healthController.js';
+import {verifyToken} from '../../utils/verifyToken.js';
+
 
 const router = express.Router();
 
-router.get('/health', healthController.checkHealth);
+router.get('/health', verifyToken, healthController.checkHealth);
 
 export default router;
