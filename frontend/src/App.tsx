@@ -51,10 +51,11 @@ const App: React.FC = () => {
           showAdminBoard,
           logOut,
           handleLoginSuccess,
-        }}>
-        <div className="overflow-y-hidden h-screen">
+        }}
+      >
+        <div className="overflow-y-hidden h-screen ">
           <Navbar />
-          <div className="pt-20">
+          <div>
             <AppRoutes />
           </div>
         </div>

@@ -38,7 +38,8 @@ function Flashcard({
 
     if (
       manualFlipRef.current !== null &&
-      manualFlipRef.current !== (() => {})
+      typeof manualFlipRef.current === "function"
+      // manualFlipRef.current !== (() => {})
     ) {
       setIsManualFlipActive(true);
 
@@ -61,12 +62,12 @@ function Flashcard({
   if (manualFlipRef.current !== null) {
     manualFlipRef.current = onManualFlip;
   }
-  console.log(
-    "Rendering Flashcard. isFlipped:",
-    isFlipped,
-    "isManualFlipActive:",
-    isManualFlipActive
-  );
+  // console.log(
+  //   "Rendering Flashcard. isFlipped:",
+  //   isFlipped,
+  //   "isManualFlipActive:",
+  //   isManualFlipActive
+  // );
 
   return (
     <div

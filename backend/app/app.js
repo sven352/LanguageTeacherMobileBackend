@@ -12,6 +12,7 @@ import userRoutes from "./api/routes/userRoutes.js";
 import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
+import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
 
 dotenv.config();
 
@@ -31,6 +32,8 @@ app.use("/", authRoutes);
 app.use("/", userRoutes);
 app.use("/chat", chatRoutes);
 app.use("/", settingsRoutes);
+app.use("/", flashCardsRoutes);
+
 // Connect to MongoDB
 connectMongoDB();
 
