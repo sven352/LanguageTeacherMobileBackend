@@ -3,13 +3,21 @@ import { useNavigate, Link, useLocation } from "react-router-dom";
 import { UserContext } from "../context/user";
 import Modal from "./Modal";
 import axios from "axios";
+import { REST_URL } from "../config";
+import Authservice from "../services/AuthService";
+import { Navigate } from "react-router-dom";
 
 // import NavBar.css
 import "../styles/NavBar.css";
 
 const Navbar: React.FC = () => {
-  const { currentUser, showModeratorBoard, showAdminBoard, logOut } =
-    useContext(UserContext);
+  const {
+    currentUser,
+    setCurrentUser,
+    showModeratorBoard,
+    showAdminBoard,
+    logOut,
+  } = useContext(UserContext);
 
   const location = useLocation();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -17,10 +25,14 @@ const Navbar: React.FC = () => {
   const [editableContent, setEditableContent] = useState(""); // New state for editable text
   const navigate = useNavigate();
 
-  const API_URL = "http://localhost:8000/";
+  // const REST_URL = "http://localhost:8000/";
   const handleModalOpen = async () => {
     try {
-      const response = await axios.get(`${API_URL}getPrompt`);
+      const response = await axios.get(`${REST_URL}getPrompt`, {
+        headers: {
+          Authorization: `Bearer ${currentUser?.accessToken}`,
+        },
+      });
 
       // Axios automatically checks for a successful response (status 2xx)
       const data = response.data;
@@ -31,18 +43,21 @@ const Navbar: React.FC = () => {
       setEditableContent(data[0]["content"]); // Set editable content
       setIsModalOpen(true);
     } catch (error) {
-      console.error("Error fetching settings", error);
-      // Handle the error gracefully, e.g., display an error message to the user
-      // or set a default value for modalContent.
-      setModalContent("An error occurred while fetching settings.");
-      setIsModalOpen(true);
+      Authservice.logout();
+      setCurrentUser(undefined);
+      // console.error("Error fetching settings", error);
+      // // Handle the error gracefully, e.g., display an error message to the user
+      // // or set a default value for modalContent.
+      // setModalContent("An error occurred while fetching settings.");
+      // setIsModalOpen(true);
+      return <Navigate to="/login" replace />;
     }
   };
 
   // Function to save the edited text
   const handleSave = async () => {
     try {
-      await axios.put(`${API_URL}savePrompt`, { content: editableContent });
+      await axios.put(`${REST_URL}savePrompt`, { content: editableContent });
       setIsModalOpen(false);
     } catch (error) {
       console.error("Error saving changes", error);
