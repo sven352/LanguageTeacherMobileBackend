@@ -7,17 +7,16 @@ import { CSSProperties } from "react"; // Import CSSProperties
 import {
   convertBlobToArrayBuffer,
   concatenateWavBuffers,
-} from "../utils/audioUtils";
+} from "../../utils/audioUtils";
 
-import { UserContext } from "../context/user";
-import { User } from "../types/UserType";
-
+import { UserContext } from "../../context/user";
+import { User } from "../../types/UserType";
 import MessageList from "./MessageList"; // New component for rendering messages
 import SendPromptInput from "./SendPromptInput"; // New component for sending text messages
-import useSocket from "../hooks/useSocket"; // Custom hook for Socket.IO
-import { Message } from "../types/MessageType";
+import useSocket from "../../hooks/useSocket"; // Custom hook for Socket.IO
+import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
-import Navbar from "./NavBar";
+import Navbar from "../NavBar/NavBar";
 
 const ControllerSocket = () => {
   // initialize messages with empty array
@@ -377,8 +376,7 @@ const ControllerSocket = () => {
       </div>
       <div
         onKeyDown={handleKeyPress}
-        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700"
-      >
+        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700">
         <SendPromptInput
           prompt={prompt}
           setPrompt={setPrompt}

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BrowserRouter as Router, Navigate } from "react-router-dom";
 import AuthService from "./services/AuthService";
 import { User } from "./types/UserType";
-import Navbar from "./components/NavBar";
+import Navbar from "./components/NavBar/NavBar";
 import AppRoutes from "./components/AppRoutes";
 import { UserContext } from "./context/user";
 import "bootstrap/dist/css/bootstrap.min.css";
@@ -51,8 +51,7 @@ const App: React.FC = () => {
           showAdminBoard,
           logOut,
           handleLoginSuccess,
-        }}
-      >
+        }}>
         <div className="overflow-y-hidden h-screen ">
           <Navbar />
           <div>

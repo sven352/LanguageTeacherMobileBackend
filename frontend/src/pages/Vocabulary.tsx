@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { CSSProperties } from "react"; // Import CSSProperties
-import { Dashboard } from "../components/Dashboard";
+import { Dashboard } from "../components/TopicDashboard/Dashboard";
 
 const Vocabulary: React.FC<{}> = () => {
   const navigate = useNavigate();

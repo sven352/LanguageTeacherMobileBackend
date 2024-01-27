@@ -1,10 +1,10 @@
 import React, { useContext, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { UserContext } from "../context/user";
+import { UserContext } from "../../context/user";
 import Modal from "./Modal";
 import axios from "axios";
-import { REST_URL } from "../config";
-import Authservice from "../services/AuthService";
+import { REST_URL } from "../../config";
+import Authservice from "../../services/AuthService";
 import { Navigate } from "react-router-dom";
 
 // import NavBar.css
@@ -80,8 +80,7 @@ const Navbar: React.FC = () => {
                 viewBox="0 0 1024 1024"
                 fill="currentColor"
                 height="3em"
-                width="3em"
-              >
+                width="3em">
                 <path d="M904 160H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8zm0 624H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8zm0-312H120c-4.4 0-8 3.6-8 8v64c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-64c0-4.4-3.6-8-8-8z" />
               </svg>
             </Link>
@@ -91,16 +90,14 @@ const Navbar: React.FC = () => {
             <li
               className="nav-item"
               onClick={() => navigate(-1)}
-              style={{ cursor: "pointer" }}
-            >
+              style={{ cursor: "pointer" }}>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth={1.5}
                 stroke="currentColor"
-                className="w-6 h-6"
-              >
+                className="w-6 h-6">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -136,8 +133,7 @@ const Navbar: React.FC = () => {
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   strokeWidth={1.5}
-                  className="w-6 h-6"
-                >
+                  className="w-6 h-6">
                   <path d="M17.5 15.5c0 1.11-.89 2-2 2s-2-.89-2-2 .9-2 2-2 2 .9 2 2m-9-2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.89 2-2-.89-2-2-2M23 15v3c0 .55-.45 1-1 1h-1v1c0 1.11-.89 2-2 2H5a2 2 0 01-2-2v-1H2c-.55 0-1-.45-1-1v-3c0-.55.45-1 1-1h1c0-3.87 3.13-7 7-7h1V5.73c-.6-.34-1-.99-1-1.73 0-1.1.9-2 2-2s2 .9 2 2c0 .74-.4 1.39-1 1.73V7h1c3.87 0 7 3.13 7 7h1c.55 0 1 .45 1 1m-2 1h-2v-2c0-2.76-2.24-5-5-5h-4c-2.76 0-5 2.24-5 5v2H3v1h2v3h14v-3h2v-1z" />
                 </svg>
               </Link>
@@ -146,8 +142,7 @@ const Navbar: React.FC = () => {
             <div className="nav-item">
               <button
                 className="nav-link flex items-center"
-                onClick={handleModalOpen}
-              >
+                onClick={handleModalOpen}>
                 {/* Settings Icon */}
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -155,8 +150,7 @@ const Navbar: React.FC = () => {
                   viewBox="0 0 24 24"
                   strokeWidth={1.5}
                   stroke="currentColor"
-                  className="w-6 h-6"
-                >
+                  className="w-6 h-6">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -180,8 +174,7 @@ const Navbar: React.FC = () => {
                   viewBox="0 0 24 24"
                   strokeWidth={1.5}
                   stroke="currentColor"
-                  className="w-6 h-6"
-                >
+                  className="w-6 h-6">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -194,8 +187,7 @@ const Navbar: React.FC = () => {
               <Link
                 to="/login"
                 className="nav-link flex items-center"
-                onClick={logOut}
-              >
+                onClick={logOut}>
                 LogOut
               </Link>
             </div>
@@ -222,8 +214,7 @@ const Navbar: React.FC = () => {
         onClose={handleModalClose}
         onSave={handleSave}
         editableContent={editableContent}
-        setEditableContent={setEditableContent}
-      ></Modal>
+        setEditableContent={setEditableContent}></Modal>
     </>
   );
 };

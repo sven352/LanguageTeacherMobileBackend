@@ -1,7 +1,7 @@
 // Topic.tsx
 import React, { useState, useEffect, useRef } from "react";
 import { ContextMenu } from "./ContextMenu";
-import TopicPage from "../pages/TopicPage";
+import TopicPage from "../../pages/TopicPage";
 
 interface TopicProps {
   id: number;
@@ -96,8 +96,7 @@ export const Topic: React.FC<TopicProps> = ({
       onContextMenu={handleRightClick}
       onClick={openTopic}
       draggable="true"
-      onDragStart={handleDragStart}
-    >
+      onDragStart={handleDragStart}>
       {isEditing ? (
         <input
           ref={inputRef}

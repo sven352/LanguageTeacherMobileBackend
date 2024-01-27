@@ -1,8 +1,8 @@
 import React, { useState, useContext, useEffect } from "react";
-import { UserContext } from "../context/user";
-import { User } from "../types/UserType";
+import { UserContext } from "../../context/user";
+import { User } from "../../types/UserType";
 import AudioPlayer from "./AudioPlayer"; // Assume this is defined in AudioPlayer.tsx
-import { Message } from "../types/MessageType";
+import { Message } from "../../types/MessageType";
 
 interface MessageListProps {
   messages: Message[];

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useContext } from "react";
 import { Navigate } from "react-router-dom";
-import AuthService from "../services/AuthService";
-import { User } from "../types/UserType";
-import { UserContext } from "../context/user";
+import AuthService from "../../services/AuthService";
+import { User } from "../../types/UserType";
+import { UserContext } from "../../context/user";
 
 const Profile: React.FC = () => {
   const [redirect, setRedirect] = useState<string | null>(null);

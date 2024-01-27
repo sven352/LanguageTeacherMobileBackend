@@ -1,11 +1,11 @@
 import React, { useContext } from "react";
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
-import Login from "./Login";
-import Register from "./Register";
+import Login from "./Authentication/Login";
+import Register from "./Authentication/Register";
 // import ControllerWebsocket from "./ControllerWebsocket";
-import ControllerSocket from "./ControllerSocket";
-import Profile from "./Profile";
+import ControllerSocket from "./chat/ControllerSocket";
+import Profile from "./NavBar/Profile";
 // import { SocketContext, socket } from "../context/socket";
 // import BoardUser from "./BoardUser";
 // import BoardModerator from "./BoardModerator";

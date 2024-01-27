@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import AuthService from "../services/AuthService";
-import { User } from "../types/UserType";
+import AuthService from "../../services/AuthService";
+import { User } from "../../types/UserType";
 import { Link, Navigate } from "react-router-dom";
-import "../styles/Buttons.css";
+import "../../styles/Buttons.css";
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
   const [message, setMessage] = useState("");
@@ -50,8 +50,7 @@ const Register: React.FC = () => {
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={handleRegister}
-        >
+          onSubmit={handleRegister}>
           <Form>
             {!successful && (
               <div>
@@ -101,8 +100,7 @@ const Register: React.FC = () => {
                 <div className="form-group">
                   <button
                     type="submit"
-                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
-                  >
+                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white">
                     Sign Up
                   </button>
                 </div>
@@ -124,8 +122,7 @@ const Register: React.FC = () => {
                   className={
                     successful ? "alert alert-success" : "alert alert-danger"
                   }
-                  role="alert"
-                >
+                  role="alert">
                   {message}
                 </div>
               </div>
