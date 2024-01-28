@@ -104,13 +104,23 @@ const Register: React.FC = () => {
                     Sign Up
                   </button>
                 </div>
+                <div className="form-group" style={{ marginTop: "20px" }}>
+                  <p className="text-center text-white">
+                    Already have an account?{" "}
+                    <a
+                      href="/login"
+                      className="text-yellow-400 hover:text-yellow-500">
+                      Login
+                    </a>
+                  </p>
+                </div>
               </div>
             )}
 
             {successful && (
               <div className="form-group">
                 {/* Login Button */}
-                <Link to={"/login"} className="btn btn-block">
+                <Link to={"/login"} className="btn btn-block text-white">
                   Login
                 </Link>
               </div>

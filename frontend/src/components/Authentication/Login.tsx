@@ -33,7 +33,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
     try {
       await AuthService.login(username, password);
       onLoginSuccess();
-      setRedirect("/chat");
+      setRedirect("/home");
     } catch (error: any) {
       const resMessage =
         error.response?.data?.message || error.message || error.toString();
@@ -94,7 +94,6 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 className="alert alert-danger"
               />
             </div>
-
             <div className="form-group">
               <button
                 type="submit"
@@ -105,6 +104,17 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 )}
                 <span>Login</span>
               </button>
+            </div>
+            {/* Sign-up option */}
+            <div className="form-group" style={{ marginTop: "20px" }}>
+              <p className="text-center text-white">
+                Don't have an account?{" "}
+                <a
+                  href="/register"
+                  className="text-yellow-400 hover:text-yellow-500">
+                  Sign up
+                </a>
+              </p>
             </div>
 
             {message && (

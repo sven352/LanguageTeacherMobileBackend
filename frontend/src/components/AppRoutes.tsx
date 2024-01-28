@@ -18,6 +18,8 @@ import Vocabulary from "../pages/Vocabulary";
 import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
+import Navbar from "./NavBar/NavBar";
+
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
@@ -30,6 +32,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
+            <Navbar />
             <HomePage />
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>

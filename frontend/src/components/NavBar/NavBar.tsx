@@ -8,7 +8,7 @@ import Authservice from "../../services/AuthService";
 import { Navigate } from "react-router-dom";
 
 // import NavBar.css
-import "../styles/NavBar.css";
+import "../../styles/NavBar.css";
 
 const Navbar: React.FC = () => {
   const {
@@ -70,7 +70,7 @@ const Navbar: React.FC = () => {
 
   return (
     <>
-      <nav className="relative fixed-top  flex justify-between items-center w-full p-7 bg-violet-700 text-white font-bold shadow">
+      <nav className="sticky top-0 z-50  flex justify-between items-center w-full p-2 bg-violet-700 text-white font-bold shadow">
         <div className="navbar-nav mr-auto">
           {/* Arrow that goes back to home page */}
 

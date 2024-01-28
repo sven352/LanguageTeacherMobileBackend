@@ -34,7 +34,7 @@ function Title({ setMessages, token }: Props) {
   // "flex justify-between items-center w-full p-12 bg-sky-800 text-white font-bold shadow"
   // TODO justify it to the right
   return (
-    <div className="flex justify-end w-full p-2 bg-violet-800 text-white font-bold shadow">
+    <div className="flex justify-end w-full p-3 bg-violet-500 text-gray-100 font-bold shadow">
       <button
         onClick={resetConversation}
         className={
