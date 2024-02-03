@@ -15,7 +15,19 @@
   justify-content: center; /* horizontally center */
   align-items: center; /* vertically center */
   line-height: normal; /* reset the line-height */
+  transition: background-color 0.3s ease, box-shadow 0.3s ease; /* Smooth transition for hover effects */
 }
+
+.topic:hover {
+  background-color: #7e3ff2; /* Lighter purple shade for hover */
+  box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.3); /* Larger shadow for depth effect */
+}
+
+.topic.selected {
+  border: 2px solid #7923bf; /* Example: green border for selected topics */
+  background-color: #d2b9fa; /* Slightly different shade to indicate selection */
+}
+
 
 button {
   display: block;
