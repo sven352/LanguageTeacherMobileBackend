@@ -26,6 +26,11 @@ export const Dashboard: React.FC = () => {
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
+
+  const handleSelectTopic = (id: number) => {
+    setSelectedTopicId(id);
+  };
 
   const addTopic = useCallback(() => {
     if (newTopicName.trim() !== "") {
@@ -171,8 +176,7 @@ export const Dashboard: React.FC = () => {
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             className={hoveredIndex === index ? "hovered" : ""}
-            style={{ margin: "10px" }}
-          >
+            style={{ margin: "10px" }}>
             <Topic
               id={topic.id}
               name={topic.name}
@@ -180,6 +184,8 @@ export const Dashboard: React.FC = () => {
               onNameChange={updateTopicName}
               contextMenu={contextMenu}
               setContextMenu={setContextMenu}
+              isSelected={selectedTopicId === topic.id}
+              onSelect={handleSelectTopic}
             />
           </div>
         ))}
@@ -198,8 +204,7 @@ export const Dashboard: React.FC = () => {
       ) : (
         <button
           className="add-topic-placeholder"
-          onClick={() => setIsAddingTopic(true)}
-        >
+          onClick={() => setIsAddingTopic(true)}>
           +
         </button>
       )}

@@ -12,6 +12,8 @@ interface TopicProps {
   setContextMenu: React.Dispatch<
     React.SetStateAction<{ id: number; top: number; left: number } | null>
   >;
+  isSelected: boolean;
+  onSelect: (id: number) => void;
 }
 
 export const Topic: React.FC<TopicProps> = ({
@@ -21,6 +23,8 @@ export const Topic: React.FC<TopicProps> = ({
   onNameChange,
   contextMenu,
   setContextMenu,
+  onSelect,
+  isSelected,
 }) => {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [editedName, setEditedName] = useState<string>(name);
@@ -28,6 +32,11 @@ export const Topic: React.FC<TopicProps> = ({
 
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
     e.dataTransfer.setData("text/plain", id.toString()); // Store the topic ID
+  };
+
+  const handleClick = () => {
+    onSelect(id);
+    console.log("Topic clicked", id);
   };
 
   const handleRightClick = (
@@ -92,9 +101,9 @@ export const Topic: React.FC<TopicProps> = ({
 
   return (
     <div
-      className="topic"
+      className={`topic ${isSelected ? "selected" : ""}`}
       onContextMenu={handleRightClick}
-      onClick={openTopic}
+      onClick={handleClick}
       draggable="true"
       onDragStart={handleDragStart}>
       {isEditing ? (
