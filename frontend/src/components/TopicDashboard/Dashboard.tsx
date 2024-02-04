@@ -167,7 +167,7 @@ export const Dashboard: React.FC = () => {
       onDrop={handleDrop} // Handles the drop action
       style={{ minHeight: "100px" }} // Ensures there's a minimum height to allow drops
     >
-      <FlipMove style={{ display: "flex", flexWrap: "wrap" }}>
+      <FlipMove typeName="div" style={{ display: "flex", flexWrap: "nowrap" }}>
         {topics.map((topic, index) => (
           <div
             id={`topic-${topic.id}`}
@@ -175,7 +175,9 @@ export const Dashboard: React.FC = () => {
             draggable="true"
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
-            className={hoveredIndex === index ? "hovered" : ""}
+            className={`topic-container ${
+              hoveredIndex === index ? "hovered" : ""
+            }`}
             style={{ margin: "10px" }}>
             <Topic
               id={topic.id}

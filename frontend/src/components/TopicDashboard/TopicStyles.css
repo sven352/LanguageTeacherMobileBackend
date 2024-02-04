@@ -78,7 +78,11 @@ button {
 /* Assuming you have a stylesheet for the Dashboard component */
 .dashboard-container {
   display: flex;
-  flex-wrap: wrap;
+  lex-wrap: nowrap; /* Prevent wrapping to the next line */
+  overflow-x: auto; /* Enable horizontal scrolling */
+  -webkit-overflow-scrolling: touch; /* Smooth scrolling on touch devices */
+  scrollbar-width: thin; /* Optional: Makes the scrollbar thinner */
+  scrollbar-color: var(--scrollbar-color) var(--scrollbar-background-color); /* Optional: Customizes the scrollbar color */
   gap: 10px; /* Spacing between topics and input */
 }
 
