@@ -1,6 +1,6 @@
 // ContextMenu.tsx
 import React from "react";
-import "./ContextMenu"; // For styling
+import "./ContextMenu.css"; // For styling
 
 interface ContextMenuProps {
   id: number;
