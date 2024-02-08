@@ -62,6 +62,9 @@ export const Dashboard: React.FC = () => {
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
   const selectedTopic = topics.find((topic) => topic.id === selectedTopicId);
   const selectedTopicSubtopics = selectedTopic ? selectedTopic.subtopics : [];
+  const [selectedSubtopicId, setSelectedSubtopicId] = useState<number | null>(
+    null
+  );
 
   const handleSelectTopic = (id: number) => {
     setSelectedTopicId(id);
@@ -271,7 +274,12 @@ export const Dashboard: React.FC = () => {
               contextMenu={contextMenu}
               setContextMenu={setContextMenu}
               isSelected={selectedTopicId === topic.id}
-              onSelect={handleSelectTopic}
+              //Toggle the selected topic
+              onSelect={() =>
+                setSelectedTopicId((prev) =>
+                  prev === topic.id ? null : topic.id
+                )
+              }
             />
           </div>
         ))}
@@ -298,8 +306,12 @@ export const Dashboard: React.FC = () => {
                   updateSubtopicName(selectedTopicId, subtopic.id, newTopicName)
                 }
                 // Subtopics don't need to select further subtopics, so no onSelect here
-                isSelected={false} // Adjust based on your UI logic for subtopics if needed
-                onSelect={() => {}}
+                isSelected={selectedSubtopicId === subtopic.id}
+                onSelect={() =>
+                  setSelectedSubtopicId((prev) =>
+                    prev === subtopic.id ? null : subtopic.id
+                  )
+                }
                 contextMenu={contextMenu}
                 setContextMenu={setContextMenu}
               />
