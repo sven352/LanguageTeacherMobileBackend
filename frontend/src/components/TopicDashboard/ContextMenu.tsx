@@ -20,7 +20,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onRename,
 }) => {
   return (
-    <div className="context-menu" style={{ top, left }}>
+    <div
+      className="context-menu"
+      style={{ position: "fixed", top: `${top}px`, left: `${left}px` }}
+    >
       <ul>
         <li onClick={onDelete}>Delete</li>
         <li onClick={onRename}>Rename</li> {/* Added this list item */}
