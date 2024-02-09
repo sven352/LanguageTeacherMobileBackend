@@ -1,9 +1,18 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
 .topic {
   width: 200px;
   height: 200px;
   background-color: #6d28d9;
   margin: 10px;
   display: inline-block;
+
   text-align: center;
   line-height: 100px;
   border-radius: 10px;
@@ -28,13 +37,10 @@
   background-color: #d2b9fa; /* Slightly different shade to indicate selection */
 }
 
-
 button {
   display: block;
   margin: 10px;
 }
-
-
 
 .topic-input {
   color: black;
@@ -53,16 +59,22 @@ button {
   border-color: #007bff; /* or any other color you'd like for focus */
 }
 
-
 /* Assuming you have a stylesheet for the Dashboard component */
 .dashboard-container {
   display: flex;
-  lex-wrap: nowrap; /* Prevent wrapping to the next line */
-  overflow-x: auto; /* Enable horizontal scrolling */
+  flex-wrap: nowrap; /* Prevent wrapping to the next line */
+  overflow-x: auto; /* Horizontal scrolling for smaller screens. Other options then auto are scroll and hidden */
   -webkit-overflow-scrolling: touch; /* Smooth scrolling on touch devices */
   scrollbar-width: thin; /* Optional: Makes the scrollbar thinner */
   scrollbar-color: var(--scrollbar-color) var(--scrollbar-background-color); /* Optional: Customizes the scrollbar color */
   gap: 10px; /* Spacing between topics and input */
+  width: 100%; /* Adjust as per your requirement */
+}
+
+/* make boarder of topics and dasboard-container blue and red */
+
+.dashboard-container {
+  border: 2px solid red;
 }
 
 .add-topic-placeholder {
@@ -102,7 +114,6 @@ button {
 .dashboard-container {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center; /* Centers the topics, especially useful on smaller screens */
   gap: 10px;
 }
 
