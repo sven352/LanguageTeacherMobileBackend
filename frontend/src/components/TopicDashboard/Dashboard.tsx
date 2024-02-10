@@ -4,19 +4,52 @@ import { Topic } from "./Topic";
 import FlipMove from "react-flip-move";
 import "./TopicStyles.css";
 
-const initialTopics = [
-  { id: 1, name: "Haushalt" },
-  { id: 2, name: "Zoo" },
-  { id: 3, name: "Beruf" },
+interface Subtopic {
+  id: number;
+  name: string;
+}
 
-  // ... you can add more topics as you wish
+interface Topic {
+  id: number;
+  name: string;
+  subtopics: Subtopic[];
+  onSelect?: (id: number) => void;
+}
+
+const initialTopics: Topic[] = [
+  {
+    id: 1,
+    name: "Haushalt",
+    subtopics: [
+      { id: 11, name: "Waschmaschine" },
+      { id: 12, name: "Staubsauger" },
+    ],
+  },
+  {
+    id: 2,
+    name: "Zoo",
+    subtopics: [
+      { id: 21, name: "Löwe" },
+      { id: 22, name: "Zebra" },
+    ],
+  },
+  {
+    id: 3,
+    name: "Job",
+    subtopics: [
+      { id: 31, name: "Arzt" },
+      { id: 32, name: "Lehrer" },
+    ],
+  },
+  // ... other topics
 ];
 
 export const Dashboard: React.FC = () => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-
   const [topics, setTopics] =
-    useState<{ id: number; name: string }[]>(initialTopics);
+    useState<{ id: number; name: string; subtopics: Subtopic[] }[]>(
+      initialTopics
+    );
   const [newTopicName, setNewTopicName] = useState<string>("");
   const [isAddingTopic, setIsAddingTopic] = useState<boolean>(false);
   const [contextMenu, setContextMenu] = useState<{
@@ -26,12 +59,23 @@ export const Dashboard: React.FC = () => {
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
+  const selectedTopic = topics.find((topic) => topic.id === selectedTopicId);
+  const selectedTopicSubtopics = selectedTopic ? selectedTopic.subtopics : [];
+  const [selectedSubtopicId, setSelectedSubtopicId] = useState<number | null>(
+    null
+  );
+
+  const handleSelectTopic = (id: number) => {
+    setSelectedTopicId(id);
+  };
 
   const addTopic = useCallback(() => {
     if (newTopicName.trim() !== "") {
       const newTopic = {
         id: Date.now(),
         name: newTopicName,
+        subtopics: [],
       };
       setTopics((prev) => [...prev, newTopic]);
       setNewTopicName("");
@@ -152,57 +196,163 @@ export const Dashboard: React.FC = () => {
     setHoveredIndex(null); // Reset the hovered index after the drop
   };
 
-  // Inside Dashboard.tsx
+  const addSubtopic = useCallback((parentId: number, name: string) => {
+    setTopics((prev) =>
+      prev.map((topic) =>
+        topic.id === parentId
+          ? {
+              ...topic,
+              subtopics: [...topic.subtopics, { id: Date.now(), name: name }],
+            }
+          : topic
+      )
+    );
+  }, []);
 
+  const removeSubtopic = useCallback((parentId: number, subtopicId: number) => {
+    setTopics((prev) =>
+      prev.map((topic) =>
+        topic.id === parentId
+          ? {
+              ...topic,
+              subtopics: topic.subtopics.filter(
+                (subtopic) => subtopic.id !== subtopicId
+              ),
+            }
+          : topic
+      )
+    );
+  }, []);
+
+  const updateSubtopicName = useCallback(
+    (parentId: number, subtopicId: number, newName: string) => {
+      setTopics((prev) =>
+        prev.map((topic) =>
+          topic.id === parentId
+            ? {
+                ...topic,
+                subtopics: topic.subtopics.map((subtopic) =>
+                  subtopic.id === subtopicId
+                    ? { ...subtopic, name: newName }
+                    : subtopic
+                ),
+              }
+            : topic
+        )
+      );
+    },
+    []
+  );
+
+  // Inside Dashboard.
+  // Avoid pushing topics out of the dasboard container
+  //
   return (
-    <div
-      className="dashboard-container"
-      onDragOver={handleDragOver} // Allows items to be dropped into the container
-      onDragLeave={handleDragLeave} // Resets the hover effect when dragging leaves an element
-      onDrop={handleDrop} // Handles the drop action
-      style={{ minHeight: "100px" }} // Ensures there's a minimum height to allow drops
-    >
-      <FlipMove style={{ display: "flex", flexWrap: "wrap" }}>
-        {topics.map((topic, index) => (
-          <div
-            id={`topic-${topic.id}`}
-            key={topic.id}
-            draggable="true"
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            className={hoveredIndex === index ? "hovered" : ""}
-            style={{ margin: "10px" }}
-          >
-            <Topic
-              id={topic.id}
-              name={topic.name}
-              onDelete={removeTopic}
-              onNameChange={updateTopicName}
-              contextMenu={contextMenu}
-              setContextMenu={setContextMenu}
-            />
-          </div>
-        ))}
-      </FlipMove>
-
-      {isAddingTopic ? (
-        <input
-          className="topic-input"
-          ref={inputRef}
-          type="text"
-          value={newTopicName}
-          onChange={(e) => setNewTopicName(e.target.value)}
-          placeholder="Enter topic name"
-          onKeyDown={(e) => e.key === "Enter" && addTopic()}
-        />
-      ) : (
-        <button
-          className="add-topic-placeholder"
-          onClick={() => setIsAddingTopic(true)}
+    <div>
+      <div
+        className="dashboard-container"
+        onDragOver={handleDragOver} // Allows items to be dropped into the container
+        onDragLeave={handleDragLeave} // Resets the hover effect when dragging leaves an element
+        onDrop={handleDrop} // Handles the drop action
+        style={{ minHeight: "100px" }} // Ensures there's a minimum height to allow drops
+      >
+        <FlipMove
+          typeName="div"
+          style={{ flexWrap: "nowrap", display: "flex" }}
         >
-          +
-        </button>
-      )}
+          {topics.map((topic, index) => (
+            <div
+              id={`topic-${topic.id}`}
+              key={topic.id}
+              draggable="true"
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              className={`topic-container ${
+                hoveredIndex === index ? "hovered" : ""
+              }`}
+              style={{ margin: "10px" }}
+            >
+              <Topic
+                id={topic.id}
+                name={topic.name}
+                onDelete={removeTopic}
+                onNameChange={updateTopicName}
+                contextMenu={contextMenu}
+                setContextMenu={setContextMenu}
+                isSelected={selectedTopicId === topic.id}
+                //Toggle the selected topic
+                onSelect={() =>
+                  setSelectedTopicId((prev) =>
+                    prev === topic.id ? null : topic.id
+                  )
+                }
+              />
+            </div>
+          ))}
+        </FlipMove>
+
+        {/* Conditionally render subtopics row */}
+        {selectedTopicId && selectedTopicSubtopics.length > 0 && (
+          <div
+            className="dashboard-container subtopics-container" // Added a new class for additional styling
+            style={{ marginTop: "20px" }} // Ensure there's some space between the two rows
+          >
+            <FlipMove typeName="div" style={{ display: "flex" }}>
+              {selectedTopicSubtopics.map((subtopic) => (
+                <div
+                  id={`subtopic-${subtopic.id}`}
+                  key={subtopic.id}
+                  className="topic-container"
+                  style={{ margin: "10px" }}
+                >
+                  <Topic
+                    id={subtopic.id}
+                    name={subtopic.name}
+                    onDelete={() =>
+                      removeSubtopic(selectedTopicId, subtopic.id)
+                    }
+                    onNameChange={(id, newTopicName) =>
+                      updateSubtopicName(
+                        selectedTopicId,
+                        subtopic.id,
+                        newTopicName
+                      )
+                    }
+                    // Subtopics don't need to select further subtopics, so no onSelect here
+                    isSelected={selectedSubtopicId === subtopic.id}
+                    onSelect={() =>
+                      setSelectedSubtopicId((prev) =>
+                        prev === subtopic.id ? null : subtopic.id
+                      )
+                    }
+                    contextMenu={contextMenu}
+                    setContextMenu={setContextMenu}
+                  />
+                </div>
+              ))}
+            </FlipMove>
+          </div>
+        )}
+
+        {isAddingTopic ? (
+          <input
+            className="topic-input"
+            ref={inputRef}
+            type="text"
+            value={newTopicName}
+            onChange={(e) => setNewTopicName(e.target.value)}
+            placeholder="Enter topic name"
+            onKeyDown={(e) => e.key === "Enter" && addTopic()}
+          />
+        ) : (
+          <button
+            className="add-topic-placeholder"
+            onClick={() => setIsAddingTopic(true)}
+          >
+            +
+          </button>
+        )}
+      </div>
     </div>
   );
 };
