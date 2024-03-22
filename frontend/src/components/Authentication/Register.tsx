@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import AuthService from "../services/AuthService";
-import { User } from "../types/UserType";
+import AuthService from "../../services/AuthService";
+import { User } from "../../types/UserType";
 import { Link, Navigate } from "react-router-dom";
-import "../styles/Buttons.css";
+import "../../styles/Buttons.css";
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
   const [message, setMessage] = useState("");
@@ -50,8 +50,7 @@ const Register: React.FC = () => {
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={handleRegister}
-        >
+          onSubmit={handleRegister}>
           <Form>
             {!successful && (
               <div>
@@ -101,10 +100,19 @@ const Register: React.FC = () => {
                 <div className="form-group">
                   <button
                     type="submit"
-                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
-                  >
+                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white">
                     Sign Up
                   </button>
+                </div>
+                <div className="form-group" style={{ marginTop: "20px" }}>
+                  <p className="text-center text-white">
+                    Already have an account?{" "}
+                    <a
+                      href="/login"
+                      className="text-yellow-400 hover:text-yellow-500">
+                      Login
+                    </a>
+                  </p>
                 </div>
               </div>
             )}
@@ -112,7 +120,7 @@ const Register: React.FC = () => {
             {successful && (
               <div className="form-group">
                 {/* Login Button */}
-                <Link to={"/login"} className="btn btn-block">
+                <Link to={"/login"} className="btn btn-block text-white">
                   Login
                 </Link>
               </div>
@@ -124,8 +132,7 @@ const Register: React.FC = () => {
                   className={
                     successful ? "alert alert-success" : "alert alert-danger"
                   }
-                  role="alert"
-                >
+                  role="alert">
                   {message}
                 </div>
               </div>

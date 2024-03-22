@@ -1,9 +1,18 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
 .topic {
   width: 200px;
   height: 200px;
   background-color: #6d28d9;
   margin: 10px;
   display: inline-block;
+
   text-align: center;
   line-height: 100px;
   border-radius: 10px;
@@ -15,6 +24,17 @@
   justify-content: center; /* horizontally center */
   align-items: center; /* vertically center */
   line-height: normal; /* reset the line-height */
+  transition: background-color 0.3s ease, box-shadow 0.3s ease; /* Smooth transition for hover effects */
+}
+
+.topic:hover {
+  background-color: #7e3ff2; /* Lighter purple shade for hover */
+  box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.3); /* Larger shadow for depth effect */
+}
+
+.topic.selected {
+  border: 2px solid #7923bf; /* Example: green border for selected topics */
+  background-color: #d2b9fa; /* Slightly different shade to indicate selection */
 }
 
 button {
@@ -22,33 +42,8 @@ button {
   margin: 10px;
 }
 
-/* ContextMenu.css */
-.context-menu {
-  position: absolute;
-  background-color: #f9f9f9;
-  border: 1px solid #aaa;
-  border-radius: 4px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-  color: #000;
-}
-
-.context-menu ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.context-menu li {
-  padding: 8px 12px;
-  cursor: pointer;
-}
-
-.context-menu li:hover {
-  background-color: #ddd;
-}
-
 .topic-input {
+  color: black;
   width: auto; /* or specify a specific width if needed */
   height: auto; /* or specify a specific height if needed */
   padding: 4px 8px; /* adjust as per your requirement */
@@ -57,8 +52,9 @@ button {
   border-radius: 4px;
   outline: none;
   transition: border-color 0.2s;
+  max-width: calc(100% - 16px);
+  margin: auto;
 }
-
 .topic-input:focus {
   border-color: #007bff; /* or any other color you'd like for focus */
 }
@@ -66,19 +62,31 @@ button {
 /* Assuming you have a stylesheet for the Dashboard component */
 .dashboard-container {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* Prevent wrapping to the next line */
+  overflow-x: auto; /* Horizontal scrolling for smaller screens. Other options then auto are scroll and hidden */
+  -webkit-overflow-scrolling: touch; /* Smooth scrolling on touch devices */
+  scrollbar-width: thin; /* Optional: Makes the scrollbar thinner */
+  scrollbar-color: var(--scrollbar-color) var(--scrollbar-background-color); /* Optional: Customizes the scrollbar color */
   gap: 10px; /* Spacing between topics and input */
+  width: 100%; /* Adjust as per your requirement */
+}
+
+/* make boarder of topics and dasboard-container blue and red */
+
+.dashboard-container {
+  border: 2px solid red;
 }
 
 .add-topic-placeholder {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 200px; /* Width of the placeholder, adjust as required */
-  height: 200px; /* Height of the placeholder, adjust as required */
+  width: 100px; /* Width of the placeholder, adjust as required */
+  height: 100px; /* Height of the placeholder, adjust as required */
   border: 1px solid #ccc;
   background-color: #f0f0f0;
   cursor: pointer;
+  border-radius: 10px;
 }
 
 /* Adjusting topic size and layout for mobile devices */
@@ -101,15 +109,11 @@ button {
 }
 
 /* Making the context menu touch-friendly */
-.context-menu li {
-  padding: 12px 16px;
-}
 
 /* Consider using a flex layout for the dashboard for better adaptability */
 .dashboard-container {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center; /* Centers the topics, especially useful on smaller screens */
   gap: 10px;
 }
 

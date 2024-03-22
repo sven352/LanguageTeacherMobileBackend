@@ -11,12 +11,11 @@ const RecordMessage = ({ handleStopRecording }: Props) => {
       audio
       onStop={handleStopRecording}
       render={({ status, startRecording, stopRecording }) => (
-        <div className="mt-2">
+        <div className="flex-col item-center">
           <button
             onMouseDown={startRecording}
             onMouseUp={stopRecording}
-            className="bg-white p-4 rounded-full"
-          >
+            className="bg-white p-4 rounded-full">
             <RecordIcon
               classText={
                 status == "recording"

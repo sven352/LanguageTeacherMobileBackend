@@ -1,8 +1,8 @@
 import React, { useState, useContext, useEffect } from "react";
-import { UserContext } from "../context/user";
-import { User } from "../types/UserType";
+import { UserContext } from "../../context/user";
+import { User } from "../../types/UserType";
 import AudioPlayer from "./AudioPlayer"; // Assume this is defined in AudioPlayer.tsx
-import { Message } from "../types/MessageType";
+import { Message } from "../../types/MessageType";
 
 interface MessageListProps {
   messages: Message[];
@@ -81,7 +81,9 @@ const MessageList: React.FC<MessageListProps> = ({
 
   // Dropdown component
   const Dropdown = ({ translation }: { translation: string }) => (
-    <div className="absolute bg-white shadow-md rounded p-3">{translation}</div>
+    <div className="absolute bg-violet-500 text-violet-100 rounded p-3">
+      {translation}
+    </div>
   );
   const WordDropdown = ({ wordExplanation }: { wordExplanation: string }) => {
     const lines = wordExplanation.split("\n").map((line, index) => (
@@ -92,7 +94,9 @@ const MessageList: React.FC<MessageListProps> = ({
     ));
 
     return (
-      <div className="absolute bg-white shadow-md rounded p-3">{lines}</div>
+      <div className="absolute bg-violet-500 text-violet-100 rounded p-3">
+        {lines}
+      </div>
     );
   };
 
@@ -120,7 +124,7 @@ const MessageList: React.FC<MessageListProps> = ({
       {messages.map((message, index) => (
         <div
           key={message.id}
-          className={`flex ${
+          className={`flex mb-4 ${
             message.sender === "bot" ? "justify-start" : "justify-end"
           }`}
           style={{
@@ -128,11 +132,13 @@ const MessageList: React.FC<MessageListProps> = ({
             zIndex:
               openDropdownId === message.id ? 1000 : messages.length - index,
           }}>
-          <div className="flex flex-col mt-4 max-w-lg">
+          <div className="flex-col max-w-lg">
             <div
-              className={`border p-4 ${
-                message.sender === "bot" ? "bg-gray-100" : "bg-violet-100"
-              } rounded-md shadow relative`}
+              className={`p-4 ${
+                message.sender === "bot"
+                  ? "bg-white border-2 border-violet-400/50 rounded-r-3xl rounded-bl-3xl"
+                  : "bg-violet-200 border-2 border-violet-400/50 rounded-l-3xl rounded-tr-3xl"
+              } relative`}
               style={{
                 wordWrap: "break-word",
               }}>

@@ -1,5 +1,5 @@
 import React, { FC, ReactElement } from "react";
-import "../styles/Modal.css";
+import "../../styles/Modal.css";
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -11,8 +11,7 @@ interface ModalProps {
 export default function Modal(props: ModalProps): ReturnType<FC> {
   return (
     <div
-      className={`${"modal"} ${props.open ? "display-block" : "display-none"}`}
-    >
+      className={`${"modal"} ${props.open ? "display-block" : "display-none"}`}>
       <div className="modal-main">
         {/* style the title give it some margin and center it*/}
         <h1 className="modal-title text-2xl font-bold mb-3 mt-3">

@@ -1,6 +1,6 @@
 // ContextMenu.tsx
 import React from "react";
-import "./ContextMenu"; // For styling
+import "./ContextMenu.css"; // For styling
 
 interface ContextMenuProps {
   id: number;
@@ -20,7 +20,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onRename,
 }) => {
   return (
-    <div className="context-menu" style={{ top, left }}>
+    <div
+      className="context-menu"
+      style={{ position: "fixed", top: `${top}px`, left: `${left}px` }}
+    >
       <ul>
         <li onClick={onDelete}>Delete</li>
         <li onClick={onRename}>Rename</li> {/* Added this list item */}

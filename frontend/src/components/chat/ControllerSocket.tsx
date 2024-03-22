@@ -7,17 +7,16 @@ import { CSSProperties } from "react"; // Import CSSProperties
 import {
   convertBlobToArrayBuffer,
   concatenateWavBuffers,
-} from "../utils/audioUtils";
+} from "../../utils/audioUtils";
 
-import { UserContext } from "../context/user";
-import { User } from "../types/UserType";
-
+import { UserContext } from "../../context/user";
+import { User } from "../../types/UserType";
 import MessageList from "./MessageList"; // New component for rendering messages
 import SendPromptInput from "./SendPromptInput"; // New component for sending text messages
-import useSocket from "../hooks/useSocket"; // Custom hook for Socket.IO
-import { Message } from "../types/MessageType";
+import useSocket from "../../hooks/useSocket"; // Custom hook for Socket.IO
+import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
-import Navbar from "./NavBar";
+import Sidebar from "./Sidebar";
 
 const ControllerSocket = () => {
   // initialize messages with empty array
@@ -364,28 +363,32 @@ const ControllerSocket = () => {
     //TODO add background color
   };
 
+  // create two columns
   return (
-    <div className="h-screen flex flex-col justify-between" style={pageStyle}>
-      <Title setMessages={setMessages} token={token} />
-      <div className="flex flex-col justify-between h-full overflow-y-scroll pb-96">
-        <MessageList
-          messages={messages}
-          isLoading={isLoading}
-          onTranslate={handleTranslate}
-          onExplainWord={handleExplainWord}
-        />
-      </div>
-      <div
-        onKeyDown={handleKeyPress}
-        className="fixed-bottom w-full py-6 border-t text-center bg-violet-700"
-      >
-        <SendPromptInput
-          prompt={prompt}
-          setPrompt={setPrompt}
-          handleSendPrompt={handleSendPrompt}
-        />
-        <div className="flex justify-center">
-          <RecordMessage handleStopRecording={handleSendAudio} />
+    <div className="flex">
+      <Sidebar />
+      <div className="flex flex-col justify-end w-full h-screen">
+        <Title setMessages={setMessages} token={token} />
+        <div className="bg-violet-100 flex-grow overflow-y-auto">
+          <MessageList
+            messages={messages}
+            isLoading={isLoading}
+            onTranslate={handleTranslate}
+            onExplainWord={handleExplainWord}
+          />
+        </div>
+        <div className="flex flex-col bg-violet-500">
+          <div className="mt-auto">
+            <SendPromptInput
+              prompt={prompt}
+              setPrompt={setPrompt}
+              handleSendPrompt={handleSendPrompt}
+              handleKeyPress={handleKeyPress}
+            />
+          </div>
+          <div className="flex justify-center pb-6">
+            <RecordMessage handleStopRecording={handleSendAudio} />
+          </div>
         </div>
       </div>
     </div>

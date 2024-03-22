@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import AuthService from "../services/AuthService";
-import "../styles/Buttons.css";
+import AuthService from "../../services/AuthService";
+import "../../styles/Buttons.css";
 interface Props {
   onLoginSuccess: () => void;
 }
@@ -33,7 +33,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
     try {
       await AuthService.login(username, password);
       onLoginSuccess();
-      setRedirect("/chat");
+      setRedirect("/home");
     } catch (error: any) {
       const resMessage =
         error.response?.data?.message || error.message || error.toString();
@@ -59,8 +59,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={handleLogin}
-        >
+          onSubmit={handleLogin}>
           <Form>
             <div className="form-group">
               <label htmlFor="username" className="text-white">
@@ -95,18 +94,27 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 className="alert alert-danger"
               />
             </div>
-
             <div className="form-group">
               <button
                 type="submit"
                 className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
-                disabled={loading}
-              >
+                disabled={loading}>
                 {loading && (
                   <span className="spinner-border spinner-border-sm"></span>
                 )}
                 <span>Login</span>
               </button>
+            </div>
+            {/* Sign-up option */}
+            <div className="form-group" style={{ marginTop: "20px" }}>
+              <p className="text-center text-white">
+                Don't have an account?{" "}
+                <a
+                  href="/register"
+                  className="text-yellow-400 hover:text-yellow-500">
+                  Sign up
+                </a>
+              </p>
             </div>
 
             {message && (

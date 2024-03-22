@@ -9,16 +9,14 @@ const SendPromptButton: React.FC<Props> = ({ handleSendPrompt }) => {
   return (
     <button
       onClick={handleSendPrompt}
-      className="ml-2 bg-violet-900 text-white p-3 rounded-full"
-    >
+      className="ml-2 bg-violet-900 text-white p-3 rounded-full">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
         strokeWidth={1.5}
         stroke="currentColor"
-        className="w-6 h-6"
-      >
+        className="w-6 h-6">
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
