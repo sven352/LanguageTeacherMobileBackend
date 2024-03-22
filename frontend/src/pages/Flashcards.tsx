@@ -17,7 +17,6 @@ const FlashcardPage: React.FC<{}> = () => {
       console.log("response.data: ", response.data.flashCardContent.flashcards);
       setCards(response.data.flashCardContent.flashcards); // Assuming the backend sends the cards in the response
 
-      console.log("testCards: ", testCards);
       console.log("cards: ", cards);
     } catch (error) {
       console.error("Error fetching cards from backend", error);
