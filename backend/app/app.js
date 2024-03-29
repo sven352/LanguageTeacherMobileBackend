@@ -13,7 +13,8 @@ import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
 import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
-
+import https from "https"
+import fs from "fs"
 dotenv.config();
 
 // create express app
@@ -25,6 +26,7 @@ app.use(cors());
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, '..', 'frontend')))
 
 // Setting up routes
 app.use("/", healthRoutes); // Adjusted path
@@ -41,17 +43,43 @@ connectMongoDB();
 
 // Start the server on port 8000
 const PORT = process.env.PORT;
-const server = app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
 
-// socket.io
-const io = new Server(server, {
+// In Production:
+const httpsServer = https.createServer(
+  {
+    key: fs.readFileSync('/etc/letsencrypt/live/lingolabs.io/privkey.pem'),
+    cert: fsreadFileSync('/etc/letsencrypt/live/lingolabs.io/fullchain.pem')
+  }, app
+)
+
+const io = new Server(httpsServer, {
   cors: {
     origin: "*",
     methods: ["GET", "POST"],
   },
 });
+
+httpsServer.listen(PORT, () => {
+  console.log(`server started at ${PORT}`)
+})
+
+// //For Developement:
+// const server = app.listen(PORT, () => {
+//   console.log(`Server is running on port ${PORT}`);
+// });
+
+// // socket.io
+// const io = new Server(server, {
+//   cors: {
+//     origin: "*",
+//     methods: ["GET", "POST"],
+//   },
+// });
+
+
+
+
+
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id);
   chatSocketHandler(socket);
