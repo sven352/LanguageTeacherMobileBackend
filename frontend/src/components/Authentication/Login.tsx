@@ -29,15 +29,19 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
   }) => {
     const { username, password } = formValue;
     setLoading(true);
+    console.log("Login attempt with:", formValue); // Log the form values
     setMessage("");
     try {
       await AuthService.login(username, password);
+      console.log("Login successful");
       onLoginSuccess();
       setRedirect("/home");
     } catch (error: any) {
+      console.error("Login error:", error); // Log any error that occurs during login
       const resMessage =
         error.response?.data?.message || error.message || error.toString();
       setMessage(resMessage);
+      console.log("Error message set:", resMessage); // Log the error message set to the component state
     } finally {
       setLoading(false);
     }
