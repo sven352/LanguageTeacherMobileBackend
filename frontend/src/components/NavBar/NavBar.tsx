@@ -57,7 +57,11 @@ const Navbar: React.FC = () => {
   // Function to save the edited text
   const handleSave = async () => {
     try {
-      await axios.put(`${REST_URL}savePrompt`, { content: editableContent });
+      await axios.put(
+        `${REST_URL}savePrompt`,
+        { content: editableContent },
+        { headers: { Authorization: `Bearer ${currentUser?.accessToken}` } }
+      );
       setIsModalOpen(false);
     } catch (error) {
       console.error("Error saving changes", error);
