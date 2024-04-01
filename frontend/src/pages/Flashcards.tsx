@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { CSSProperties } from "react"; // Import CSSProperties
 import axios from "axios";
 import FlashcardArray from "../games/Flashcard1/components/FlashcardArry/FlashcardArray";
+import { REST_URL } from "../config";
 
 const FlashcardPage: React.FC<{}> = () => {
   const [inputContent, setInputContent] = useState("");
@@ -12,7 +13,7 @@ const FlashcardPage: React.FC<{}> = () => {
     try {
       const response = await axios.post(
         // "http://localhost:8000/generateflashcards",
-	"/generateflashcards",
+        `${REST_URL}generateflashcards`,
         { text: inputContent }
       );
       console.log("response.data: ", response.data.flashCardContent.flashcards);

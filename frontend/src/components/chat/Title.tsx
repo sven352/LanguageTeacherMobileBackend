@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import { REST_URL } from "../../config";
 
 type Props = {
   setMessages: any;
@@ -10,7 +11,7 @@ function Title({ setMessages, token }: Props) {
   const [isResetting, setIsResetting] = useState(false);
 
   // const url = `http://localhost:8000/reset?token=${token}`;
-  const url = `/reset?token=${token}`
+  const url = `${REST_URL}reset?token=${token}`;
 
   // Reset conversation
   const resetConversation = async () => {

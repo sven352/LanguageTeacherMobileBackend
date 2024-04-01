@@ -1,7 +1,8 @@
 import axios from "axios";
 import { User } from "../types/UserType";
+import { REST_URL } from "../config";
 
-const API_URL = "/"; // "http://localhost:8000/";
+// const API_URL = "/"; // "http://localhost:8000/";
 
 class AuthService {
   async login(username: string, password: string) {
@@ -10,7 +11,7 @@ class AuthService {
       formData.append("username", username);
       formData.append("password", password);
 
-      const response = await axios.post(`${API_URL}login`, formData);
+      const response = await axios.post(`${REST_URL}login`, formData);
 
       if (response.data.accessToken) {
         const User: User = {
@@ -37,7 +38,7 @@ class AuthService {
 
   async register(user: User): Promise<any> {
     try {
-      const response = await axios.post(`${API_URL}register`, user);
+      const response = await axios.post(`${REST_URL}register`, user);
       return response.data;
     } catch (error) {
       console.error("Registration error: ", error);
