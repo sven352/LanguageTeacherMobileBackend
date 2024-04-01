@@ -17,6 +17,7 @@ import useSocket from "../../hooks/useSocket"; // Custom hook for Socket.IO
 import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
+import { REST_URL } from "../../config";
 
 const ControllerSocket = () => {
   // initialize messages with empty array
@@ -42,7 +43,7 @@ const ControllerSocket = () => {
   }
 
   // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
-  const socket = useSocket("/", token);
+  const socket = useSocket(`${REST_URL}`, token);
 
   // Send audio to server
   const handleSendAudio = async (blobUrl: string) => {
