@@ -9,7 +9,8 @@ type Props = {
 function Title({ setMessages, token }: Props) {
   const [isResetting, setIsResetting] = useState(false);
 
-  const url = `http://localhost:8000/reset?token=${token}`;
+  // const url = `http://localhost:8000/reset?token=${token}`;
+  const url = `/reset?token=${token}`
 
   // Reset conversation
   const resetConversation = async () => {

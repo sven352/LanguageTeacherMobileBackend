@@ -1,7 +1,7 @@
 import axios from "axios";
 import { User } from "../types/UserType";
 
-const API_URL = "http://localhost:8000/";
+const API_URL = "/"; // "http://localhost:8000/";
 
 class AuthService {
   async login(username: string, password: string) {

@@ -41,7 +41,8 @@ const ControllerSocket = () => {
     return <Navigate to="/login" />;
   }
 
-  const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
+  // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
+  const socket = useSocket("/", token);
 
   // Send audio to server
   const handleSendAudio = async (blobUrl: string) => {

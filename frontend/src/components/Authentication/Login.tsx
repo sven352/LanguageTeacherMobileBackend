@@ -29,7 +29,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
   }) => {
     const { username, password } = formValue;
     setLoading(true);
-    console.log("Login attempt with:", formValue); // Log the form values
+    // console.log("Login attempt with:", formValue); // Log the form values
     setMessage("");
     try {
       await AuthService.login(username, password);

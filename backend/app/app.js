@@ -13,9 +13,14 @@ import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
 import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
-import https from "https"
-import fs from "fs"
+import https from "https";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+// import WebSocket from "ws";
 dotenv.config();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // create express app
 const app = express();
@@ -26,7 +31,6 @@ app.use(cors());
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, '..', 'frontend')))
 
 // Setting up routes
 app.use("/", healthRoutes); // Adjusted path
@@ -35,6 +39,13 @@ app.use("/", userRoutes);
 app.use("/chat", chatRoutes);
 app.use("/", settingsRoutes);
 app.use("/", flashCardsRoutes);
+
+app.use(express.static(path.join(__dirname,'..', '..', 'frontend', 'dist')))
+console.log(path.join(__dirname,'..', '..', 'frontend', 'dist'))
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname,'..', '..', 'frontend', 'dist', 'index.html'));
+});
+
 
 // Connect to MongoDB
 connectMongoDB();
@@ -45,36 +56,37 @@ connectMongoDB();
 const PORT = process.env.PORT;
 
 // In Production:
-const httpsServer = https.createServer(
-  {
-    key: fs.readFileSync('/etc/letsencrypt/live/lingolabs.io/privkey.pem'),
-    cert: fsreadFileSync('/etc/letsencrypt/live/lingolabs.io/fullchain.pem')
-  }, app
-)
+// const httpsServer = https.createServer(
+//  {
+//    key: fs.readFileSync('/etc/letsencrypt/live/lingolabs.io/privkey.pem'),
+//    cert: fs.readFileSync('/etc/letsencrypt/live/lingolabs.io/fullchain.pem')
+//  }, app
+//)
 
-const io = new Server(httpsServer, {
+//const io = new Server(httpsServer, {
+//	// wsEngine: WebSocket.Server
+//  cors: {
+//    origin: "*",
+//    methods: ["GET", "POST"],
+//  },
+//});
+
+//httpsServer.listen(PORT, '::', () => {
+//  console.log(`server started at ${PORT}`)
+//})
+
+// //For Developement:
+const server = app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
+});
+
+// socket.io
+const io = new Server(server, {
   cors: {
     origin: "*",
     methods: ["GET", "POST"],
   },
 });
-
-httpsServer.listen(PORT, () => {
-  console.log(`server started at ${PORT}`)
-})
-
-// //For Developement:
-// const server = app.listen(PORT, () => {
-//   console.log(`Server is running on port ${PORT}`);
-// });
-
-// // socket.io
-// const io = new Server(server, {
-//   cors: {
-//     origin: "*",
-//     methods: ["GET", "POST"],
-//   },
-// });
 
 
 
