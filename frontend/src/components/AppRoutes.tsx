@@ -121,7 +121,7 @@ const AppRoutes: React.FC = () => {
         element={<Login onLoginSuccess={handleLoginSuccess} />}
       />
 
-      {/* <Route path="/register" element={<Register />} /> */}
+      <Route path="/register" element={<Register />} />
       <Route
         path="/profile"
         element={

@@ -40,11 +40,12 @@ app.use("/chat", chatRoutes);
 app.use("/", settingsRoutes);
 app.use("/", flashCardsRoutes);
 
-app.use(express.static(path.join(__dirname,'..', '..', 'frontend', 'dist')))
-console.log(path.join(__dirname,'..', '..', 'frontend', 'dist'))
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname,'..', '..', 'frontend', 'dist', 'index.html'));
-});
+// in production
+// app.use(express.static(path.join(__dirname,'..', '..', 'frontend', 'dist')))
+// console.log(path.join(__dirname,'..', '..', 'frontend', 'dist'))
+// app.get('*', (req, res) => {
+//   res.sendFile(path.join(__dirname,'..', '..', 'frontend', 'dist', 'index.html'));
+// });
 
 
 // Connect to MongoDB

@@ -52,8 +52,8 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
   }
 
   return (
-    <div className="col-md-12">
-      <div className="card card-container bg-violet-700 rounded">
+    <div className="card-container">
+      <div className="card">
         <img
           src="//ssl.gstatic.com/accounts/ui/avatar_2x.png"
           alt="profile-img"
@@ -66,7 +66,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
           onSubmit={handleLogin}>
           <Form>
             <div className="form-group">
-              <label htmlFor="username" className="text-white">
+              <label htmlFor="username">
                 Username
               </label>
               <Field
@@ -78,12 +78,13 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
               <ErrorMessage
                 name="username"
                 component="div"
-                className="alert alert-danger"
+                className="alert-message"
+                // className="alert alert-danger"
               />
             </div>
 
             <div className="form-group">
-              <label htmlFor="password" className="text-white">
+              <label htmlFor="password">
                 Password
               </label>
               <Field
@@ -91,11 +92,15 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 type="password"
                 className="form-control"
                 id="passwordField"
+                variant="outlined"
+                margin="none"
+                size="small"
               />
               <ErrorMessage
                 name="password"
                 component="div"
-                className="alert alert-danger"
+                className="alert-message"
+                // className="alert alert-danger"
               />
             </div>
             <div className="form-group">
@@ -110,12 +115,12 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
               </button>
             </div>
             {/* Sign-up option */}
-            <div className="form-group" style={{ marginTop: "20px" }}>
-              <p className="text-center text-white">
+            <div className="form-group" style={{ marginTop: "20px", marginBottom: "10px", fontSize: "14px"}}>
+              <p className="text-center">
                 Don't have an account?{" "}
                 <a
                   href="/register"
-                  className="text-yellow-400 hover:text-yellow-500">
+                  className="text-violet-400 hover:text-violet-700">
                   Sign up
                 </a>
               </p>
