@@ -14,7 +14,7 @@ const Speaking: React.FC<{}> = () => {
   };
 
   return (
-    <div className="home-container" style={pageStyle}>
+    <div className="menu-container" style={pageStyle}>
       <div>SPEAKING</div>
     </div>
   );

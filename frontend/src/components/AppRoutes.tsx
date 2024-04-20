@@ -19,6 +19,9 @@ import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import Navbar from "./NavBar/NavBar";
+import NavbarBottom from "./NavBar/NavBarBottom";
+import NavbarTop from "./NavBar/NavBarTop";
+import "./AppRoutes.css";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -32,8 +35,12 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
-            <Navbar />
-            <HomePage />
+            {/* <Navbar /> */}
+            {/* <NavbarTop /> */}
+            <div className="overview-container">
+              <NavbarBottom />
+              <HomePage />
+            </div>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }
@@ -44,7 +51,10 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
+            <div className="overview-container">
+            <NavbarBottom />
             <Focus />
+            </div>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }
@@ -110,7 +120,10 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
-            <ControllerSocket />
+            <div className="overview-container">
+              <NavbarBottom />
+              <ControllerSocket />
+            </div>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }

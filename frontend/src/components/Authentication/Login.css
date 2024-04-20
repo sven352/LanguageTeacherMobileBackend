@@ -1,0 +1,74 @@
+label {
+    display: block;
+    margin-top: 10px;
+  }
+  
+  .card-container {
+    /* "flex justify-center items-center h-screen bg-gradient-to-tr from-violet-800 via-violet-700 to-violet-500" */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+  
+    /* background: radial-gradient(circle, rgb(91 33 182) 30%, rgb(109 40 217) 70%, rgb(139 92 246) 100%); */
+    /* background: linear-gradient(45deg, rgb(91 33 182) 20%, rgb(109 40 217) 50%, rgb(139 92 246) 100%); */
+    background: linear-gradient(-35deg, rgb(91 33 182), rgb(109 40 217), rgb(153, 109, 253));
+  
+  }
+  
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: fit-content;
+    width: 60%;
+    padding: 20px 25px 30px; /* top sides bottom */
+    /* margin: 20px 25px 30px; */
+    
+    -moz-border-radius: 10px;
+    -webkit-border-radius: 10px;
+    border-radius: 10px;
+  
+    -moz-box-shadow: 0px 2px 20px rgba(0, 0, 0, 0.3);
+    -webkit-box-shadow: 0px 2px 20px rgba(0, 0, 0, 0.3);
+    box-shadow: 5px 5px 30px rgba(0, 0, 0, 0.6);
+    color: rgb(53, 53, 53);
+  }
+  
+  .profile-img-card {
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 10px;
+    display: block;
+    -moz-border-radius: 50%;
+    -webkit-border-radius: 50%;
+    border-radius: 50%;
+  }
+  
+  /* @media (max-width: 768px) {
+    .card {
+      max-width: 100%;
+    }
+  } */
+  
+  @media (max-width: 576px) {
+    .card {
+      width: 90%;
+      /* max-width: fit-content; */
+      /* width:100%; */
+      /* -moz-border-radius: 0px;
+      -webkit-border-radius: 0px;
+      border-radius: 0px;  */
+      /* padding: 20px 10px 30px;    */
+  
+  
+  
+    }
+  }
+  
+  .alert-message {
+    color: red;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  

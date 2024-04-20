@@ -12,7 +12,7 @@ class AuthService {
       formData.append("password", password);
 
       const response = await axios.post(`${REST_URL}login`, formData);
-
+      console.log("Login response: ");
       if (response.data.accessToken) {
         const User: User = {
           id: response.data.id,
@@ -22,6 +22,8 @@ class AuthService {
           roles: response.data.roles,
           accessToken: response.data.accessToken,
         };
+        console.log('saving user in local starge')
+        // sleep
         localStorage.setItem("user", JSON.stringify(User)); //JSON.stringify(response.data));
       }
       return response.data;

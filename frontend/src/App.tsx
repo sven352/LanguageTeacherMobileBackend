@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { BrowserRouter as Router, Navigate } from "react-router-dom";
 import AuthService from "./services/AuthService";
 import { User } from "./types/UserType";
@@ -7,12 +7,21 @@ import AppRoutes from "./components/AppRoutes";
 import { UserContext } from "./context/user";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
+import { useNavigate } from 'react-router-dom';
 
 const App: React.FC = () => {
+  return (
+    <Router>
+      <AppContent />
+    </Router>
+  );
+};
+
+const AppContent: React.FC = () => {
   // initialize currentUser with undefined to indicate that the user is not logged in
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
-
+  const navigate = useNavigate();
   useEffect(() => {
     // set currentUser to the user stored in the local storage if it exists
     const user = AuthService.getCurrentUser();
@@ -29,7 +38,7 @@ const App: React.FC = () => {
 
   const handleLoginSuccess = () => {
     setCurrentUser(AuthService.getCurrentUser() ?? undefined);
-    window.location.href = "/home";
+    navigate("/home");
   };
 
   const showModeratorBoard =
@@ -40,25 +49,25 @@ const App: React.FC = () => {
     return <div>Loading...</div>;
   }
   return (
-    <Router>
-      <UserContext.Provider
-        value={{
-          currentUser,
-          setCurrentUser,
-          firstLanguage: "de",
-          studyLanguage: "en",
-          showModeratorBoard,
-          showAdminBoard,
-          logOut,
-          handleLoginSuccess,
-        }}>
-        <div className="flex-col h-screen">
-          {/* <div className="flex-1 overflow-y-auto"> */}
-          <AppRoutes />
-          {/* </div> */}
-        </div>
-      </UserContext.Provider>
-    </Router>
+      <Suspense fallback={<div>Loading...</div>}>
+        <UserContext.Provider
+          value={{
+            currentUser,
+            setCurrentUser,
+            firstLanguage: "de",
+            studyLanguage: "en",
+            showModeratorBoard,
+            showAdminBoard,
+            logOut,
+            handleLoginSuccess,
+          }}>
+          <div className="h-screen">
+            {/* <div className="flex-1 overflow-y-auto"> */}
+            <AppRoutes />
+            {/* </div> */}
+          </div>
+        </UserContext.Provider>
+      </Suspense>
   );
 };
 

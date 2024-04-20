@@ -12,6 +12,7 @@ const verifyToken = (req, res, next) => {
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.user = decoded;
+        console.log('decoded')
     } catch (err) {
         return res.status(401).json({ message: "Invalid Token" });
     }
@@ -26,6 +27,7 @@ const verifyTokenSocket = (socket) => (packet, next) => {
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         socket.decoded = decoded;
+        console.log('decoded socket')
         return next();
     } catch (err) {
         console.log('Authentication error')

@@ -367,9 +367,9 @@ const ControllerSocket = () => {
 
   // create two columns
   return (
-    <div className="flex">
-      <Sidebar />
-      <div className="flex flex-col justify-end w-full h-screen">
+    <div className="chat-container">
+      {/* <Sidebar /> */}
+      <div className="flex flex-col justify-end h-screen">
         <Title setMessages={setMessages} token={token} />
         <div className="bg-violet-100 flex-grow overflow-y-auto">
           <MessageList
