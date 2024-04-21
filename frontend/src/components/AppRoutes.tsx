@@ -20,7 +20,7 @@ import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import Navbar from "./NavBar/NavBar";
 import NavbarBottom from "./NavBar/NavBarBottom";
-import NavbarTop from "./NavBar/NavBarTop";
+// import NavbarTop from "./NavBar/NavBarTop";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);

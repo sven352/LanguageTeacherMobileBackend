@@ -8,6 +8,7 @@ import { UserContext } from "./context/user";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 import { useNavigate } from 'react-router-dom';
+import { AppSettingsContext, Languages, Themes } from "./context/settings";
 
 const App: React.FC = () => {
   return (
@@ -20,6 +21,9 @@ const App: React.FC = () => {
 const AppContent: React.FC = () => {
   // initialize currentUser with undefined to indicate that the user is not logged in
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
+  const [studyLanguage, setStudyLanguage] = useState(Languages.fr);
+  const [uiLanguage, setUiLanguage] = useState(Languages.de);
+  const [uiTheme, setUiTheme] = useState(Themes.light);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   useEffect(() => {
@@ -56,17 +60,27 @@ const AppContent: React.FC = () => {
             currentUser,
             setCurrentUser,
             firstLanguage: "de",
-            studyLanguage: "en",
+            studyLanguage: "us",
             showModeratorBoard,
             showAdminBoard,
             logOut,
             handleLoginSuccess,
           }}>
+            <AppSettingsContext.Provider
+              value={{
+                studyLanguage,
+                uiLanguage,
+                uiTheme,
+                setStudyLanguage,
+                setUiLanguage,
+                setUiTheme,
+              }}>
           <div className="app">
             {/* <div className="flex-1 overflow-y-auto"> */}
             <AppRoutes />
             {/* </div> */}
           </div>
+          </AppSettingsContext.Provider>
         </UserContext.Provider>
       </Suspense>
       // </div>

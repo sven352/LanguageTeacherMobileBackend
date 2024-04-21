@@ -4,26 +4,26 @@ import React, { createContext, useContext, useState } from "react";
 // interface
 interface AppSettingsContextType {
     studyLanguage: Languages;
-    UILanguage: Languages;
-    UITheme: Themes;
+    uiLanguage: Languages;
+    uiTheme: Themes;
     setStudyLanguage: (language: Languages) => void;
-    setUILanguage: (language: Languages) => void;
-    setUITheme: (theme: Themes) => void;
+    setUiLanguage: (language: Languages) => void;
+    setUiTheme: (theme: Themes) => void;
 }
 
-enum Languages {
-    en = "en",
+export enum Languages {
+    us = "us",
     de = "de",
     fr = "fr",
     it = "it",
     es = "es",
     pt = "pt",
     ru = "ru",
-    ja = "ja",
-    zh = "zh",
+    jp = "jp",
+    cn = "cn",
 }
 
-enum Themes {
+export enum Themes {
     light = "light",
     dark = "dark",
 }

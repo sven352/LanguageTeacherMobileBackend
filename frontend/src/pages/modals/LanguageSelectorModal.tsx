@@ -1,63 +1,25 @@
-// import React, {useContext} from "react";
+import React, {useContext} from "react";
+import "./LanguageSelectorModal.css";
+import {AppSettingsContext, Languages} from "../../context/settings.ts";
 
 
-// // Import the SettingsContext
-// import {AppSettingsContext} from "../../context/settings.ts";
-
-// // Import the UserContext
-// import {UserContext} from "../../context/user.ts";
-
-// const LanguageSelectorModal = () => {
-//     // Use the useContext hook to access the context
-//     const {studyLanguage, setStudyLanguage, UILanguage, setUILanguage} = useContext(AppSettingsContext);
-//     const {currentUser} = useContext(UserContext);
-    
-//     return (
-//         <div>
-//         <h1>Language Selector Modal</h1>
-//         <p>Study Language: {studyLanguage}</p>
-//         <p>UI Language: {UILanguage}</p>
-//         <p>Current User: {currentUser?.username}</p>
-//         </div>
-//     );
-// };
-
-// export default LanguageSelectorModal;
-
-// src/components/modals/LanguageSelectorModal.tsx
-
-//////////////////////////////////////////////////////
-// src/components/modals/LanguageSelectorModal.tsx
-
-import React from "react";
-import "./LanguageSelectorModal.css"; // Import your new CSS file
 interface LanguageSelectorModalProps {
   onClose: () => void;  // Function to call to close the modal
 }
-const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose }) => {
-//     const languages = [
-//     { code: "de", name: "Deutsch" },
-//     { code: "fr", name: "Français" },
-//     { code: "it", name: "Italiano" },
-//     { code: "us", name: "English" },
-//     { code: "es", name: "Español" },
-//     { code: "pt", name: "Português" },
-//     { code: "ru", name: "Russian" },
-//     { code: "jp", name: "Japanese" },
-//     { code: "cn", name: "Chinese" },
-//   ];
-  const languages = [
-    { code: "de", de: "Deutsch", fr: "Allemand", it: "Tedesco", en: "German", es: "Alemán", pt: "Alemão"},
-    { code: "fr", de: "Französisch", fr: "Français", it: "Francese", en: "French", es: "Francés", pt: "Francês"},
-    { code: "it", de: "Italienisch", fr: "Italien", it: "Italiano", en: "Italian", es: "Italiano", pt: "Italiano"},
-    { code: "us", de: "Englisch", fr: "Anglais", it: "Inglese", en: "English", es: "Inglés", pt: "Inglês"},
-    { code: "es", de: "Spanisch", fr: "Espagnol", it: "Spagnolo", en: "Spanish", es: "Español", pt: "Espanhol"},
-    { code: "pt", de: "Portugiesisch", fr: "Portugais", it: "Portoghese", en: "Portuguese", es: "Portugués", pt: "Português"},
-    { code: "ru", de: "Russisch", fr: "Russe", it: "Russo", en: "Russian", es: "Ruso", pt: "Russo"},
-    { code: "jp", de: "Japanisch", fr: "Japonais", it: "Giapponese", en: "Japanese", es: "Japonés", pt: "Japonês"},
-    { code: "cn", de: "Chinesisch", fr: "Chinois", it: "Cinese", en: "Chinese", es: "Chino", pt: "Chinês"},
-  ];  
 
+const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose}) => {
+  const {studyLanguage, setStudyLanguage} = useContext(AppSettingsContext);
+    const languages = [
+    { code: Languages.de, de: "Deutsch", fr: "Allemand", it: "Tedesco", en: "German", es: "Alemán", pt: "Alemão"},
+    { code: Languages.fr, de: "Französisch", fr: "Français", it: "Francese", en: "French", es: "Francés", pt: "Francês"},
+    { code: Languages.it, de: "Italienisch", fr: "Italien", it: "Italiano", en: "Italian", es: "Italiano", pt: "Italiano"},
+    { code: Languages.us, de: "Englisch", fr: "Anglais", it: "Inglese", en: "English", es: "Inglés", pt: "Inglês"},
+    { code: Languages.es, de: "Spanisch", fr: "Espagnol", it: "Spagnolo", en: "Spanish", es: "Español", pt: "Espanhol"},
+    { code: Languages.pt, de: "Portugiesisch", fr: "Portugais", it: "Portoghese", en: "Portuguese", es: "Portugués", pt: "Português"},
+    { code: Languages.ru, de: "Russisch", fr: "Russe", it: "Russo", en: "Russian", es: "Ruso", pt: "Russo"},
+    { code: Languages.jp, de: "Japanisch", fr: "Japonais", it: "Giapponese", en: "Japanese", es: "Japonés", pt: "Japonês"},
+    { code: Languages.cn, de: "Chinesisch", fr: "Chinois", it: "Cinese", en: "Chinese", es: "Chino", pt: "Chinês"},
+  ];  
   return (
     <div 
     className="language-modal-overlay"
@@ -89,8 +51,8 @@ const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose }
   }}>
         <ul className="language-list">
           {languages.map((lang) => (
-            <li key={lang.code} className="language-item">
-              <button className="language-button" onClick={() => { alert(`Language changed to: ${lang.de}`); onClose(); }}>
+            <li key={lang.code} className={`language-item ${studyLanguage === lang.code ? 'selected' : ''}`}>
+              <button className="language-button" onClick={(e) => { e.stopPropagation(); setStudyLanguage(lang.code); onClose(); }}>
                 <span className={`fi fi-${lang.code}`} style={{ width: 60, height: 60, borderRadius:35, marginTop:10 }} />
                 <span className="language-name">{lang.de}</span>
               </button>
