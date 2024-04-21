@@ -1,0 +1,85 @@
+/* src/components/modals/LanguageSelectorModal.css */
+
+.language-modal-overlay {
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: start;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.3);
+    visibility: visible; /* Initially hidden */
+    /* opacity: 0; Initially transparent */
+    transition: opacity 3s ease, visibility 3s ease;
+    /* z-index: 2000; */
+  }
+
+  
+  .language-modal-content {
+    position: fixed;
+    top: 32px;
+    /* top: -100%; */
+    padding-left: 40px;
+    padding-right: 40px;
+    background-color: #F5F3FF;
+    display: flex;
+    flex-direction: column;
+    align-items:flex-start;
+    width: 100%;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    overflow-x:auto;
+    overflow: hidden;
+    -webkit-overflow-scrolling: touch;
+    /* transition: top 0.5s ease; */
+  }
+  
+  .language-list {
+    list-style-type: none;
+    padding: 0;
+    display: flex;
+    /* flex-wrap: wrap; */
+    justify-content: center;
+  }
+  
+  .language-item {
+    margin: 0px;
+  }
+  
+  .language-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+  
+  .language-name {
+    margin-top: 0px;
+  }
+  
+  /* Media queries for responsiveness */
+  @media (max-width: 576px) {
+    .language-modal-content {
+      padding-left: 0px;
+      padding-right: 0px;
+    }
+    .language-list {
+      flex-direction: row;
+      /* overflow-x: scroll; */
+    }
+    .language-item {
+      /* width: 90px; Fixed width to maintain uniformity */
+    }
+  }
+
+  /* .modal-active .language-modal-overlay {
+    opacity: 1;
+    visibility: visible;
+  }
+
+.modal-active .language-modal-content {
+    top: 32px;
+} */
+  

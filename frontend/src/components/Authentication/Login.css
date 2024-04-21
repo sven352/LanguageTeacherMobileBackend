@@ -9,6 +9,8 @@ label {
     justify-content: center;
     align-items: center;
     height: 100%;
+    width: 100%;
+    /* padding: 10px; */
   
     /* background: radial-gradient(circle, rgb(91 33 182) 30%, rgb(109 40 217) 70%, rgb(139 92 246) 100%); */
     /* background: linear-gradient(45deg, rgb(91 33 182) 20%, rgb(109 40 217) 50%, rgb(139 92 246) 100%); */
@@ -52,17 +54,19 @@ label {
   } */
   
   @media (max-width: 576px) {
+    .card-container {
+      align-items: flex-start;
+    }
     .card {
       width: 90%;
+      margin-top: 80px;
       /* max-width: fit-content; */
       /* width:100%; */
       /* -moz-border-radius: 0px;
       -webkit-border-radius: 0px;
       border-radius: 0px;  */
       /* padding: 20px 10px 30px;    */
-  
-  
-  
+
     }
   }
   

@@ -21,7 +21,6 @@ import FlashcardPage from "../pages/Flashcards";
 import Navbar from "./NavBar/NavBar";
 import NavbarBottom from "./NavBar/NavBarBottom";
 import NavbarTop from "./NavBar/NavBarTop";
-import "./AppRoutes.css";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);

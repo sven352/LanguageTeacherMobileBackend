@@ -2,26 +2,37 @@
 
 // src/components/HomePage.tsx
 
-import React from "react";
+import React, {useState} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CSSProperties } from "react"; // Import CSSProperties
 import "flag-icons";
+import LanguageSelectorModal from "./modals/LanguageSelectorModal"
 
 const HomePage: React.FC = () => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const navigate = useNavigate();
+
+  const handleOpenModal = () => {
+    setIsModalOpen(true);
+  }
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+  };
 
   return (
     <div className="menu-container">
       <div className="home-title">
-        <Link to="/home">
-          <span className="fi fi-de" style={{ width: 40, height: 40, borderRadius:25 }}></span>
-        </Link>
+        <button onClick={handleOpenModal}>
+          <span className="fi fi-de" style={{ width: 40, height: 40, borderRadius:25, marginTop:10 }}></span>
+        </button>
         <div style={{ width: "50%", maxWidth:"400px"}}></div>
         <div className="flex flex-row">
           <div
             style={{
-              paddingTop: 2,
+              paddingTop: 10,
               fontSize: "1.5rem",
+              fontWeight: "bold",
               color: "rgb(91, 33, 182)",
             }}
           >
@@ -29,6 +40,7 @@ const HomePage: React.FC = () => {
           </div>
           <Link to="/home">
             <svg
+            style={{marginTop: 10}}
               xmlns="http://www.w3.org/2000/svg"
               width="32"
               height="32"
@@ -54,6 +66,7 @@ const HomePage: React.FC = () => {
       >
         STUDY PLAN
       </div>
+      {isModalOpen && <LanguageSelectorModal onClose={handleCloseModal}/>}
     </div>
   );
 };

@@ -49,6 +49,7 @@ const AppContent: React.FC = () => {
     return <div>Loading...</div>;
   }
   return (
+    // <div style={{height:"100%"}}>
       <Suspense fallback={<div>Loading...</div>}>
         <UserContext.Provider
           value={{
@@ -61,13 +62,14 @@ const AppContent: React.FC = () => {
             logOut,
             handleLoginSuccess,
           }}>
-          <div className="h-screen">
+          <div className="app">
             {/* <div className="flex-1 overflow-y-auto"> */}
             <AppRoutes />
             {/* </div> */}
           </div>
         </UserContext.Provider>
       </Suspense>
+      // </div>
   );
 };
 
