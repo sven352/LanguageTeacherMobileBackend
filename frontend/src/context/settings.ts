@@ -11,6 +11,16 @@ interface AppSettingsContextType {
     setUiTheme: (theme: Themes) => void;
 }
 
+interface ChatPreferencesContextType {
+    showChat: boolean;
+    voice: string;
+    speed: number;
+    difficulty: number;
+    correction: boolean;
+    prompt: string;
+}
+
+
 export enum Languages {
     us = "us",
     de = "de",
@@ -30,3 +40,4 @@ export enum Themes {
 
 // Create a new context
 export const AppSettingsContext = createContext<AppSettingsContextType>( {} as AppSettingsContextType);
+export const ChatPreferencesContext = createContext<ChatPreferencesContextType>( {} as ChatPreferencesContextType);

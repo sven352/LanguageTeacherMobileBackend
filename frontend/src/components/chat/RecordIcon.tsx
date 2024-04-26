@@ -1,10 +1,11 @@
 import React from "react";
 
-type Props = {
-  classText: string;
-};
+// type Props = {
+//   width: string;
+//   height: string;
+// };
 
-function RecordIcon({ classText }: Props) {
+function RecordIcon({width, height}: {width: string, height: string}) {
   return (
     <>
       <svg
@@ -13,7 +14,8 @@ function RecordIcon({ classText }: Props) {
         viewBox="0 0 24 24"
         strokeWidth={1.5}
         stroke="#581C87"
-        className={"w-12 h-12 " + classText}>
+        width={width}
+        height={height}>
         <path
           strokeLinecap="round"
           strokeLinejoin="round"

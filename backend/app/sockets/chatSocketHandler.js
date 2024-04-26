@@ -12,11 +12,14 @@ const chatSocketHandler = (socket) => {
   const botService = new BotService();
   socket.use(verifyTokenSocket(socket));
   socket.on("audioMessage", async (data) => {
-    // console.log(data)
     const { messageId, audioData } = data;
-    // console.log type of messageId
     console.log("messageId", messageId);
-    const transcript = await transcriptionService.transcribe(audioData);
+    let transcript = "";
+    try {
+    transcript = await transcriptionService.transcribe(audioData);
+    } catch (error) {
+      console.log(error);
+    }
     socket.emit("message", {
       id: messageId,
       sender: "user",

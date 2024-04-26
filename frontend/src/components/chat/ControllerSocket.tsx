@@ -1,9 +1,8 @@
 import { useState, useEffect, useContext, useRef } from "react";
 
-import Title from "./Title";
+import ChatNavBar from "./ChatNavBar";
 import RecordMessage from "./RecordMessage";
-import { CSSProperties } from "react"; // Import CSSProperties
-
+import "./Chat.css";
 import {
   convertBlobToArrayBuffer,
   concatenateWavBuffers,
@@ -18,6 +17,7 @@ import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import { REST_URL } from "../../config";
+import RecordIcon from "./RecordIcon";
 
 const ControllerSocket = () => {
   // initialize messages with empty array
@@ -33,9 +33,12 @@ const ControllerSocket = () => {
   const [prompt, setPrompt] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [redirect, setRedirect] = useState(false);
+  const [useMic, setUseMic] = useState(true);
 
   // check if user is logged in
   const { currentUser } = useContext(UserContext) as { currentUser: User };
+
+  const iconSize = "32";
   const token = currentUser ? currentUser.accessToken : null;
   if (!token) {
     console.log("No token available, cannot establish connection");
@@ -357,42 +360,65 @@ const ControllerSocket = () => {
   if (redirect) {
     return <Navigate to="/login" />;
   }
-  const pageStyle: CSSProperties = {
-    backgroundColor: "#F5F3FF", // Your desired background color
-    // minHeight: "100vh", // Make sure it covers the full height
-    // padding: "20px",
-    // textAlign: "center",
-    //TODO add background color
-  };
 
   // create two columns
   return (
     <div className="chat-container">
       {/* <Sidebar /> */}
-      <div className="flex flex-col justify-end h-screen">
-        <Title setMessages={setMessages} token={token} />
-        <div className="bg-violet-100 flex-grow overflow-y-auto">
-          <MessageList
-            messages={messages}
-            isLoading={isLoading}
-            onTranslate={handleTranslate}
-            onExplainWord={handleExplainWord}
+      <ChatNavBar setMessages={setMessages} token={token} />
+      <div className="chat-content">
+        <MessageList
+          messages={messages}
+          isLoading={isLoading}
+          onTranslate={handleTranslate}
+          onExplainWord={handleExplainWord}
+        />
+      </div>
+      <div
+        className={`${
+          useMic ? "audio-input-container" : "text-input-container"
+        }`}
+      >
+        {useMic ? (
+          <div>
+            <RecordMessage handleStopRecording={handleSendAudio} />
+            <button className="keyboard-icon" onClick={() => setUseMic(false)}>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width={iconSize}
+                height={iconSize}
+                fill="currentColor"
+                viewBox="0 0 16 16"
+              >
+                <path d="M14 5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+                <path d="M13 10.25a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm0-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-5 0A.25.25 0 0 1 8.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 8 8.75zm2 0a.25.25 0 0 1 .25-.25h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5a.25.25 0 0 1-.25-.25zm1 2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-5-2A.25.25 0 0 1 6.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 6 8.75zm-2 0A.25.25 0 0 1 4.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 4 8.75zm-2 0A.25.25 0 0 1 2.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 2 8.75zm11-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-2 0a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-2 0A.25.25 0 0 1 9.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 9 6.75zm-2 0A.25.25 0 0 1 7.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 7 6.75zm-2 0A.25.25 0 0 1 5.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 5 6.75zm-3 0A.25.25 0 0 1 2.25 6h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5A.25.25 0 0 1 2 6.75zm0 4a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm2 0a.25.25 0 0 1 .25-.25h5.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-5.5a.25.25 0 0 1-.25-.25z" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center w-full">
+          <SendPromptInput
+            prompt={prompt}
+            setPrompt={setPrompt}
+            handleSendPrompt={handleSendPrompt}
+            handleKeyPress={handleKeyPress}
           />
-        </div>
-        <div className="flex flex-col bg-violet-500">
-          <div className="mt-auto">
+          <button className="mic-icon" onClick={() => setUseMic(true)}>
+          <RecordIcon width="32" height="32" />
+          </button>
+          </div>
+        )}
+      </div>
+
+      {/* <div className="mt-auto">
             <SendPromptInput
               prompt={prompt}
               setPrompt={setPrompt}
               handleSendPrompt={handleSendPrompt}
               handleKeyPress={handleKeyPress}
             />
-          </div>
-          <div className="flex justify-center pb-6">
-            <RecordMessage handleStopRecording={handleSendAudio} />
-          </div>
-        </div>
-      </div>
+          </div> */}
+      {/* </div> */}
     </div>
   );
 };

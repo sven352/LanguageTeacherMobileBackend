@@ -120,7 +120,7 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
             <div className="overview-container">
-              <NavbarBottom />
+              {/* <NavbarBottom /> */}
               <ControllerSocket />
             </div>
             {/* </SocketContext.Provider> */}

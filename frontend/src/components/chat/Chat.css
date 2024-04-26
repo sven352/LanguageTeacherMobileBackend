@@ -1,0 +1,99 @@
+.chat-container {
+    width:100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.chat-navbar {
+    /* "flex justify-end w-full p-3 bg-violet-500 text-gray-100 font-bold shadow" */
+    display: flex;
+    /* justify-content: flex-end; */
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    height: 56px;
+    padding: 0.75rem;
+    background-color: #F5F3FF;
+    color: rgba(91, 33, 182, 1);
+    font-weight: bold;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.chat-content {
+    /* bg-violet-100 flex-grow overflow-y-auto */
+    background-color: #F5F3FF;
+    flex-grow: 1;
+    overflow-y: auto;
+}
+
+.text-input-container {
+    display: flex;
+    flex-direction: column; 
+    justify-content: center;
+    align-items: center;
+    background-color: f5f3ff;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+
+}
+.audio-input-container{
+    display: flex;
+    flex-direction: column; 
+    justify-content: center;
+    align-items: center;    
+    height: 104px;
+    background-color: #f5f3ff;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+
+.start-recording-button{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(245, 243, 255, 0.1);
+    border: 4px solid rgba(0, 0, 0, 0.1);
+    border-radius: 50%;
+    padding: 2px;
+    width: 64px;
+    height: 64px;    
+}
+
+.start-recording-circle{
+    background-color: rgb(255, 0, 0);
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    touch-action: manipulation;
+}
+
+.stop-recording-button{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #f5f3ff;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 50%;
+    /* padding: 2px; */
+    width: 56px;
+    height: 56px;
+}
+.recording-button:hover{
+    background-color: red;
+}
+.stop-recording-square{
+    background-color: rgb(255, 0, 0);
+    border-radius: 10%;
+    width: 24px;
+    height: 24px;
+}
+
+.keyboard-icon {
+    position: fixed;
+    bottom: 72px;
+    right: 8px;
+    color: rgba(91, 33, 182, 1);
+
+}
