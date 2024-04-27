@@ -2,6 +2,7 @@ import { useState, useEffect, useContext, useRef } from "react";
 
 import ChatNavBar from "./ChatNavBar";
 import RecordMessage from "./RecordMessage";
+import SuggestionButton from "./SuggestionButton";
 import "./Chat.css";
 import {
   convertBlobToArrayBuffer,
@@ -34,6 +35,7 @@ const ControllerSocket = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [redirect, setRedirect] = useState(false);
   const [useMic, setUseMic] = useState(true);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   // check if user is logged in
   const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -106,12 +108,6 @@ const ControllerSocket = () => {
       console.log("Error sending prompt:", error);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      handleSendPrompt();
     }
   };
 
@@ -374,6 +370,15 @@ const ControllerSocket = () => {
           onExplainWord={handleExplainWord}
         />
       </div>
+      <div>
+        {showSuggestions && (
+          <div className="flex flex-row">
+            <div className="suggestion">Suggestion 1</div>
+            <div className="suggestion">Suggestion 2</div>
+            <div className="suggestion">Suggestion 3</div>
+          </div>
+        )}
+      </div>
       <div
         className={`${
           useMic ? "audio-input-container" : "text-input-container"
@@ -381,6 +386,7 @@ const ControllerSocket = () => {
       >
         {useMic ? (
           <div>
+            <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} setShowSuggestions={setShowSuggestions} />
             <RecordMessage handleStopRecording={handleSendAudio} />
             <button className="keyboard-icon" onClick={() => setUseMic(false)}>
               <svg
@@ -397,15 +403,15 @@ const ControllerSocket = () => {
           </div>
         ) : (
           <div className="flex items-center w-full">
-          <SendPromptInput
-            prompt={prompt}
-            setPrompt={setPrompt}
-            handleSendPrompt={handleSendPrompt}
-            handleKeyPress={handleKeyPress}
-          />
-          <button className="mic-icon" onClick={() => setUseMic(true)}>
-          <RecordIcon width="32" height="32" />
-          </button>
+            <SendPromptInput
+              prompt={prompt}
+              setPrompt={setPrompt}
+              handleSendPrompt={handleSendPrompt}
+              handleMicClick={() => setUseMic(true)}
+              useMic={useMic}
+              showSuggestions={showSuggestions}
+              setShowSuggestions={setShowSuggestions}
+            />
           </div>
         )}
       </div>
