@@ -29,6 +29,7 @@ const ControllerSocket = () => {
 
   const [audioQueue, setAudioQueue] = useState<Blob[]>([]); // Queue to store audio chunks
   const [isPlaying, setIsPlaying] = useState(false); // State to track if audio is currently playing
+  const [isMuted, setIsMuted] = useState(false);
   const audioRef = useRef(new Audio());
 
   const [prompt, setPrompt] = useState("");
@@ -235,6 +236,11 @@ const ControllerSocket = () => {
     }
     socket.emit("explainWord", { message, word, messageId, firstLanguage });
   };
+  useEffect(() => {
+    if (audioRef.current) {
+        audioRef.current.muted = isMuted;
+    }
+}, [isMuted]);
 
   useEffect(() => {
     // play silent audio to initialize audio context
@@ -314,14 +320,16 @@ const ControllerSocket = () => {
           )
         );
       });
-      socket.on(
-        "wordExplained",
-        (data: { id: number; displayText: string }) => {
+      socket.on("wordExplained",
+        (data: { id: number; displayText: string, explainedWord: string }) => {
           console.log("word explained", data);
           setMessages((prevMessages) =>
             prevMessages.map((msg) =>
               msg.id === data.id
-                ? { ...msg, explainedWords: data.displayText }
+                ? { ...msg, 
+                  explainedWords: [...(msg.explainedWords || []), data.explainedWord],
+                  wordExplanations: [...(msg.wordExplanations || []), data.displayText]
+                }
                 : msg
             )
           );
@@ -361,7 +369,7 @@ const ControllerSocket = () => {
   return (
     <div className="chat-container">
       {/* <Sidebar /> */}
-      <ChatNavBar setMessages={setMessages} token={token} />
+      <ChatNavBar setMessages={setMessages} setIsMuted={setIsMuted} isMuted={isMuted} token={token} />
       <div className="chat-content">
         <MessageList
           messages={messages}
@@ -372,10 +380,10 @@ const ControllerSocket = () => {
       </div>
       <div>
         {showSuggestions && (
-          <div className="flex flex-row">
-            <div className="suggestion">Suggestion 1</div>
-            <div className="suggestion">Suggestion 2</div>
-            <div className="suggestion">Suggestion 3</div>
+          <div className="flex flex-row m-2">
+            <div className="suggestion" onClick={()=>{setPrompt("I had a great day as well"); setUseMic(false)}}>I had a great day as well</div>
+            <div className="suggestion" onClick={()=>{setPrompt("Mine was good too"); setUseMic(false)}}>Mine was good too</div>
+            <div className="suggestion" onClick={()=>{setPrompt("I'd rather not talk about it"); setUseMic(false)}}>I'd rather not talk about it</div>
           </div>
         )}
       </div>
@@ -388,7 +396,8 @@ const ControllerSocket = () => {
           <div>
             <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} setShowSuggestions={setShowSuggestions} />
             <RecordMessage handleStopRecording={handleSendAudio} />
-            <button className="keyboard-icon" onClick={() => setUseMic(false)}>
+            <button className="keyboard-icon" onClick={() => setUseMic(false)
+              }>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width={iconSize}

@@ -91,7 +91,7 @@ const chatSocketHandler = (socket) => {
       word,
       firstLanguage
     );
-    socket.emit("wordExplained", { id: messageId, displayText: displayText });
+    socket.emit("wordExplained", { id: messageId, displayText: displayText, explainedWord: word });
   });
 
   // socket.on('resetChatHistory', async (data) => {

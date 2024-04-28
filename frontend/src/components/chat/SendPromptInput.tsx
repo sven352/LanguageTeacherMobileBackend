@@ -24,11 +24,20 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
   showSuggestions,
   setShowSuggestions,
 }) => {
+  // focus on text field
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.focus();
+    }
+  }, []);
+
   return (
     <div className="flex w-full mb-2 mt-2 items-center justify-center">
       <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} setShowSuggestions={setShowSuggestions} />
 
       <TextareaAutosize
+        ref={ref}
         value={prompt}
         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
             setPrompt(e.target.value);

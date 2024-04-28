@@ -37,35 +37,132 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-}
-.message-container {
-    display: flex;
-    flex-direction: row;
+    overflow-x: hidden;
     flex-grow: 1;
-    max-width: 100%;
-    min-width: 200px;    
+    justify-content:flex-start
+}
+.message-row-container {
+    display: flex;
+
+    flex-direction: row;
+    /* flex-grow: 1; */
+    /* max-width: 100%;
+    min-width: 200px;   */
+    width: 100%;  
+    padding-top: 8px;
+}
+
+.message-container{
+    display: flex;
+    flex-direction: column;
+    max-width: 80%;
+    min-width: 100px;
+    /* width: 60% */
+    /* margin: 0.25rem; */
 }
 .bot-message {
     /* "bg-white border-2 border-violet-400/50 rounded-r-3xl rounded-bl-3xl" */
-    /* display: flex; */
     background-color: rgba(133, 133, 133, 0.2);
-    border-radius: 0px 16px 16px 16px;
-    margin: 0.25rem;
-    padding: 0.5rem;
+    border-color: rgba(133, 133, 133, 0.2);
+    /* border-radius: 0px 16px 16px 16px; */
+    /* border-radius: 16px 16px 0px 0px; */
+    /* margin: 0.25rem; */
+    /* padding: 0.5rem; */
+    /* padding-bottom: 0px; */
+    /* width: 100%; */
     /* max-width: 100%; */
-    min-width: 100px;
-    word-wrap: break-word;
+    /* min-width: 100px; */
+    /* text-wrap: wrap; */
+
+    /* word-wrap: break-word; */
 }
 .user-message {
-    /* "bg-violet-200 border-2 border-violet-400/50 rounded-l-3xl rounded-tr-3xl" */
-    background-color: rgba(91, 33, 182, 0.5);
-    color: white;
-    border-radius: 16px 16px 0px 16px;
-    margin: 0.25rem;
-    padding: 0.5rem;
-    /* max-width: 70%; */
-    min-width: 100px;
-    word-wrap: break-word;
+    /* background-color: rgba(91, 33, 182, 0.5);
+    color: white; */
+    background-color: rgba(6, 134, 253, 0.2);
+    border-color: rgba(6, 134, 253, 0.2);
+    /* color: white;     */
+    /* border-radius: 16px 16px 0px 16px; */
+    /* border-radius: 16px; */
+    /* border-radius: 16px 16px 0px 0px; */
+    /* padding: 0.5rem; */
+    /* padding-bottom: 0px; */
+    /* width: 100%; */
+}
+.message-text{
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    word-break: break-word;
+}
+.message-actions-container {
+    /* flex flex-row items-center */
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 0px 0px 16px 16px;
+    /* background-color: red; */
+}
+.word-Modal {
+    position: relative;
+    padding: 8px;
+    background-color: rgba(91, 33, 182, 0.3);
+}
+.translation-modal{
+    /* absolute bg-violet-500 text-violet-100 rounded p-3 */
+    position: relative;
+    /* top: 40px; */
+    /* right: 0px; */
+    padding: 8px;
+    background-color: rgba(91, 33, 182, 0.3);
+    /* background-color: white;
+    border-color: rgba(133, 133, 133, 0.2);
+    border-width: 2px;         */
+}
+
+.translate-button{
+    /* display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%; */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* border-radius: 50%; */
+    border-radius: 16px 0px 16px 0px;
+    width: 40px;
+    height: 24px;
+    background-color: white;
+    /* border-color: rgba(133, 133, 133, 0.2); */
+    border-color: inherit;
+    border-width: 2px;   
+    cursor: pointer; 
+    /* padding: 4px; */
+
+}
+
+.tl-bt-active{
+    border-color: rgba(91, 33, 182, 0.3);
+    border-radius: 0px 0px 16px 0px;
+    border-top:0px;
+
+}
+
+.audio-button{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* border-radius: 50%; */
+    border-radius: 0px 16px 0px 16px;
+    width: 40px;
+    height: 24px;
+    background-color: white;
+    margin-right: 8px;
+    /* border-color: rgba(133, 133, 133, 0.2); */
+    border-color: inherit;
+    border-width: 2px;
+
 }
 
 .text-input-container {
@@ -232,3 +329,13 @@
     width: 64px;
     height: 32px
 }
+
+.suggestion {
+    background-color: rgba(91, 33, 182, 0.1);
+    border: 2px solid rgba(91, 33, 182, 1);
+    border-radius: 10px;
+    padding: 16px;
+    margin: 0 4px; /* Horizontal margin */
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }

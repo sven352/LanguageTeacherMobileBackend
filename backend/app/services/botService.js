@@ -29,7 +29,7 @@ class BotService {
     this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
     this.explainWordPrompt = [
       "human",
-      "Provide an explanation for the word {word} that is used in the text {text}. \
+      "Provide an explanation for the word ###{word}### that is used in the text ###{text}###. \
 Always provide the baseform of the word, the translation and a very simpel, short and commonly used example sentence for the word. \
 The example sentence should be different from the text used in the query\
 If the word is a noun, also provide the plural form of the word. \
@@ -97,6 +97,7 @@ Example output:\n\
     this.stringOutputParser = new StringOutputParser();
     this.JsonOutputParser = new JsonOutputParser();
     this.chatHistory = [];
+    this.errorCount = 0;
     console.log("bot service initialized");
   }
 
@@ -134,7 +135,15 @@ Example output:\n\
       // socket.emit("translated", { id: messageId, text: displayText});
     } catch (error) {
       console.error("Error during word explaination: ", error);
-      throw error;
+      // retry
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.explainWord(message, word, firstLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
     }
   }
 
