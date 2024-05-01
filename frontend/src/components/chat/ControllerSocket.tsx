@@ -10,6 +10,7 @@ import {
 } from "../../utils/audioUtils";
 
 import { UserContext } from "../../context/user";
+import { AppSettingsContext } from "../../context/settings";
 import { User } from "../../types/UserType";
 import MessageList from "./MessageList"; // New component for rendering messages
 import SendPromptInput from "./SendPromptInput"; // New component for sending text messages
@@ -40,6 +41,7 @@ const ControllerSocket = () => {
 
   // check if user is logged in
   const { currentUser } = useContext(UserContext) as { currentUser: User };
+  const { uiLanguage, studyLanguage } = useContext(AppSettingsContext) as { uiLanguage: string, studyLanguage: string };
 
   const iconSize = "32";
   const token = currentUser ? currentUser.accessToken : null;
@@ -49,8 +51,12 @@ const ControllerSocket = () => {
   }
 
   // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
+  console.log("usesocket studylanguage", studyLanguage, "uilanguage", uiLanguage)
   const socket = useSocket(`${REST_URL}`, token);
-
+  if (socket?.disconnected) {
+    console.log("Socket disconnected, attempting to reconnect");
+    socket.connect();
+  }
   // Send audio to server
   const handleSendAudio = async (blobUrl: string) => {
     try {
@@ -215,26 +221,24 @@ const ControllerSocket = () => {
   const handleTranslate = (
     messageId: number,
     text: string,
-    targetLanguage: string
   ) => {
     if (!socket) {
       console.log("No socket connection available");
       throw new Error("No socket connection available");
     }
-    socket.emit("translateMessage", { text, messageId, targetLanguage });
+    socket.emit("translateMessage", { text, messageId });
   };
 
   const handleExplainWord = (
     message: string,
     word: string,
     messageId: number,
-    firstLanguage: string
   ) => {
     if (!socket) {
       console.log("No socket connection available");
       throw new Error("No socket connection available");
     }
-    socket.emit("explainWord", { message, word, messageId, firstLanguage });
+    socket.emit("explainWord", { message, word, messageId });
   };
   useEffect(() => {
     if (audioRef.current) {

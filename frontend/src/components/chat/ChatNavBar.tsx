@@ -49,7 +49,9 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
       <div className="flex w-1/3">
         {/* naviagate back */}
         <button
-          onClick={() => navigate(-1)}
+        // navigate back if previous page is from this app
+          onClick={() => navigate("/home")} 
+
           className="transition-all duration-300 hover:text-red-500"
         >
           <svg
@@ -60,7 +62,7 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
             viewBox="0 0 16 16"
           >
             <path
-              fill-rule="evenodd"
+              fillRule="evenodd"
               d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"
             />
           </svg>
@@ -111,7 +113,7 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
             viewBox="0 0 16 16"
           >
             <path
-              fill-rule="evenodd"
+              fillRule="evenodd"
               d="M11.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M9.05 3a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0V3zM4.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M2.05 8a2.5 2.5 0 0 1 4.9 0H16v1H6.95a2.5 2.5 0 0 1-4.9 0H0V8zm9.45 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m-2.45 1a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0v-1z"
             />
           </svg>
@@ -132,7 +134,7 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
             viewBox="0 0 16 16"
           >
             <path
-              fill-rule="evenodd"
+              fillRule="evenodd"
               d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"
             />
             <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466" />

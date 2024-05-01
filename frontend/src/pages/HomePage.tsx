@@ -1,4 +1,5 @@
 import React, { useState, useContext, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import "flag-icons";
 import { AppSettingsContext } from "../context/settings";
@@ -8,10 +9,11 @@ import Grow from "@mui/material/Grow";
 import Fade from "@mui/material/Fade";
 
 const HomePage: React.FC = () => {
+  const {t} = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const { studyLanguage } = useContext(AppSettingsContext);
   const navigate = useNavigate();
-  console.log("studyLanguage", studyLanguage);
+  // console.log("studyLanguage", studyLanguage);
   const handleChange = () => {
     setIsOpen(!isOpen);
   };
@@ -26,14 +28,14 @@ const HomePage: React.FC = () => {
           className="menu-item"
           // style={menuStyle}
         >
-          FOCUS
+          {t("Practice")}
         </div>
         <div
           onClick={() => navigate("/lernplan")}
           className="menu-item"
           // style={menuStyle}
         >
-          STUDY PLAN
+          {t("Learn")}
         </div>
       </div>
     );

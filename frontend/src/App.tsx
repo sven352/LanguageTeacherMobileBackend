@@ -1,4 +1,7 @@
 import React, { useEffect, useState, Suspense } from "react";
+import { useTranslation } from "react-i18next";
+import "./i18n";
+import i18n from "i18next";
 import { BrowserRouter as Router, Navigate } from "react-router-dom";
 import AuthService from "./services/AuthService";
 import { User } from "./types/UserType";
@@ -10,7 +13,7 @@ import "./App.css";
 import { useNavigate } from 'react-router-dom';
 import { AppSettingsContext, Languages, Themes } from "./context/settings";
 
-const App: React.FC = () => {
+const App: React.FC = () => { 
   return (
     <Router>
       <AppContent />
@@ -23,6 +26,8 @@ const AppContent: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
   const [studyLanguage, setStudyLanguage] = useState(Languages.fr);
   const [uiLanguage, setUiLanguage] = useState(Languages.de);
+  i18n.changeLanguage(uiLanguage);
+
   const [uiTheme, setUiTheme] = useState(Themes.light);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();

@@ -9,7 +9,6 @@ import Profile from "./NavBar/Profile";
 // import { SocketContext, socket } from "../context/socket";
 // import BoardUser from "./BoardUser";
 // import BoardModerator from "./BoardModerator";
-// import BoardAdmin from "./BoardAdmin";
 import { UserContext } from "../context/user";
 import HomePage from "../pages/HomePage";
 import Focus from "../pages/Focus";
@@ -18,9 +17,7 @@ import Vocabulary from "../pages/Vocabulary";
 import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
-import Navbar from "./NavBar/NavBar";
 import NavbarBottom from "./NavBar/NavBarBottom";
-// import NavbarTop from "./NavBar/NavBarTop";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);

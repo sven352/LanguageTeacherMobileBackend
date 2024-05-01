@@ -5,11 +5,13 @@ import config from '../../config/config.js';
 dotenv.config();
 
 class SpeechService {
-    constructor() {
+    constructor(studyLanguage) {
         // initialize speech service
-        console.log(config.AZURE.AZURE_SPEECH_REGION)
+        console.log('speech construct', config.AZURE.AZURE_SPEECH_REGION)
+        console.log(config.AZURE.AZURE_SPEECH_VOICE[studyLanguage])
+        this.studyLanguage = String(studyLanguage)
         this.speechConfig = sdk.SpeechConfig.fromSubscription(process.env.AZURE_SPEECH_API_KEY, config.AZURE.AZURE_SPEECH_REGION)
-        this.speechConfig.speechSynthesisVoiceName = config.AZURE.AZURE_SPEECH_VOICE
+        this.speechConfig.speechSynthesisVoiceName = config.AZURE.AZURE_SPEECH_VOICE[String(studyLanguage)]
         // this.synthesizer = new sdk.SpeechSynthesizer(this.speechConfig, null)
         this.audioFile = 'audio_response.wav'
         this.audioConfig = sdk.AudioConfig.fromAudioFileOutput(this.audioFile)
@@ -17,6 +19,7 @@ class SpeechService {
     }
     async synthesizeSpeech(text) {
         console.log('synthesizeSpeech', text)
+        console.log('synthesizeSpeech', this.studyLanguage)
         return new Promise((resolve, reject) => {
             this.synthesizer.speakTextAsync(
                 text,
@@ -30,7 +33,7 @@ class SpeechService {
                     // return bufferStream;
                 },
                 error => {
-                    console.log(error);
+                    console.log("synthesizer error", error);
                     // this.close()
                     reject(error);
                     // this.synthesizer.close();

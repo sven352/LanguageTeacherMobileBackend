@@ -8,7 +8,7 @@ interface LanguageSelectorModalProps {
 }
 
 const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose}) => {
-  const {studyLanguage, setStudyLanguage} = useContext(AppSettingsContext);
+  const {uiLanguage, studyLanguage, setStudyLanguage} = useContext(AppSettingsContext);
     const languages = [
     { code: Languages.de, de: "Deutsch", fr: "Allemand", it: "Tedesco", en: "German", es: "Alemán", pt: "Alemão"},
     { code: Languages.fr, de: "Französisch", fr: "Français", it: "Francese", en: "French", es: "Francés", pt: "Francês"},
@@ -51,12 +51,14 @@ const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose})
   }}>
         <ul className="language-list">
           {languages.map((lang) => (
-            <li key={lang.code} className={`language-item ${studyLanguage === lang.code ? 'selected' : ''}`}>
-              <button className="language-button" onClick={(e) => { e.stopPropagation(); setStudyLanguage(lang.code); onClose(); }}>
-                <span className={`fi fi-${lang.code}`} style={{ width: 60, height: 60, borderRadius:35, marginTop:10 }} />
-                <span className="language-name">{lang.de}</span>
-              </button>
-            </li>
+            (lang.code === studyLanguage || lang.code === uiLanguage) ? null : (
+              <li key={lang.code} className={`language-item ${studyLanguage === lang.code ? 'selected' : ''}`}>
+                <button className="language-button" onClick={(e) => { e.stopPropagation(); setStudyLanguage(lang.code); onClose(); }}>
+                  <span className={`fi fi-${lang.code}`} style={{ width: 60, height: 60, borderRadius:35, marginTop:10 }} />
+                  <span className="language-name">{lang[uiLanguage as keyof typeof lang]}</span>
+                </button>
+              </li>
+            )
           ))}
         </ul>
       </div>

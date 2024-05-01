@@ -20,12 +20,26 @@ import { LLMChain } from "langchain/chains";
 
 dotenv.config();
 
+const languageMapper = {
+  "de": "german",
+  "us": "english",
+  "fr": "french",
+  "es": "spanish",
+  "it": "italian",
+  "pt": "portuguese",
+  "ru": "russian",
+  "jp": "japanese",
+  "cn": "chinese",
+};
+
 class BotService {
-  constructor() {
+  constructor(uiLanguage, studyLanguage) {
     // this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
     // this.chatModel = new ChatOpenAI({
     //     openAIApiKey: process.env.OPEN_AI_KEY,
     // });
+    this.uiLanguage = uiLanguage;
+    this.studyLanguage = studyLanguage;
     this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
     this.explainWordPrompt = [
       "human",
@@ -37,19 +51,19 @@ if the word is a verb, also provide the conjugation of the word in the most comm
 if the word is an adjective, also provide the base form comparative and superlative form of the word. \
 If the word is a contraction, provide the long form of the contraction (base form) \
 Else, only provide the baseform, translation and example sentence \
-For translation and explaination use the language {firstLanguage}. Format your response in json format with the following keys:\n\
+For translation and explaination use the language {uiLanguage}. Format your response in json format with the following keys:\n\
 'baseForm': provide base form of the word; mandatory; \n\
 'partOfSpeech': the part of speech of the word,\n\
-'translation': base form of the word in the user's first language {firstLanguage},\n\
+'translation': base form of the word in the user's first language {uiLanguage},\n\
 'pluralForm': plural form of the word,\n\
 'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
 'exampleSentence': simpel and common example sentence for the word,\n\
-'exampleSentenceTranslation': translation of the example sentence in the user's first language {firstLanguage},\n\
+'exampleSentenceTranslation': translation of the example sentence in the user's first language {uiLanguage},\n\
 \n\
 If one of these keys does not apply for the word, the value for this key is ''.\n\
 Only return the json and nothing else.\n\
 \n\
-Example input: 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german .\n\
+Example input for first language 'de' and language to use 'en' : 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german .\n\
 Example output:\n\
 {{\n\
   'baseForm': 'to go',\n\
@@ -88,7 +102,7 @@ Example output:\n\
     ",
     ];
 
-    this.speechService = new SpeechService();
+    this.speechService = new SpeechService(studyLanguage);
 
     this.chatModel = new ChatOpenAI({
       // modelName: "gpt-4",
@@ -101,7 +115,7 @@ Example output:\n\
     console.log("bot service initialized");
   }
 
-  async explainWord(message, word, firstLanguage) {
+  async explainWord(message, word, uiLanguage, studyLanguage) {
     try {
       const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
@@ -112,8 +126,8 @@ Example output:\n\
       const response = await chain.invoke({
         word: word,
         text: message,
-        firstLanguage: "german",
-        studyLanguage: "english",
+        uiLanguage: uiLanguage,
+        studyLanguage: studyLanguage,
       });
       console.log("response", response);
       // extract value from json and introduce them into a text
@@ -139,7 +153,7 @@ Example output:\n\
       if (this.errorCount < 2) {
         this.errorCount++;
         console.log("retrying explain word");
-        return await this.explainWord(message, word, firstLanguage);
+        return await this.explainWord(message, word, uiLanguage);
       } else {
         this.errorCount = 0;
         return "Sorry, something went wrong. Please try again later.";
@@ -163,7 +177,7 @@ Example output:\n\
       const stream = await chain.stream({
         input: userMessage,
         history: this.chatHistory,
-        userContext: "The user is 28 years old",
+        userContext: `The user is learning ${languageMapper[this.studyLanguage]} (his mothertongue is ${languageMapper[this.uiLanguage]}). Speak ${languageMapper[this.studyLanguage]}.`,
       });
 
       let textBuffer = ""; // buffer to hold words until punctuation is reached

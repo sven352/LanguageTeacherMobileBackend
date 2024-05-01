@@ -11,13 +11,11 @@ interface MessageListProps {
   onTranslate: (
     messageId: number,
     text: string,
-    targetLanguage: string
   ) => void;
   onExplainWord: (
     message: string,
     word: string,
     messageId: number,
-    firstLanguage: string
   ) => void;
 }
 
@@ -42,8 +40,6 @@ const MessageList: React.FC<MessageListProps> = ({
       wordIndex: null,
     });
 
-  const { firstLanguage } = useContext(UserContext) as {firstLanguage: string;};
-
   const handleWordClick = (
     message: string,
     messageId: number,
@@ -53,7 +49,7 @@ const MessageList: React.FC<MessageListProps> = ({
     setOpenDropdownId(null); // Close the message translation dropdown
     // check if word has already been explained
     if (!messages.find((msg) => msg.id === messageId)?.explainedWords?.includes(word)) {
-      onExplainWord(message, word, messageId, firstLanguage);     // Call translation API or function for the word
+      onExplainWord(message, word, messageId);     // Call translation API or function for the word
     }
     setWordExplanationInfo({
       messageID: messageId,
@@ -65,8 +61,7 @@ const MessageList: React.FC<MessageListProps> = ({
   const handleDropdownOpen = (messageId: number, text: string) => {
     toggleDropdown(messageId);
     if (!messages.find((msg) => msg.id === messageId)?.translatedText) {
-      console.log("firstLanguage", firstLanguage);
-      onTranslate(messageId, text, firstLanguage);
+      onTranslate(messageId, text);
     }
   };
   // Function to toggle dropdown visibility for a specific message

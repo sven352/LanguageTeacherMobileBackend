@@ -13,7 +13,7 @@ interface OptionMenuProps {
 const OptionMenu: React.FC<OptionMenuProps> = ( { title, content } ) => {
   const [isOpen, setIsOpen] = useState(false);
   const { studyLanguage } = useContext(AppSettingsContext);
-  console.log("studyLanguage", studyLanguage);
+  // console.log("studyLanguage", studyLanguage);
   const handleChange = () => {
     setIsOpen(!isOpen);
   };
