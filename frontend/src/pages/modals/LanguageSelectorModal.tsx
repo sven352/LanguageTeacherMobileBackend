@@ -10,15 +10,15 @@ interface LanguageSelectorModalProps {
 const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({ onClose}) => {
   const {uiLanguage, studyLanguage, setStudyLanguage} = useContext(AppSettingsContext);
     const languages = [
-    { code: Languages.de, de: "Deutsch", fr: "Allemand", it: "Tedesco", en: "German", es: "Alemán", pt: "Alemão"},
-    { code: Languages.fr, de: "Französisch", fr: "Français", it: "Francese", en: "French", es: "Francés", pt: "Francês"},
-    { code: Languages.it, de: "Italienisch", fr: "Italien", it: "Italiano", en: "Italian", es: "Italiano", pt: "Italiano"},
-    { code: Languages.us, de: "Englisch", fr: "Anglais", it: "Inglese", en: "English", es: "Inglés", pt: "Inglês"},
-    { code: Languages.es, de: "Spanisch", fr: "Espagnol", it: "Spagnolo", en: "Spanish", es: "Español", pt: "Espanhol"},
-    { code: Languages.pt, de: "Portugiesisch", fr: "Portugais", it: "Portoghese", en: "Portuguese", es: "Portugués", pt: "Português"},
-    { code: Languages.ru, de: "Russisch", fr: "Russe", it: "Russo", en: "Russian", es: "Ruso", pt: "Russo"},
+    { code: Languages.de, de: "Deutsch", fr: "Allemand", it: "Tedesco", us: "German", es: "Alemán", pt: "Alemão"},
+    { code: Languages.fr, de: "Französisch", fr: "Français", it: "Francese", us: "French", es: "Francés", pt: "Francês"},
+    { code: Languages.it, de: "Italienisch", fr: "Italien", it: "Italiano", us: "Italian", es: "Italiano", pt: "Italiano"},
+    { code: Languages.us, de: "Englisch", fr: "Anglais", it: "Inglese", us: "English", es: "Inglés", pt: "Inglês"},
+    { code: Languages.es, de: "Spanisch", fr: "Espagnol", it: "Spagnolo", us: "Spanish", es: "Español", pt: "Espanhol"},
+    { code: Languages.pt, de: "Portugiesisch", fr: "Portugais", it: "Portoghese", us: "Portuguese", es: "Portugués", pt: "Português"},
+    { code: Languages.ru, de: "Russisch", fr: "Russe", it: "Russo", us: "Russian", es: "Ruso", pt: "Russo"},
     { code: Languages.jp, de: "Japanisch", fr: "Japonais", it: "Giapponese", en: "Japanese", es: "Japonés", pt: "Japonês"},
-    { code: Languages.cn, de: "Chinesisch", fr: "Chinois", it: "Cinese", en: "Chinese", es: "Chino", pt: "Chinês"},
+    { code: Languages.cn, de: "Chinesisch", fr: "Chinois", it: "Cinese", us: "Chinese", es: "Chino", pt: "Chinês"},
   ];  
   return (
     <div 

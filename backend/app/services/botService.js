@@ -174,10 +174,15 @@ Example output:\n\
       const chain = chatPrompt
         .pipe(this.chatModel)
         .pipe(this.stringOutputParser);
+      console.log("chat history", this.chatHistory);
+      let languageInstructions = `Always speak ${languageMapper[this.studyLanguage]}.`
+      if (['ru', 'jp', 'cn'].includes(this.studyLanguage)) {
+        languageInstructions += " Always use punctuation to show end of sentence."
+      }
       const stream = await chain.stream({
         input: userMessage,
         history: this.chatHistory,
-        userContext: `The user is learning ${languageMapper[this.studyLanguage]} (his mothertongue is ${languageMapper[this.uiLanguage]}). Speak ${languageMapper[this.studyLanguage]}.`,
+        userContext: languageInstructions,
       });
 
       let textBuffer = ""; // buffer to hold words until punctuation is reached
@@ -188,22 +193,39 @@ Example output:\n\
           textBuffer += chunk;
 
           // check if buffer is full sentence by checking for punctuation
-          if (textBuffer.match(/[\.\?\!]/g)) {
-            const arrayBuffer = await this.speechService.synthesizeSpeech(
-              textBuffer
-            );
-            const audioBuffer = Buffer.from(arrayBuffer);
-            socket.emit("message", {
-              id: id,
-              sender: "bot",
-              blobUrl: "",
-              text: textBuffer,
-              arrayBuffer: arrayBuffer,
-            });
-            textBuffer = "";
-          }
+          if (!["ru", "jp", "cn"].includes(this.studyLanguage))
+            if (textBuffer.match(/[\.\?\!]/g)) {
+              const arrayBuffer = await this.speechService.synthesizeSpeech(
+                textBuffer
+              );
+              const audioBuffer = Buffer.from(arrayBuffer);
+              console.log("response chunk", textBuffer);
+              socket.emit("message", {
+                id: id,
+                sender: "bot",
+                blobUrl: "",
+                text: textBuffer,
+                arrayBuffer: arrayBuffer,
+              });
+              textBuffer = "";
+            }
         }
       }
+      if (["ru", "jp", "cn"].includes(this.studyLanguage)) {
+        const arrayBuffer = await this.speechService.synthesizeSpeech(
+          textBuffer
+        );
+        const audioBuffer = Buffer.from(arrayBuffer);        
+        console.log("response chunk", textBuffer);
+        socket.emit("message", {
+          id: id,
+          sender: "bot",
+          blobUrl: "",
+          text: textBuffer,
+          arrayBuffer: arrayBuffer,
+        });
+        textBuffer = "";
+      }      
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
     } catch (error) {

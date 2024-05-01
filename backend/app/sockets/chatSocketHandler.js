@@ -22,6 +22,7 @@ const chatSocketHandler = (socket) => {
     let transcript = "";
     try {
     transcript = await transcriptionService.transcribe(audioData);
+    console.log("transcript", transcript);
     } catch (error) {
       console.log(error);
     }

@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect } from "react";
 import { UserContext } from "../../context/user";
+import { AppSettingsContext } from "../../context/settings";
 import { User } from "../../types/UserType";
 import AudioPlayer from "./AudioPlayer"; // Assume this is defined in AudioPlayer.tsx
 import { Message } from "../../types/MessageType";
