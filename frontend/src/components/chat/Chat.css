@@ -81,6 +81,8 @@
     color: white; */
     background-color: rgba(6, 134, 253, 0.2);
     border-color: rgba(6, 134, 253, 0.2);
+    /* background-color: rgba(91, 33, 182, 0.2);
+    border-color: rgba(91, 33, 182, 0.2); */
     /* color: white;     */
     /* border-radius: 16px 16px 0px 16px; */
     /* border-radius: 16px; */
@@ -175,11 +177,13 @@
 
 }
 .audio-input-container{
+    margin-top:16px;
     display: flex;
     flex-direction: column; 
     justify-content: center;
     align-items: center;    
     height: 104px;
+    min-height: 104px;
     background-color: #f5f3ff;
     border-top: 1px solid rgba(0, 0, 0, 0.1);
 }

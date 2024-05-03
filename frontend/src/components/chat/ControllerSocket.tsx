@@ -38,6 +38,7 @@ const ControllerSocket = () => {
   const [redirect, setRedirect] = useState(false);
   const [useMic, setUseMic] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
 
   // check if user is logged in
   const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -56,6 +57,7 @@ const ControllerSocket = () => {
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
     socket.connect();
+    socket.emit("startSession", { studyLanguage, uiLanguage });
   }
   // Send audio to server
   const handleSendAudio = async (blobUrl: string) => {
@@ -111,6 +113,8 @@ const ControllerSocket = () => {
       }
       socket.emit("textMessage", { text: prompt, messageId });
       setPrompt("");
+      setShowSuggestions(false);
+      setSuggestions([]);
     } catch (error) {
       console.log("Error sending prompt:", error);
     } finally {
@@ -240,6 +244,20 @@ const ControllerSocket = () => {
     }
     socket.emit("explainWord", { message, word, messageId });
   };
+
+  const handleSuggestions = () => {
+    if (!socket) {
+      console.log("No socket connection available");
+      throw new Error("No socket connection available");
+    }    
+    if (!showSuggestions) {
+      socket.emit("giveSuggestion");
+      setSuggestions([]);
+    }
+    setShowSuggestions(!showSuggestions);
+    
+  }
+
   useEffect(() => {
     if (audioRef.current) {
         audioRef.current.muted = isMuted;
@@ -339,6 +357,10 @@ const ControllerSocket = () => {
           );
         }
       );
+      socket.on("suggestions", (data: {suggestions: string }) => {
+        const suggestionsList = data.suggestions.split("###").filter((suggestion: string) => suggestion !== "");
+        setSuggestions(suggestionsList);
+      });
 
       // socket.on("userMessage", (newMessage: Message) => {
       //   setMessages((prev) => [...prev, newMessage]);
@@ -373,7 +395,7 @@ const ControllerSocket = () => {
   return (
     <div className="chat-container">
       {/* <Sidebar /> */}
-      <ChatNavBar setMessages={setMessages} setIsMuted={setIsMuted} isMuted={isMuted} token={token} />
+      <ChatNavBar setMessages={setMessages} setIsMuted={setIsMuted} isMuted={isMuted} token={token} socket={socket}/>
       <div className="chat-content">
         <MessageList
           messages={messages}
@@ -385,9 +407,18 @@ const ControllerSocket = () => {
       <div>
         {showSuggestions && (
           <div className="flex flex-row m-2">
-            <div className="suggestion" onClick={()=>{setPrompt("I had a great day as well"); setUseMic(false)}}>I had a great day as well</div>
-            <div className="suggestion" onClick={()=>{setPrompt("Mine was good too"); setUseMic(false)}}>Mine was good too</div>
-            <div className="suggestion" onClick={()=>{setPrompt("I'd rather not talk about it"); setUseMic(false)}}>I'd rather not talk about it</div>
+            {suggestions.map((suggestion, index) => (
+              <div key={index} className="suggestion" onClick={()=>{setPrompt(suggestion.trim().split("\n")[0].replace("Suggestion: ", "")); setUseMic(false)}}>{
+                suggestion.split("\n").map((line, index) => {
+                  console.log(line, index)
+                  if (line.includes("Suggestion: ")) {
+                    return <div key={index}>{line.replace("Suggestion: ", "")}</div>
+                  } else {
+                    return <div key={index} className="italic">{line.replace("Translation: ", "")}</div>
+                  }
+                })
+              }</div>
+            ))}
           </div>
         )}
       </div>
@@ -398,7 +429,7 @@ const ControllerSocket = () => {
       >
         {useMic ? (
           <div>
-            <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} setShowSuggestions={setShowSuggestions} />
+            <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} handleSuggestions={handleSuggestions} />
             <RecordMessage handleStopRecording={handleSendAudio} />
             <button className="keyboard-icon" onClick={() => setUseMic(false)
               }>
@@ -423,7 +454,7 @@ const ControllerSocket = () => {
               handleMicClick={() => setUseMic(true)}
               useMic={useMic}
               showSuggestions={showSuggestions}
-              setShowSuggestions={setShowSuggestions}
+              handleSuggestions={handleSuggestions}
             />
           </div>
         )}

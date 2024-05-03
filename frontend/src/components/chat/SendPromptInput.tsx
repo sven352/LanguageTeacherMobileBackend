@@ -12,7 +12,7 @@ interface SendPromptInputProps {
   handleMicClick: () => void;
   useMic: boolean;
   showSuggestions: boolean;
-  setShowSuggestions: React.Dispatch<React.SetStateAction<boolean>>;
+  handleSuggestions: () => void;
 }
 
 const SendPromptInput: React.FC<SendPromptInputProps> = ({
@@ -22,7 +22,7 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
   handleMicClick,
   useMic,
   showSuggestions,
-  setShowSuggestions,
+  handleSuggestions,
 }) => {
   // focus on text field
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -34,7 +34,7 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
 
   return (
     <div className="flex w-full mb-2 mt-2 items-center justify-center">
-      <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} setShowSuggestions={setShowSuggestions} />
+      <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} handleSuggestions={handleSuggestions} />
 
       <TextareaAutosize
         ref={ref}
@@ -42,7 +42,7 @@ const SendPromptInput: React.FC<SendPromptInputProps> = ({
         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
             setPrompt(e.target.value);
         }}
-        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+        onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
           if (e.key === "Enter") {
             e.stopPropagation(); 
             e.preventDefault();

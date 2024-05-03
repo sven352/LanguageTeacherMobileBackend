@@ -6,17 +6,24 @@ import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
+const transcriptionService = new TranscriptionService();
+const botService = new BotService();
+
 
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
-  // socket.on("startSession", async () => {
-  //   const transcriptionService = new TranscriptionService();
-  //   const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
-  // });
+  socket.on("startSession", async () => {
+    botService.uiLanguage = socket.uiLanguage;
+    botService.studyLanguage = socket.studyLanguage;   
+    botService.resetHistory()
+    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage)
+  });
+  socket.on("resetChatHistory", async () => { 
+    botService.resetHistory()
+  });
+
   socket.on("audioMessage", async (data) => {
-    const transcriptionService = new TranscriptionService();
-    const botService = new BotService(socket.uiLanguage, socket.studyLanguage);    
     const { messageId, audioData } = data;
     console.log("messageId", messageId);
     let transcript = "";
@@ -61,7 +68,6 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("textMessage", async (data) => {
-    const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
     const { text, messageId } = data;
     console.log("text", text);
     console.log(socket.uiLanguage, socket.studyLanguage)
@@ -98,8 +104,6 @@ const chatSocketHandler = (socket) => {
     const displayText = await botService.explainWord(
       message,
       word,
-      socket.uiLanguage,
-      socket.studyLanguage
     );
     socket.emit("wordExplained", { 
       id: messageId, 
@@ -108,10 +112,13 @@ const chatSocketHandler = (socket) => {
     });
   });
 
-  // socket.on('resetChatHistory', async (data) => {
-  //     botService.chatHistory = [];
-  //     socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'Chat history reset' });
-  // });
+  socket.on("giveSuggestion", async () => {
+    const suggestions = await botService.generateSuggestions();
+    socket.emit("suggestions", { 
+      suggestions: suggestions, 
+    });
+  });  
+
 
   socket.on("disconnect", () => {
     console.log("User disconnected", socket.id);

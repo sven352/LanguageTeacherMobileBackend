@@ -9,9 +9,10 @@ type Props = {
   setIsMuted: any;
   isMuted: boolean;
   token: string;
+  socket: any;
 };
 
-function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
+function ChatNavBar({ setMessages, setIsMuted, isMuted, token, socket }: Props) {
   const [isResetting, setIsResetting] = useState(false);
   const navigate = useNavigate();
 
@@ -30,6 +31,7 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token }: Props) {
         },
       });
       setMessages([]);
+      socket.emit("resetChatHistory");
     } catch (error) {
       console.log(error, "error in resetConversation");
     } finally {

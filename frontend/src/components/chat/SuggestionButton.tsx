@@ -3,16 +3,16 @@ import React from "react";
 interface SuggestionButtonProps {
     useMic: boolean;
     showSuggestions: boolean;
-    setShowSuggestions: React.Dispatch<React.SetStateAction<boolean>>;
+    handleSuggestions: () => void;
 };
 
-const SuggestionButton: React.FC<SuggestionButtonProps> = ({useMic, showSuggestions, setShowSuggestions}) => {
+const SuggestionButton: React.FC<SuggestionButtonProps> = ({useMic, showSuggestions, handleSuggestions}) => {
 return (
 <button
 className={`${useMic ? "suggestions-fix" : "suggestions-flex"} ${
   showSuggestions ? "active" : ""
 }`}
-onClick={() => setShowSuggestions(!showSuggestions)}
+onClick={() => handleSuggestions()}
 >
 <svg
   xmlns="http://www.w3.org/2000/svg"

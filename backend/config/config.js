@@ -4,7 +4,7 @@ const settings = {
             "AZURE_SPEECH_REGION": "switzerlandnorth",
             "AZURE_SPEECH_VOICE": {
                 "us": "en-Us-DavisNeural",
-                "de": "de-DE-FlorianNeural",
+                "de": "fr-FR-AlainNeural", // "de-DE-FlorianNeural",
                 "fr": "fr-FR-RemyMultilingualNeural",
                 "it": "it-IT-GiuseppeNeural",
                 "es": "es-ES-ArnauNeural",

@@ -17,6 +17,7 @@ import { BufferMemory } from "langchain/memory";
 import { Messages } from "openai/resources/beta/threads/messages/messages.js";
 import { ChatMessageHistory } from "langchain/memory";
 import { LLMChain } from "langchain/chains";
+import {createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt} from "./prompts.js";
 
 dotenv.config();
 
@@ -40,47 +41,46 @@ class BotService {
     // });
     this.uiLanguage = uiLanguage;
     this.studyLanguage = studyLanguage;
-    this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
-    this.explainWordPrompt = [
-      "human",
-      "Provide an explanation for the word ###{word}### that is used in the text ###{text}###. \
-Always provide the baseform of the word, the translation and a very simpel, short and commonly used example sentence for the word. \
-The example sentence should be different from the text used in the query\
-If the word is a noun, also provide the plural form of the word. \
-if the word is a verb, also provide the conjugation of the word in the most commonly used tense for the relevant personal pronouns. \
-if the word is an adjective, also provide the base form comparative and superlative form of the word. \
-If the word is a contraction, provide the long form of the contraction (base form) \
-Else, only provide the baseform, translation and example sentence \
-For translation and explaination use the language {uiLanguage}. Format your response in json format with the following keys:\n\
-'baseForm': provide base form of the word; mandatory; \n\
-'partOfSpeech': the part of speech of the word,\n\
-'translation': base form of the word in the user's first language {uiLanguage},\n\
-'pluralForm': plural form of the word,\n\
-'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
-'exampleSentence': simpel and common example sentence for the word,\n\
-'exampleSentenceTranslation': translation of the example sentence in the user's first language {uiLanguage},\n\
-\n\
-If one of these keys does not apply for the word, the value for this key is ''.\n\
-Only return the json and nothing else.\n\
-\n\
-Example input for first language 'de' and language to use 'en' : 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german .\n\
-Example output:\n\
-{{\n\
-  'baseForm': 'to go',\n\
-  'partOfSpeech': 'verb',\n\
-  'translation': 'gehen',\n\
-  'pluralForm': '',\n\
-  'conjugation':'[\n\
-    'I go',\n\
-    'you go',\n\
-    'he/she/it goes',\n\
-    'we go',\n\
-    'they g'\n\
-  ],\n\
-'exampleSentence': 'I go to school every day',\n\
-'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
-}}",
-    ];
+    // this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
+    // this.explainWordPrompt = createWordExplanationPrompt()
+// The example sentence should be different from the text used in the query\
+// If the word is a noun, also provide the plural form of the word. \
+// if the word is a verb, also provide the conjugation of the word in the most commonly used tense for the relevant personal pronouns. \
+// if the word is an adjective, also provide the base form comparative and superlative form of the word. \
+// If the word is a contraction, provide the long form of the contraction (base form) \
+// Else, only provide the baseform, translation and example sentence \
+// For translation and explaination use the language {uiLanguage}. Format your response in json format with the following keys:\n\
+// 'baseForm': provide base form of the word; mandatory; \n\
+// 'partOfSpeech': the part of speech of the word; language to use: {studyLanguage}\n\
+// 'translation': base form of the word in the user's first language {uiLanguage},\n\
+// 'pluralForm': plural form of the word;language to use: {studyLanguage}\n\
+// 'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
+// 'exampleSentence': simpel and common example sentence for the word; language to use: {studyLanguage}\n\
+// 'exampleSentenceTranslation': translation of the example sentence in the user's first language {uiLanguage},\n\
+// \n\
+// If one of these keys does not apply for the word, the value for this key is ''.\n\
+// Only return the json and nothing else.\n\
+// \n\
+// Example input for 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german and study language is english.\n\
+// Example output:\n\
+// {{\n\
+//   'baseForm': 'to go',\n\
+//   'partOfSpeech': 'verb',\n\
+//   'translation': 'gehen',\n\
+//   'pluralForm': '',\n\
+//   'conjugation':'[\n\
+//     'I go',\n\
+//     'you go',\n\
+//     'he/she/it goes',\n\
+//     'we go',\n\
+//     'they g'\n\
+//   ],\n\
+// 'exampleSentence': 'I go to school every day',\n\
+// 'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
+// }}"
+// Now provide the explaination for the word ###{word}### used in the text ###{text}###. \
+// The language to use for the explaination is {uiLanguage} and the study language is {studyLanguage}."
+    // ];
     this.generateFlashCardsPrompt = [
       "human",
       "Generate flashcards for the provided text.\n\
@@ -102,7 +102,7 @@ Example output:\n\
     ",
     ];
 
-    this.speechService = new SpeechService(studyLanguage);
+    // this.speechService = new SpeechService(studyLanguage);
 
     this.chatModel = new ChatOpenAI({
       // modelName: "gpt-4",
@@ -111,41 +111,46 @@ Example output:\n\
     this.stringOutputParser = new StringOutputParser();
     this.JsonOutputParser = new JsonOutputParser();
     this.chatHistory = [];
+    this.chatHistroyString = "";
     this.errorCount = 0;
     console.log("bot service initialized");
   }
 
-  async explainWord(message, word, uiLanguage, studyLanguage) {
+  async explainWord(message, word) {
     try {
       const id = Date.now();
+      const explainWordPrompt = createWordExplanationPrompt(this.studyLanguage);
       const chatPrompt = ChatPromptTemplate.fromMessages([
-        this.explainWordPrompt,
+        explainWordPrompt
       ]);
       console.log("exlain word", word, "in message", message);
-      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      // const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      const chain = chatPrompt.pipe(this.chatModel)
       const response = await chain.invoke({
         word: word,
         text: message,
-        uiLanguage: uiLanguage,
-        studyLanguage: studyLanguage,
+        uiLanguage: languageMapper[this.uiLanguage],
+        studyLanguage: languageMapper[this.studyLanguage],
       });
       console.log("response", response);
       // extract value from json and introduce them into a text
       // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
       // ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\
       // ${response.irregular? "\n" + response.irregular : ""}`
-      const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${
-        response.translation
-      }\n\
-      ${
-        response.conjugation
-          ? response.conjugation.join("\n")
-          : response.plural
-          ? response.plural + "(plur.)"
-          : ""
-      }\n\
-      ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
-      return displayText;
+
+      // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${
+      //   response.translation
+      // }\n\
+      // ${
+      //   response.conjugation
+      //     ? response.conjugation.join("\n")
+      //     : response.plural
+      //     ? response.plural + "(plur.)"
+      //     : ""
+      // }\n\
+      // ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
+      // return displayText;
+      return response.content;
       // socket.emit("translated", { id: messageId, text: displayText});
     } catch (error) {
       console.error("Error during word explaination: ", error);
@@ -164,9 +169,11 @@ Example output:\n\
   async conversation(userMessage, socket) {
     // TODO: data leakage between users
     try {
+      console.log("conversation language", this.studyLanguage)
+      const conversationPrompt = createConversationPrompt("teacher", "grammarCorrection", true, this.studyLanguage);
       const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
-        this.systemPrompt,
+        conversationPrompt,
         new MessagesPlaceholder("history"),
         ["user", "{input}"],
       ]);
@@ -175,18 +182,20 @@ Example output:\n\
         .pipe(this.chatModel)
         .pipe(this.stringOutputParser);
       console.log("chat history", this.chatHistory);
-      let languageInstructions = `Always speak ${languageMapper[this.studyLanguage]}.`
-      if (['ru', 'jp', 'cn'].includes(this.studyLanguage)) {
-        languageInstructions += " Always use punctuation to show end of sentence."
-      }
+      // let languageInstructions = `Always speak ${languageMapper[this.studyLanguage]}.`
+      // if (['ru', 'jp', 'cn'].includes(this.studyLanguage)) {
+      //   languageInstructions += " Always use punctuation to show end of sentence."
+      // }
       const stream = await chain.stream({
         input: userMessage,
         history: this.chatHistory,
-        userContext: languageInstructions,
+        studyLanguage: languageMapper[this.studyLanguage],
+        // userContext: languageInstructions,
       });
 
       let textBuffer = ""; // buffer to hold words until punctuation is reached
       let response = "";
+      const speechService = new SpeechService(this.studyLanguage);
       for await (const chunk of stream) {
         if (chunk) {
           response += chunk;
@@ -195,7 +204,7 @@ Example output:\n\
           // check if buffer is full sentence by checking for punctuation
           if (!["ru", "jp", "cn"].includes(this.studyLanguage))
             if (textBuffer.match(/[\.\?\!]/g)) {
-              const arrayBuffer = await this.speechService.synthesizeSpeech(
+              const arrayBuffer = await speechService.synthesizeSpeech(
                 textBuffer
               );
               const audioBuffer = Buffer.from(arrayBuffer);
@@ -212,7 +221,7 @@ Example output:\n\
         }
       }
       if (["ru", "jp", "cn"].includes(this.studyLanguage)) {
-        const arrayBuffer = await this.speechService.synthesizeSpeech(
+        const arrayBuffer = await speechService.synthesizeSpeech(
           textBuffer
         );
         const audioBuffer = Buffer.from(arrayBuffer);        
@@ -228,6 +237,8 @@ Example output:\n\
       }      
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
+      this.chatHistroyString += `User: ${userMessage}\nBot: ${response}\n`
+      console.log("chat history", this.chatHistory);
     } catch (error) {
       console.error("Error during chat completion: ", error);
       throw error;
@@ -236,6 +247,42 @@ Example output:\n\
 
   // TODO: The generateFlashCards method recives a text from the frontend and then uses OpenAi should return an array of flashcards like the one above
 
+  async generateSuggestions(){
+    try {
+      let suggestionPrompt;
+      if (this.chatHistroyString === "") {
+        console.log("starter");
+        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, true);
+      } else {
+        console.log("suggestion");
+        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, false);
+      }
+      const id = Date.now();
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        suggestionPrompt
+      ]);
+      // const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      const chain = chatPrompt.pipe(this.chatModel)
+      const conversation = this.chatHistroyString ?? ""
+      const response = await chain.invoke({
+        conversation: conversation,
+        uiLanguage: languageMapper[this.uiLanguage],
+        studyLanguage: languageMapper[this.studyLanguage],
+      });
+      console.log("response", response);
+      return response.content;
+    } catch (error) {
+      console.error("Error during suggesting: ", error);
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.generateSuggestions(this.studyLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
+    }
+  }
   async generateFlashCards(text) {
     // initialize cards
     console.log("text", text);
@@ -260,6 +307,20 @@ Example output:\n\
       throw error;
     }
   }
+  resetHistory() {
+    this.chatHistory = [];
+    this.chatHistroyString = "";
+  }
+  // async getStringChatHistory() {
+  //   // add User: in front if HumanMessage
+  //   return this.chatHistory.map((message) => {
+  //     if (message instanceof HumanMessage) {
+  //       return `User: ${message.content}`;
+  //     } else {
+  //       return `Bot: ${message.content}`;
+  //     }
+  //   });
+  // }
 }
 
 export default BotService;
