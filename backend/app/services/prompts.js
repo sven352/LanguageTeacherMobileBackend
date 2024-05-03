@@ -38,10 +38,17 @@ const conversationPrompts = {
     }
 }
 
+const rolePlayTopicPrompts = {
+    us: "Give a list of popular language learning topic for the category '{category}'. The topics should be specific to the category '{category}'. The topics should be suitable for a role play scenario. Format the answer as a python-like list of strings:\n\
+example output for category 'Travel': ['Airport', 'Travel by train', 'Hotel', 'Asking for help', 'At the restaurant', 'Shopping', 'Small talk with locals', 'At the bar']",
+    de: "Geben Sie eine Liste von beliebten Themen für das Sprachenlernen für die Kategorie '{category}' an. Die Themen sollten spezifisch für die Kategorie '{category}' sein. Die Themen sollten für ein Rollenspiel-Szenario geeignet sein. Formatieren Sie die Antwort als python-ähnliche Liste von Zeichenfolgen:\n\
+Beispiel-Ausgabe für die Kategorie 'Reisen': ['Flughafen', 'Reisen mit dem Zug', 'Hotel', 'Um Hilfe bitten', 'Im Restaurant', 'Einkaufen', 'Smalltalk mit Einheimischen', 'In der Bar']"
+}
+
 const rolePlayTaskPrompts = {
     us: "I want to design a role play for language learning purposes, where the user has to interact with people in order to complete a task. The role play has the topic '{topic}'. The language level of the user is {level} and the difficulty of the tasks should be adapted accordingly. \
 Generate a task list of 1-4 tasks for the user to complete in the role play. The tasks need to be realistic human interactions (asking for directions, ordering food etc.) that help improve the users speaking skills. The tasks should be specific. Format the answer as a python-like list of strings:\n\
-example output for topic Restaurant:['Call the restaurant and make a reservation at 19:30 for 2 persons.', 'Check in at the reception, confirm the reservation, and get seated', 'Read the menu, ask questions about different dishes, and place an order for both food and drinks.', 'Ask for the bill, pay (including a tip) and say goodbye and thank the staff.']"
+example output for topic 'Restaurant':['Call the restaurant and make a reservation at 19:30 for 2 persons.', 'Check in at the reception, confirm the reservation, and get seated', 'Read the menu, ask questions about different dishes, and place an order for both food and drinks.', 'Ask for the bill, pay (including a tip) and say goodbye and thank the staff.']"
 }
 
 const rolePlayPersonaPromts = {
@@ -138,6 +145,10 @@ const createSuggestionPrompt = (studyLanguage, starter) => {
     }
 }
 
+const createTopicsPrompt = (uiLanguage) => {
+    return ["human", rolePlayTopicPrompts[uiLanguage]]
+}
 
 
-export { createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt }
+
+export { createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt, createTopicsPrompt }

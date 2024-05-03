@@ -119,6 +119,12 @@ const chatSocketHandler = (socket) => {
     });
   });  
 
+  socket.on("createTopics", async (data) => {
+    const { category } = data;
+    const topicList = await botService.generateTopics(category);
+    socket.emit("topicsCreated", { topics: topicList });
+  });
+
 
   socket.on("disconnect", () => {
     console.log("User disconnected", socket.id);

@@ -43,7 +43,7 @@ const AppRoutes: React.FC = () => {
       />
 
       <Route
-        path="/fokus"
+        path="/focus"
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}

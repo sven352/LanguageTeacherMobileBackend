@@ -56,7 +56,7 @@ const NavBarBottom = () => {
             </svg>
           </div>
         </Link>
-        <Link to={"/fokus"} className={`bar-item ${isActive("/fokus")}`}>
+        <Link to={"/focus"} className={`bar-item ${isActive("/focus")}`}>
           <div className="bar-icon-container">
             <svg
               xmlns="http://www.w3.org/2000/svg"

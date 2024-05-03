@@ -17,7 +17,7 @@ import { BufferMemory } from "langchain/memory";
 import { Messages } from "openai/resources/beta/threads/messages/messages.js";
 import { ChatMessageHistory } from "langchain/memory";
 import { LLMChain } from "langchain/chains";
-import {createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt} from "./prompts.js";
+import {createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt, createTopicsPrompt} from "./prompts.js";
 
 dotenv.config();
 
@@ -257,11 +257,9 @@ class BotService {
         console.log("suggestion");
         suggestionPrompt = createSuggestionPrompt(this.studyLanguage, false);
       }
-      const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
         suggestionPrompt
       ]);
-      // const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
       const chain = chatPrompt.pipe(this.chatModel)
       const conversation = this.chatHistroyString ?? ""
       const response = await chain.invoke({
@@ -283,6 +281,34 @@ class BotService {
       }
     }
   }
+
+  async generateTopics(category){
+    try {
+      const topicsPrompt = createTopicsPrompt(this.uiLanguage);
+      console.log("category", category)
+      console.log("topics prompt", topicsPrompt);
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        topicsPrompt
+      ]);
+      const chain = chatPrompt.pipe(this.chatModel)
+      const response = await chain.invoke({
+        category: category
+      });
+      console.log("response", response);
+      return response.content;
+    } catch (error) {
+      console.error("Error during topic generation: ", error);
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.generateTopics(category, this.studyLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
+    }
+  }
+
   async generateFlashCards(text) {
     // initialize cards
     console.log("text", text);

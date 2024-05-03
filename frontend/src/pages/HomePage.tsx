@@ -24,7 +24,7 @@ const HomePage: React.FC = () => {
     return (
       <div className="menu-options-container">
         <div
-          onClick={() => navigate("/fokus")}
+          onClick={() => navigate("/focus")}
           className="menu-item"
           // style={menuStyle}
         >

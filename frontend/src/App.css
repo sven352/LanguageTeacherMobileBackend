@@ -95,8 +95,8 @@
   /* background-color: rgba(91, 33, 182, 1); */
   background-color: #F5F3FF;
   /* border-width: 2px; */
-  height: 120px;
-  min-height: 120px;
+  height: 80px;
+  min-height: 80px;
   color: white;
   color: rgb(91, 33, 182);
   font-weight: bold;
@@ -109,7 +109,7 @@
     border-color: rgb(91, 33, 182);
     border-width: 2px;
     border-radius: 10px;
-    margin: 10px;
+    margin: 4px;
   /* width: 100vw;
   height: 100vh;
   max-height: 100vh;
