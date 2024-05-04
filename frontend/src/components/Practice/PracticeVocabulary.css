@@ -1,0 +1,27 @@
+.word-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 50px; /* Adjust the margin as needed */
+}
+
+.word-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: #f0f0f0; /* Light grey background */
+  border: 1px solid #ccc; /* Grey border */
+  padding: 20px;
+  width: 300px; /* Fixed width, adjust as needed */
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Soft shadow for 3D effect */
+}
+
+.french-word {
+  font-weight: bold;
+  font-size: 24px; /* Larger font for French word */
+  margin-bottom: 10px; /* Space between French and German word */
+}
+
+.german-word {
+  font-size: 20px; /* Slightly smaller font for German word */
+}
