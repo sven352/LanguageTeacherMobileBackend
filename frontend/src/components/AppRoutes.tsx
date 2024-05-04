@@ -11,6 +11,7 @@ import Profile from "./NavBar/Profile";
 // import BoardModerator from "./BoardModerator";
 import { UserContext } from "../context/user";
 import HomePage from "../pages/HomePage";
+import Practice from "../pages/Practice";
 import Focus from "../pages/Focus";
 import StudyPlan from "../pages/StudyPlan";
 import Vocabulary from "../pages/Vocabulary";
@@ -18,6 +19,7 @@ import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import NavbarBottom from "./NavBar/NavBarBottom";
+import PracticeVocabulary from "./Practice/PracticeVocabulary";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -43,13 +45,54 @@ const AppRoutes: React.FC = () => {
       />
 
       <Route
+        path="/practice"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <div className="overview-container">
+              <NavbarBottom />
+              <Practice />
+            </div>
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/practice"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <div className="overview-container">
+              <NavbarBottom />
+              <Practice />
+            </div>
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/practice-vocabulary"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <div className="overview-container">
+              <PracticeVocabulary />
+            </div>
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/focus"
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
             <div className="overview-container">
-            <NavbarBottom />
-            <Focus />
+              <NavbarBottom />
+              <Focus />
             </div>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
