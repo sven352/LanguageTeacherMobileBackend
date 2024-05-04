@@ -14,8 +14,6 @@ import { User } from "../types/UserType";
 const Focus: React.FC<{}> = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [category, setCategory] = React.useState<string>("");
-  const [topics, setTopics] = React.useState<string[]>([]);
   const { currentUser } = useContext(UserContext) as { currentUser: User };
   const { uiLanguage, studyLanguage } = useContext(AppSettingsContext) as { uiLanguage: string, studyLanguage: string };
   const token = currentUser ? currentUser.accessToken : null;
@@ -30,36 +28,19 @@ const Focus: React.FC<{}> = () => {
     socket.emit("startSession", { studyLanguage, uiLanguage });
   }  
 
-  const items = ["Travel", "Work", "EverydayLife", "Socializing", "School", "Education", "Emergency",
-  "HealthAndWellness", "CultureAndCustoms", "Technology"];
+  const items = ["roleplay"];
 
-  const createTopics = (category: string) => {
-    if (socket) {
-      socket.emit("createTopics", { category: category });
-    }
-  }
-  const handleCategoryClick = (item: string) => {
-    setCategory(t(item))
-    createTopics(t(item));
+  const handleClickOption = (item: string) => {
+    navigate("/" + item);
   }
 
-  useEffect(() => {
-    if (socket) {
-      socket.on("topicsCreated", (data: any) => {
-        const array = JSON.parse(data.topics.replace(/'/g, '"'));
-        setTopics(array);
-      });
-    }
-  }, [socket]); 
-
-
-  const categories = useCallback(() => {
+  const options = useCallback(() => {
     return (
       <div className="menu-options-container">
         {items.map((item, index) => (
           <div
             key={item + index}
-            onClick={() => handleCategoryClick(item)}
+            onClick={() => handleClickOption(item)}
             className="menu-item"
           >
             {t(item)}
@@ -69,32 +50,9 @@ const Focus: React.FC<{}> = () => {
     );
   }, [items, navigate]);
 
-  const categoryPage = useCallback(() => {
-    return (
-      <div className="menu-options-container">
-        <div className="flex flex-row w-full justify-center align-middle">
-          <div className="flex w-6 ml-6 cursor-pointer" onClick={()=>setCategory("")}>Back</div>
-          <div className="flex grow justify-center">{category}</div>
-          <div className="flex w-6 mr-6"></div>
-        </div>
-        {topics.map((topic, index) => (
-          <div
-            key={topic + index}
-            onClick={() => navigate("/" + "roleplay")}
-            className="menu-item"
-          >
-            {t(topic)}
-          </div>
-        ))}
-      </div>          
-    );
-  }, [category, topics, navigate]);   
-
   return (
     // conditional rendering
-    <OptionMenu title={t("Focus")} content={
-      category ? categoryPage() : categories()
-    } />
+    <OptionMenu title={t("Focus")} content={options()} />
 
   );
 };

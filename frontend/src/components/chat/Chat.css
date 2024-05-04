@@ -30,6 +30,7 @@
     padding-right: 1rem;
     background-color: #F5F3FF;
     flex-grow: 1;
+    /* max-height: 55%; */
     overflow-y: auto;
 }
 
@@ -177,13 +178,14 @@
 
 }
 .audio-input-container{
-    margin-top:16px;
+    /* margin-top:16px; */
     display: flex;
     flex-direction: column; 
     justify-content: center;
     align-items: center;    
     height: 104px;
     min-height: 104px;
+    max-height: 104px;
     background-color: #f5f3ff;
     border-top: 1px solid rgba(0, 0, 0, 0.1);
 }

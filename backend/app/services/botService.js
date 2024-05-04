@@ -17,7 +17,7 @@ import { BufferMemory } from "langchain/memory";
 import { Messages } from "openai/resources/beta/threads/messages/messages.js";
 import { ChatMessageHistory } from "langchain/memory";
 import { LLMChain } from "langchain/chains";
-import {createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt, createTopicsPrompt} from "./prompts.js";
+import {createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt, createTopicsPrompt} from "../data/prompts.js";
 
 dotenv.config();
 
