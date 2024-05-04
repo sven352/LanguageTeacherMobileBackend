@@ -250,6 +250,7 @@ const MessageList: React.FC<MessageListProps> = ({
         </div>
       ))}
       {/* Rest of your component */}
+      <div className="h-20 min-h-20"/>
     </div>
   );
 };

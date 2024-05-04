@@ -22,7 +22,7 @@ import {
   createWordExplanationPrompt,
   createSuggestionPrompt,
   createTopicsPrompt,
-} from "./prompts.js";
+} from "../data/prompts.js";
 
 dotenv.config();
 

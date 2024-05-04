@@ -19,6 +19,8 @@ import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import NavbarBottom from "./NavBar/NavBarBottom";
+import RolePlay from "./roleplay/RolePlay";
+import { ChatProvider } from "../context/chatContext";
 import PracticeVocabulary from "./Practice/PracticeVocabulary";
 
 const AppRoutes: React.FC = () => {
@@ -111,6 +113,17 @@ const AppRoutes: React.FC = () => {
       />
 
       <Route
+        path="/roleplay"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <RolePlay />
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/speaking"
         element={
           <ProtectedRoute>
@@ -159,10 +172,12 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
-            <div className="overview-container">
-              {/* <NavbarBottom /> */}
-              <ControllerSocket />
-            </div>
+            <ChatProvider>
+              <div className="overview-container">
+                {/* <NavbarBottom /> */}
+                <ControllerSocket taskbar={false} />
+              </div>
+            </ChatProvider>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }

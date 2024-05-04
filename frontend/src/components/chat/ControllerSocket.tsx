@@ -1,261 +1,45 @@
-import { useState, useEffect, useContext, useRef } from "react";
+import React, { useEffect, useContext, useRef } from "react";
 
 import ChatNavBar from "./ChatNavBar";
 import RecordMessage from "./RecordMessage";
 import SuggestionButton from "./SuggestionButton";
 import "./Chat.css";
-import {
-  convertBlobToArrayBuffer,
-  concatenateWavBuffers,
-} from "../../utils/audioUtils";
-
 import { UserContext } from "../../context/user";
-import { AppSettingsContext } from "../../context/settings";
 import { User } from "../../types/UserType";
 import MessageList from "./MessageList"; // New component for rendering messages
 import SendPromptInput from "./SendPromptInput"; // New component for sending text messages
-import useSocket from "../../hooks/useSocket"; // Custom hook for Socket.IO
 import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
-import Sidebar from "./Sidebar";
-import { REST_URL } from "../../config";
-import RecordIcon from "./RecordIcon";
+import { useChat } from "../../context/chatContext";
+import { useChatHandlers } from "../../hooks/useChatHandlers";
+import Instructor from "../roleplay/Instructor";
 
-const ControllerSocket = () => {
-  // initialize messages with empty array
-  const [messages, setMessages] = useState<Message[]>([]);
-
-  const [messageQueue, setMessageQueue] = useState<Message[]>([]); // Queue to hold messages from server
-  const [isProcessingMessage, setIsProcessingMessage] = useState(false); // Flag to indicate if a message is currently being processed
-
-  const [audioQueue, setAudioQueue] = useState<Blob[]>([]); // Queue to store audio chunks
-  const [isPlaying, setIsPlaying] = useState(false); // State to track if audio is currently playing
-  const [isMuted, setIsMuted] = useState(false);
+const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
   const audioRef = useRef(new Audio());
 
-  const [prompt, setPrompt] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [redirect, setRedirect] = useState(false);
-  const [useMic, setUseMic] = useState(true);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-
-  // check if user is logged in
-  const { currentUser } = useContext(UserContext) as { currentUser: User };
-  const { uiLanguage, studyLanguage } = useContext(AppSettingsContext) as { uiLanguage: string, studyLanguage: string };
-
+  const { 
+    // audioRef,
+    messages, setMessages, 
+    messageQueue,  
+    isProcessingMessage,  
+    audioQueue, setAudioQueue, 
+    isPlaying, setIsPlaying, 
+    isMuted, setIsMuted, 
+    prompt, setPrompt, 
+    isLoading,  
+    showSuggestions,  
+    suggestions, setSuggestions, 
+    redirect, setRedirect,
+    socket, 
+    useMic, setUseMic } = useChat();
+  const { handleSendAudio, handleSendPrompt, handleMessage, processMessageQueue, handleTranslate, handleExplainWord, handleSuggestions } = useChatHandlers();
   const iconSize = "32";
+
+  const { currentUser } = useContext(UserContext) as { currentUser: User };
   const token = currentUser ? currentUser.accessToken : null;
   if (!token) {
     console.log("No token available, cannot establish connection");
     return <Navigate to="/login" />;
-  }
-
-  // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
-  console.log("usesocket studylanguage", studyLanguage, "uilanguage", uiLanguage)
-  const socket = useSocket(`${REST_URL}`, token);
-  if (socket?.disconnected) {
-    console.log("Socket disconnected, attempting to reconnect");
-    socket.connect();
-    socket.emit("startSession", { studyLanguage, uiLanguage });
-  }
-  // Send audio to server
-  const handleSendAudio = async (blobUrl: string) => {
-    try {
-      setIsLoading(true);
-      const messageId = Date.now();
-      const userMessage: Message = {
-        id: messageId,
-        sender: "user",
-        blobUrl,
-        text: "",
-        arrayBuffer: new ArrayBuffer(0),
-      };
-      setMessages((prev) => [...prev, userMessage]);
-      // get wav file from blobUrl
-      const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
-      const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
-      // const audioData = new Uint8Array(arrayBuffer); // Convert arrayBuffer to Uint8Array
-      // prepare and send the audio message
-      const audioMessage = {
-        messageId: messageId,
-        audioData: arrayBuffer,
-      };
-      if (!socket) {
-        console.log("No socket connection available");
-        throw new Error("No socket connection available");
-      }
-      socket.emit("audioMessage", audioMessage);
-    } catch (error) {
-      console.log("Error sending audio:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Send text to server
-  const handleSendPrompt = () => {
-    try {
-      setIsLoading(true);
-      const messageId = Date.now();
-      const userMessage: Message = {
-        id: messageId,
-        sender: "user",
-        blobUrl: "",
-        text: prompt,
-        arrayBuffer: new ArrayBuffer(0),
-      };
-      setMessages((prev) => [...prev, userMessage]);
-
-      if (!socket) {
-        console.log("No socket connection available");
-        throw new Error("No socket connection available");
-      }
-      socket.emit("textMessage", { text: prompt, messageId });
-      setPrompt("");
-      setShowSuggestions(false);
-      setSuggestions([]);
-    } catch (error) {
-      console.log("Error sending prompt:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleMessage = (newMessage: Message) => {
-    // add the new message to the queue
-    setMessageQueue((prevQueue) => [...prevQueue, newMessage]);
-    console.log("message added to queue", newMessage.id, newMessage.text);
-  };
-
-  // TODO: sometimes very firs bot message is merged into user message
-  // TODO: url reloaded, for every sentences. Should only be done at the end.
-  const processMessageQueue = async () => {
-    if (isProcessingMessage || messageQueue.length === 0) {
-      return;
-    }
-    setIsProcessingMessage(true);
-    const currentMessage = messageQueue[0];
-    console.log(
-      "process message from queue",
-      currentMessage.id,
-      currentMessage.text
-    );
-
-    // First, handle the asynchronous part outside of setMessages
-    let completeAudioArrayBuffer: ArrayBuffer;
-    let blobUrl: string;
-
-    const existingMessageIndex = messages.findIndex(
-      (message) => message.id === currentMessage.id
-    );
-
-    console.log("Existing Message Index:", existingMessageIndex);
-    if (
-      currentMessage.arrayBuffer?.byteLength > 0 &&
-      currentMessage.sender === "bot"
-    ) {
-      setAudioQueue((prevQueue) => [
-        ...prevQueue,
-        new Blob([currentMessage.arrayBuffer]),
-      ]);
-    }
-    if (existingMessageIndex !== -1) {
-      const oldMessage = messages[existingMessageIndex];
-      // for bot messages, concatenate the audio buffers and update the blobUrl
-      if (currentMessage.sender === "bot") {
-        const completeAudio = concatenateWavBuffers(
-          oldMessage.arrayBuffer,
-          currentMessage.arrayBuffer
-        );
-
-        const completeAudioBlob = new Blob([completeAudio], {
-          type: "audio/wav",
-        });
-        completeAudioArrayBuffer = await convertBlobToArrayBuffer(
-          completeAudioBlob
-        );
-        blobUrl = URL.createObjectURL(completeAudioBlob);
-      }
-      // }
-    } else {
-      // for new message box, create a new blobUrl
-      const newMessageBlob = new Blob([currentMessage.arrayBuffer], {
-        type: "audio/wav",
-      });
-      blobUrl = URL.createObjectURL(newMessageBlob);
-    }
-
-    // Then, update the state
-    setMessages((prevMessages) => {
-      if (existingMessageIndex !== -1) {
-        // Update existing message
-        return prevMessages.map((message, index) =>
-          index === existingMessageIndex
-            ? {
-                ...message,
-                text: (message.text ?? "") + currentMessage.text, // Append the text
-                arrayBuffer:
-                  currentMessage.sender !== "user"
-                    ? completeAudioArrayBuffer
-                    : message.arrayBuffer,
-                blobUrl:
-                  currentMessage.sender !== "user" ? blobUrl : message.blobUrl,
-              }
-            : message
-        );
-      } else {
-        // New message box to the list
-        blobUrl = currentMessage.sender === "user" ? "" : blobUrl;
-        return [
-          ...prevMessages,
-          {
-            ...currentMessage,
-            blobUrl: blobUrl,
-          },
-        ];
-      }
-    });
-    console.log("message processed", currentMessage.id, currentMessage.text);
-    // Remove the message from the queue and set isProcessingMessage to false
-    setMessageQueue((prevQueue) => prevQueue.slice(1));
-    setIsProcessingMessage(false);
-  };
-
-  const handleTranslate = (
-    messageId: number,
-    text: string,
-  ) => {
-    if (!socket) {
-      console.log("No socket connection available");
-      throw new Error("No socket connection available");
-    }
-    socket.emit("translateMessage", { text, messageId });
-  };
-
-  const handleExplainWord = (
-    message: string,
-    word: string,
-    messageId: number,
-  ) => {
-    if (!socket) {
-      console.log("No socket connection available");
-      throw new Error("No socket connection available");
-    }
-    socket.emit("explainWord", { message, word, messageId });
-  };
-
-  const handleSuggestions = () => {
-    if (!socket) {
-      console.log("No socket connection available");
-      throw new Error("No socket connection available");
-    }    
-    if (!showSuggestions) {
-      socket.emit("giveSuggestion");
-      setSuggestions([]);
-    }
-    setShowSuggestions(!showSuggestions);
-    
   }
 
   useEffect(() => {
@@ -404,6 +188,7 @@ const ControllerSocket = () => {
           onExplainWord={handleExplainWord}
         />
       </div>
+      {/* <div className="flex grow flex-col w-full h-full"/> */}
       <div>
         {showSuggestions && (
           <div className="flex flex-row m-2">
@@ -422,6 +207,9 @@ const ControllerSocket = () => {
           </div>
         )}
       </div>
+      <div>
+        {taskbar && (<Instructor/>)}        
+      </div>      
       <div
         className={`${
           useMic ? "audio-input-container" : "text-input-container"
