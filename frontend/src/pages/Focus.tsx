@@ -21,12 +21,12 @@ const Focus: React.FC<{}> = () => {
     console.log("No token available, cannot establish connection");
     return <Navigate to="/login" />;
   }  
-  const socket = useSocket(REST_URL, token);
-  if (socket?.disconnected) {
-    console.log("Socket disconnected, attempting to reconnect");
-    socket.connect();
-    socket.emit("startSession", { studyLanguage, uiLanguage });
-  }  
+  // const socket = useSocket(REST_URL, token);
+  // if (socket?.disconnected) {
+  //   console.log("Socket disconnected, attempting to reconnect");
+  //   socket.connect();
+  //   socket.emit("startSession", { studyLanguage, uiLanguage });
+  // }  
 
   const items = ["roleplay"];
 
