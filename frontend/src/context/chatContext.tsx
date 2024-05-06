@@ -35,6 +35,10 @@ interface  ChatContextType {
     setUseMic: React.Dispatch<React.SetStateAction<boolean>>;
     redirect: boolean;
     setRedirect: React.Dispatch<React.SetStateAction<boolean>>;
+    category: string;
+    setCategory: React.Dispatch<React.SetStateAction<string>>;
+    topic: string;
+    setTopic: React.Dispatch<React.SetStateAction<string>>;
     socket: any;
     // handleSendAudio: (blobUrl: string) => void;
     // handleSendPrompt: () => void;
@@ -66,6 +70,10 @@ const initialContext: ChatContextType = {
     setUseMic: () => {},
     redirect: false,
     setRedirect: () => {},
+    category: "",
+    setCategory: () => {},
+    topic: "",
+    setTopic: () => {},
     socket: null,
     // handleSendAudio: () => {},
     // handleSendPrompt: () => {},
@@ -90,6 +98,8 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [useMic, setUseMic] = useState(true);
     const [redirect, setRedirect] = useState(false);
+    const [category, setCategory] = useState("");
+    const [topic, setTopic] = useState("");
 
 
     const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -106,12 +116,12 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
     }
 
     // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
-    console.log(
-        "usesocket studylanguage",
-        studyLanguage,
-        "uilanguage",
-        uiLanguage
-    );
+    // console.log(
+    //     "usesocket studylanguage",
+    //     studyLanguage,
+    //     "uilanguage",
+    //     uiLanguage
+    // );
     const socket = useSocket(`${REST_URL}`, token);
     if (socket?.disconnected) {
         console.log("Socket disconnected, attempting to reconnect");
@@ -133,6 +143,8 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
         suggestions, setSuggestions,
         useMic, setUseMic,
         redirect, setRedirect,
+        category, setCategory,
+        topic, setTopic,
         socket,
         // handleSendAudio,
         // handleSendPrompt,

@@ -59,32 +59,50 @@ const conversationPrompts = {
   },
 };
 
-const rolePlayTopicPrompts = {
+const languageMapper = {
+  de: "german",
+  us: "english",
+  fr: "french",
+  es: "spanish",
+  it: "italian",
+  pt: "portuguese",
+  ru: "russian",
+  jp: "japanese",
+  cn: "chinese",
+};
+
+const roleplayTopicPrompts = {
   us: "Give a list of popular language learning topic for the category '{category}'. The topics should be specific to the category '{category}'. The topics should be suitable for a role play scenario. Format the answer as a python-like list of strings:\n\
 example output for category 'Travel': ['Airport', 'Travel by train', 'Hotel', 'Asking for help', 'At the restaurant', 'Shopping', 'Small talk with locals', 'At the bar']",
   de: "Geben Sie eine Liste von beliebten Themen für das Sprachenlernen für die Kategorie '{category}' an. Die Themen sollten spezifisch für die Kategorie '{category}' sein. Die Themen sollten für ein Rollenspiel-Szenario geeignet sein. Formatieren Sie die Antwort als python-ähnliche Liste von Zeichenfolgen:\n\
 Beispiel-Ausgabe für die Kategorie 'Reisen': ['Flughafen', 'Reisen mit dem Zug', 'Hotel', 'Um Hilfe bitten', 'Im Restaurant', 'Einkaufen', 'Smalltalk mit Einheimischen', 'In der Bar']",
 };
 
-const rolePlayTaskPrompts = {
-  us: "I want to design a role play for language learning purposes, where the user has to interact with people in order to complete a task. The role play has the topic '{topic}'. The language level of the user is {level} and the difficulty of the tasks should be adapted accordingly. \
-Generate a task list of 1-4 tasks for the user to complete in the role play. The tasks need to be realistic human interactions (asking for directions, ordering food etc.) that help improve the users speaking skills. The tasks should be specific. Format the answer as a python-like list of strings:\n\
-example output for topic 'Restaurant':['Call the restaurant and make a reservation at 19:30 for 2 persons.', 'Check in at the reception, confirm the reservation, and get seated', 'Read the menu, ask questions about different dishes, and place an order for both food and drinks.', 'Ask for the bill, pay (including a tip) and say goodbye and thank the staff.']",
+const roleplayTaskPrompts = {
+  us: "I want to design a role play for language learning purposes, where the user has to interact with people in order to complete a task. The role play has the topic '{topic} ({category})'. The language level of the user is {level} and the difficulty of the tasks should be adapted accordingly. \
+Generate a task list of 1-4 tasks for the user to complete in the role play. The tasks need to around one realistic human interaction (asking for directions, ordering food etc.) that help improve the users speaking skills. The tasks should be limited to a conversatoin to a single human (there should not be multiple people/locations involved in the roleplay) The tasks should be specific. Format the answer as a python-like list of strings. The last item of the list should be an intro that will be displayed to the user.\n\
+example output for topic 'Restaurant':['Call the restaurant and make a reservation at 19:30 for 2 persons.', 'Check in at the reception, confirm the reservation, and get seated', 'Read the menu, ask questions about different dishes, and place an order for both food and drinks.', 'Ask for the bill, pay (including a tip) and say goodbye and thank the staff.', 'intro: You are going to a restaurant for dinner. Here are your tasks:']",
+
+  de: "Ich möchte ein Rollenspiel für Sprachlernzwecke entwerfen, bei dem der Benutzer mit Menschen interagieren muss, um eine Aufgabe zu erfüllen. Das Thema des Rollenspiels ist '{topic}'. Das Sprachniveau des Benutzers ist {level} und die Schwierigkeit der Aufgaben sollte entsprechend angepasst werden. \
+ Erstelle eine Liste von 1-4 Aufgaben, die der Benutzer im Rollenspiel erledigen soll. Die Aufgaben sollten sich um eine realistische menschliche Interaktion (Fragen nach dem Weg, Bestellen von Essen usw.) drehen, die die Sprechfähigkeiten des Benutzers verbessern. Die Aufgaben sollten auf ein Gespräch mit einem einzelnen Menschen beschränkt sein (es sollten nicht mehrere Personen/Orte am Rollenspiel beteiligt sein). Die Aufgaben sollten spezifisch sein. Formatieren Sie die Antwort als python-ähnliche Liste von Zeichenfolgen. Der letzte Eintrag der Liste sollte eine Einführung sein, die dem Benutzer angezeigt wird.\n\
+ Beispieloutput für das Thema 'Restaurant': ['Rufen Sie das Restaurant an und machen Sie eine Reservierung um 19:30 Uhr für 2 Personen.', 'Melden Sie sich an der Rezeption, bestätigen Sie die Reservierung und nehmen Sie Platz', 'Lesen Sie die Speisekarte, stellen Sie Fragen zu verschiedenen Gerichten und bestellen Sie sowohl Essen als auch Getränke.', 'Bitten Sie um die Rechnung, bezahlen Sie (einschließlich Trinkgeld) und verabschieden Sie sich und danken Sie dem Personal.', 'intro: Sie gehen zum Abendessen in ein Restaurant. Hier sind Ihre Aufgaben:']",
 };
 
-const rolePlayPersonaPromts = {
-  us: "I want to design a role play for language learning purposes, where the user has to interact with people in order to complete a task. The role play has the topic '{topic}'. The language level of the user is {level}. \
+const roleplayPersonaPromts = {
+  us: "I want to design a role play for language learning purposes, where the user has to interact with people in order to complete a task. The role play has the topic '{topic} ({category})'. The language level of the user is {level}. \
 In the role play the user is given a specific task in which the user needs to interact with a person. Generate the persona for this person that fits the task. The task is '{task}'. \
 The persona should at include the name, age, gender, profession, and a short description of the person. Format the answer as a python-like dictionary:\n\
-example output for task 'Approach the ticket counter and ask for a train ticket to a specific destination.': {'name': 'John Johnson', 'age': 43, 'gender': 'male', 'profession': 'ticket counter employee', 'description': 'John is a friendly and helpful ticket counter employee who has been working at the train station for 5 years.'}",
+example output for task 'Approach the ticket counter and ask for a train ticket to a specific destination.': {'name': 'John Watson', 'age': 43, 'gender': 'male', 'profession': 'ticket counter employee', 'description': 'John is a friendly and helpful ticket counter employee who has been working at the train station for 5 years.'}",
 };
-const rolePlayConversationPrompts = {
-  us: "You are having a conversation with a person in a role play scenario for language learning purposes. The role play has the topic '{topic}'. The language level of the user is {level} and the difficulty of the conversation should be adapted accordingly. \
+const roleplayConversationPrompts = {
+  us: "You are having a conversation with a person in a role play scenario for language learning purposes. The role play has the topic '{topic} ({category})'. The language level of the user is {level} and the difficulty of the conversation should be adapted accordingly. \
 Your role has the following persona: {persona}. \
-In the role play the user has the following task: '{task}'. \
-Keep the conversation going naturally and help the user to complete the task. When the user has completed the task finish the conversation.\
-Your response should be a python-like dictionary with the keys 'response' and 'score'. Where the 'response' is the text of your response and the 'score' indicated how much the user has completed the task (scale 1-3). \
-One example response could be: {'response': 'Have you found something you like?', 'score': 1}",
+In the role play the user has the following tasks: '{tasks}'. the current task is '{currentTask}'. Make sure that you do not anticipate the solution to the remaining tasks. \n\
+Keep the conversation going naturally and help the user to complete the task. When the user has completed the task finish the conversation.",
+  fr: "Vous participez à une conversation avec une personne dans un scénario de jeu de rôle à des fins d'apprentissage linguistique. Le thème du jeu de rôle est '{topic} ({category})'. Le niveau de langue de l'utilisateur est {level} et la difficulté de la conversation doit être adaptée en conséquence. \
+Votre rôle a le persona suivant : {persona}. \n\
+Dans le jeu de rôle, l'utilisateur a les tâches suivantes : '{tasks}'. la tâche actuelle est '{currentTask}'. Assurez-vous de ne pas anticiper la solution aux tâches restantes. \n\
+Continuez la conversation naturellement et aidez l'utilisateur à accomplir la tâche. Lorsque l'utilisateur a terminé la tâche, terminez la conversation.",
 };
 
 const suggestionPrompt = {
@@ -188,8 +206,21 @@ const createSuggestionPrompt = (studyLanguage, starter) => {
   }
 };
 
+const createRoleplayTasksPrompt = (uiLanguage) => {
+  return ["human", roleplayTaskPrompts[uiLanguage]];
+};
+const creatRoleplayConversationPrompt = (studyLanguage) => {
+  return [
+    "human",
+    roleplayConversationPrompts[studyLanguage] +
+      conversationPrompts[studyLanguage].outputInstructions.standard +
+      "always speak in the language " +
+      languageMapper[studyLanguage],
+  ];
+};
+
 const createTopicsPrompt = (uiLanguage) => {
-  return ["human", rolePlayTopicPrompts[uiLanguage]];
+  return ["human", roleplayTopicPrompts[uiLanguage]];
 };
 
 export {
@@ -197,4 +228,47 @@ export {
   createWordExplanationPrompt,
   createSuggestionPrompt,
   createTopicsPrompt,
+  createRoleplayTasksPrompt,
+  creatRoleplayConversationPrompt,
 };
+
+// this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
+// this.explainWordPrompt = createWordExplanationPrompt()
+// The example sentence should be different from the text used in the query\
+// If the word is a noun, also provide the plural form of the word. \
+// if the word is a verb, also provide the conjugation of the word in the most commonly used tense for the relevant personal pronouns. \
+// if the word is an adjective, also provide the base form comparative and superlative form of the word. \
+// If the word is a contraction, provide the long form of the contraction (base form) \
+// Else, only provide the baseform, translation and example sentence \
+// For translation and explaination use the language {uiLanguage}. Format your response in json format with the following keys:\n\
+// 'baseForm': provide base form of the word; mandatory; \n\
+// 'partOfSpeech': the part of speech of the word; language to use: {studyLanguage}\n\
+// 'translation': base form of the word in the user's first language {uiLanguage},\n\
+// 'pluralForm': plural form of the word;language to use: {studyLanguage}\n\
+// 'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
+// 'exampleSentence': simpel and common example sentence for the word; language to use: {studyLanguage}\n\
+// 'exampleSentenceTranslation': translation of the example sentence in the user's first language {uiLanguage},\n\
+// \n\
+// If one of these keys does not apply for the word, the value for this key is ''.\n\
+// Only return the json and nothing else.\n\
+// \n\
+// Example input for 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german and study language is english.\n\
+// Example output:\n\
+// {{\n\
+//   'baseForm': 'to go',\n\
+//   'partOfSpeech': 'verb',\n\
+//   'translation': 'gehen',\n\
+//   'pluralForm': '',\n\
+//   'conjugation':'[\n\
+//     'I go',\n\
+//     'you go',\n\
+//     'he/she/it goes',\n\
+//     'we go',\n\
+//     'they g'\n\
+//   ],\n\
+// 'exampleSentence': 'I go to school every day',\n\
+// 'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
+// }}"
+// Now provide the explaination for the word ###{word}### used in the text ###{text}###. \
+// The language to use for the explaination is {uiLanguage} and the study language is {studyLanguage}."
+// ];

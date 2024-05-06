@@ -26,11 +26,15 @@ const AppContent: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
   const [studyLanguage, setStudyLanguage] = useState(Languages.fr);
   const [uiLanguage, setUiLanguage] = useState(Languages.de);
-  i18n.changeLanguage(uiLanguage);
+  // i18n.changeLanguage(uiLanguage);
 
   const [uiTheme, setUiTheme] = useState(Themes.light);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  useEffect(() => {
+    // Change language only when uiLanguage changes
+    i18n.changeLanguage(uiLanguage);
+  }, [uiLanguage]); 
   useEffect(() => {
     // set currentUser to the user stored in the local storage if it exists
     const user = AuthService.getCurrentUser();

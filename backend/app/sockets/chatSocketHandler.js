@@ -13,15 +13,10 @@ const speechService = new SpeechService();
 
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
-  console.log(
-    "socket languages start:",
-    socket.uiLanguage,
-    socket.studyLanguage
-  );
-  socket.on("startSession", async (data) => {
-    const { uiLanguage, studyLanguage } = data;
-    botService.uiLanguage = uiLanguage;
-    botService.studyLanguage = studyLanguage;
+  // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
+  socket.on("startSession", async () => {
+    botService.uiLanguage = socket.uiLanguage;
+    botService.studyLanguage = socket.studyLanguage;
     botService.resetHistory();
     console.log(
       "updated languges and rest history:",
@@ -161,6 +156,30 @@ const chatSocketHandler = (socket) => {
     const { category } = data;
     const topicList = await botService.generateTopics(category);
     socket.emit("topicsCreated", { topics: topicList });
+  });
+
+  socket.on("getRoleplayTasks", async (data) => {
+    const { category, topic } = data;
+    const { roleplayIntro, roleplayTasks } =
+      await botService.generateRoleplayTasks(category, topic);
+    botService.mode = "roleplay";
+    botService.roleplay.active = true;
+    botService.roleplay.tasks = roleplayTasks.join(" | ");
+    botService.roleplay.remainingTasks = roleplayTasks.slice(1);
+    botService.roleplay.intro = roleplayIntro.replace("intro: ", "");
+    botService.roleplay.currentTask = roleplayTasks[0];
+    botService.roleplay.topic = topic;
+    botService.roleplay.category = category;
+    //   const roleplayTasks = [
+    //     "Greet the ticket agent politely.",
+    //     "Ask for a ticket to your destination",
+    //     "Thank the agent and say goodbye."
+    // ]
+    // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
+    socket.emit("roleplayTasksCreated", {
+      roleplayTasks: roleplayTasks,
+      roleplayIntro: roleplayIntro,
+    });
   });
 
   socket.on("disconnect", () => {
