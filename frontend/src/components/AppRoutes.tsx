@@ -79,9 +79,12 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
-            <div className="overview-container">
-              <PracticeVocabulary />
-            </div>
+            <ChatProvider>
+              <div className="overview-container">
+                {/* <NavbarBottom /> */}
+                <PracticeVocabulary />
+              </div>
+            </ChatProvider>
             {/* </SocketContext.Provider> */}
           </ProtectedRoute>
         }
