@@ -241,6 +241,15 @@ export const useChatHandlers = () => {
     }
     setShowSuggestions(!showSuggestions);
   };
+
+  const handleGetVocabulary = (message: string) => {
+    if (!socket) {
+      console.log("No socket connection available");
+      throw new Error("No socket connection available");
+    }
+    socket.emit("getVocabulary", message);
+  };
+
   return {
     handleSendVocabularyAudio,
     handleSendAudio,

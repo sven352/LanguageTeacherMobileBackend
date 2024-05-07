@@ -27,7 +27,6 @@ const Practice: React.FC = () => {
         <div
           onClick={() => navigate("/practice-vocabulary")}
           className="menu-item"
-          // style={menuStyle}
         >
           {t("Vocabulary")}
         </div>

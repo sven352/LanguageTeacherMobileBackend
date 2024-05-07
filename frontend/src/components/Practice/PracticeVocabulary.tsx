@@ -14,42 +14,13 @@ import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
 import { useChat } from "../../context/chatContext";
 import { useChatHandlers } from "../../hooks/useChatHandlers";
-import Instructor from "../roleplay/Instructor";
+
 import { AppSettingsContext } from "../../context/settings";
 
 const PracticeVocabulary = () => {
-  const [showModal, setShowModal] = useState(true);
-
+  const [modalOpen, setModalOpen] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(true);
-
-  const handleStartPractice = () => {
-    // Logic to start speaking the first word
-    setIsModalOpen(false); // Close modal after starting
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-  const StartModal = ({
-    onClose,
-    onStart,
-  }: {
-    onClose: () => void;
-    onStart: () => void;
-  }) => {
-    return (
-      <div className="modal-backdrop">
-        <div className="modal-content">
-          <h2>Welcome to Vocabulary Practice!</h2>
-          <button onClick={onStart}>Start Practice</button>
-          <button onClick={onClose}>Close</button>
-        </div>
-      </div>
-    );
-  };
-
   const audioRef = useRef(new Audio());
-
   const iconSize = "32";
 
   const {
@@ -110,6 +81,34 @@ const PracticeVocabulary = () => {
 
   const { currentUser } = useContext(UserContext) as { currentUser: User };
   const token = currentUser ? currentUser.accessToken : null;
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+  };
+  const StartModal = ({
+    onClose,
+    onStart,
+  }: {
+    onClose: () => void;
+    onStart: () => void;
+  }) => {
+    return (
+      <div className="modal-overlay">
+        <div className="modal-box">
+          <div className="modal-content">
+            <h2>Welcome to Vocabulary Practice!</h2>
+            <button className="vocab-modal-button" onClick={onStart}>
+              Start Practice
+            </button>
+            <button onClick={onClose}>Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Component for displaying the quest modal
+
   if (!token) {
     console.log("No token available, cannot establish connection");
     return <Navigate to="/login" />;
@@ -175,23 +174,32 @@ const PracticeVocabulary = () => {
     return <Navigate to="/login" />;
   }
 
+  const handleStartPractice = () => {
+    socket.emit("startSession", {
+      studyLanguage: "fr",
+      uiLanguage: "en",
+      // mode: "roleplay",
+      // topic: "topic",
+    });
+
+    socket.emit("getVocabulary", {});
+
+    setIsModalOpen(false); // Close modal after starting
+  };
+
   // render the Message not the MessageList
   return (
-    <div className="menu-container">
-      {isModalOpen && (
-        <StartModal onStart={handleStartPractice} onClose={handleCloseModal} />
-      )}
+    <div className="chat-container">
       <BasicNavBar setIsMuted={setIsMuted} isMuted={isMuted} />
-      <div className="word-box">
-        <div className="word-container">
-          <div className="french-word">{firstWord.french}</div>
-          <div className="german-word">{firstWord.german}</div>
-        </div>
-      </div>
-
       <div className="chat-content">
+        <div className="word-box">
+          <div className="word-container">
+            <div className="french-word">{firstWord.french}</div>
+            <div className="german-word">{firstWord.german}</div>
+          </div>
+        </div>
         {currentTranscript && (
-          <div>
+          <div className="spoken-word">
             <div>{currentTranscript}</div>
             {/* {message.blobUrl && (
               <div className="audio-button">
@@ -201,6 +209,16 @@ const PracticeVocabulary = () => {
           </div>
         )}
       </div>
+
+      <div>
+        {isModalOpen && (
+          <StartModal
+            onStart={handleStartPractice}
+            onClose={handleCloseModal}
+          />
+        )}
+      </div>
+
       <div
         className={`${
           useMic ? "audio-input-container" : "text-input-container"

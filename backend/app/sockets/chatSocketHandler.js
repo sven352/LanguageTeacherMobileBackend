@@ -5,6 +5,7 @@ import BotService from "../services/botService.js";
 import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
 import SpeechService from "../services/speechService.js";
+import VocabularyService from "../services/vocabularyService.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
@@ -180,6 +181,15 @@ const chatSocketHandler = (socket) => {
       roleplayTasks: roleplayTasks,
       roleplayIntro: roleplayIntro,
     });
+  });
+
+  socket.on("getVocabulary", async () => {
+    const vocabularyService = new VocabularyService();
+    const vocabulary = await vocabularyService.readVocabularyFromFile(
+      socket.uiLanguage,
+      socket.studyLanguage
+    );
+    socket.emit("vocabulary", { vocabulary: vocabulary });
   });
 
   socket.on("disconnect", () => {
