@@ -86,24 +86,6 @@ const chatSocketHandler = (socket) => {
     });
   });
 
-  socket.on("startVocab", async (data) => {
-    const { text, studyLanguage } = data;
-    // read vocabulary from file
-    speechService.studyLanguage = studyLanguage;
-    botService.studyLanguage = studyLanguage;
-    speechService.synthesizeSpeech(text);
-
-    // send audio and speech to client
-    const arrayBuffer = await speechService.synthesizeSpeech(text);
-    socket.emit("vocMessage", {
-      id: id,
-      sender: "bot",
-      blobUrl: "",
-      text: text,
-      arrayBuffer: arrayBuffer,
-    });
-  });
-
   socket.on("textMessage", async (data) => {
     const { text, messageId } = data;
     console.log("text", text);
@@ -183,7 +165,7 @@ const chatSocketHandler = (socket) => {
     });
   });
 
-  socket.on("getVocabulary", async () => {
+  socket.on("requestVocabulary", async () => {
     const vocabularyService = new VocabularyService();
     const vocabulary = await vocabularyService.readVocabularyFromFile(
       socket.uiLanguage,

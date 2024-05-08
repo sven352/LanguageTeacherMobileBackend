@@ -14,7 +14,6 @@ import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
 import { useChat } from "../../context/chatContext";
 import { useChatHandlers } from "../../hooks/useChatHandlers";
-
 import { AppSettingsContext } from "../../context/settings";
 
 const PracticeVocabulary = () => {
@@ -48,12 +47,9 @@ const PracticeVocabulary = () => {
     setUseMic,
   } = useChat();
   const {
+    handleRequestVocabulary,
     handleSendVocabularyAudio,
     handleSendPrompt,
-    handleMessage,
-    processMessageQueue,
-    handleTranslate,
-    handleExplainWord,
     handleSuggestions,
   } = useChatHandlers();
 
@@ -63,10 +59,11 @@ const PracticeVocabulary = () => {
   };
 
   const [currentTranscript, setCurrentTranscript] = useState<string>("");
-
-  const vocabulary = [{ french: "Bonjour", german: "Hallo" }];
-  const firstWord = vocabulary[0];
-  const frenchWord = firstWord.french;
+  // const vocabulary = [{ french: "Bonjour", german: "Hallo" }];
+  const [vocabulary, setVocabulary] = useState<any>([]);
+  const [currentWord, setCurrentWord] = useState<any>([]);
+  const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
+  const [correction, setCorrection] = useState<string>("");
 
   const level = "A1";
   const topic = "basics";
@@ -75,14 +72,13 @@ const PracticeVocabulary = () => {
     console.log("Socket disconnected, attempting to reconnect");
     socket.connect();
     socket.emit("startSession", { studyLanguage, uiLanguage });
-    socket.emit("startVocab", { studyLanguage, frenchWord });
     // You can send additonal data to the server here e.g. selected topics
   }
 
   const { currentUser } = useContext(UserContext) as { currentUser: User };
   const token = currentUser ? currentUser.accessToken : null;
 
-  const handleCloseModal = () => {
+  const closeModal = () => {
     setIsModalOpen(false);
   };
   const StartModal = ({
@@ -136,19 +132,12 @@ const PracticeVocabulary = () => {
         }
       });
 
-      // socket.on("vocabMessage", async (newMessage: Message) => {
-      //   console.log(
-      //     "received vocMessage Event",
-      //     newMessage.id,
-      //     newMessage.text
-      //   );
-      //   handleMessage(newMessage);
-      // });
+      socket.on("vocabulary", async (data: any) => {
+        console.log("data.vocabulary", data.vocabulary);
+        setVocabulary(data.vocabulary);
+        setCurrentWord(data.vocabulary[0]);
+      });
 
-      // socket.on("userMessage", (newMessage: Message) => {
-      //   setMessages((prev) => [...prev, newMessage]);
-      // });
-      // Listen for unauthorized events from the server (sent if token could not be verified. E.g if token has expired)
       socket.on("unauthorized", () => {
         setRedirect(true);
       });
@@ -170,20 +159,42 @@ const PracticeVocabulary = () => {
     };
   }, [socket]);
 
+  useEffect(() => {
+    console.log("Updated vocabulary", vocabulary);
+    // if (vocabulary.length > 0) {
+    //   setCurrentWord(vocabulary[currentWordIndex]);
+    // }
+    // compareSpokenWord();
+  }, [vocabulary, currentWordIndex]);
+
+  // useEffect(() => {
+  //   compareSpokenWord();
+  // }, [currentTranscript]);
+
+  const compareSpokenWord = () => {
+    const cleanTranscript = currentTranscript
+      .replace(/[^\w\s]/g, "")
+      .toLowerCase();
+    const cleanFrenchWord = currentWord.french
+      .replace(/[^\w\s]/g, "")
+      .toLowerCase();
+
+    if (cleanTranscript === cleanFrenchWord) {
+      setCorrection("correct");
+      setCurrentWordIndex(currentWordIndex + 1);
+      setCurrentWord(vocabulary[currentWordIndex]);
+    } else {
+      setCorrection("incorrect");
+      console.log("Incorrect!");
+    }
+  };
+
   if (redirect) {
     return <Navigate to="/login" />;
   }
 
-  const handleStartPractice = () => {
-    socket.emit("startSession", {
-      studyLanguage: "fr",
-      uiLanguage: "en",
-      // mode: "roleplay",
-      // topic: "topic",
-    });
-
-    socket.emit("getVocabulary", {});
-
+  const StartPractice = () => {
+    handleRequestVocabulary(uiLanguage, studyLanguage);
     setIsModalOpen(false); // Close modal after starting
   };
 
@@ -194,28 +205,25 @@ const PracticeVocabulary = () => {
       <div className="chat-content">
         <div className="word-box">
           <div className="word-container">
-            <div className="french-word">{firstWord.french}</div>
-            <div className="german-word">{firstWord.german}</div>
+            <div className="french-word">{currentWord.french}</div>
+            <div className="german-word">{currentWord.german}</div>
           </div>
         </div>
+
         {currentTranscript && (
           <div className="spoken-word">
-            <div>{currentTranscript}</div>
-            {/* {message.blobUrl && (
-              <div className="audio-button">
-                <AudioPlayer blobUrl={message.blobUrl} />
+            <div className="word-box">
+              <div className="word-container">
+                <div className="french-word">{currentTranscript}</div>
               </div>
-            )} */}
+            </div>
           </div>
         )}
       </div>
 
       <div>
         {isModalOpen && (
-          <StartModal
-            onStart={handleStartPractice}
-            onClose={handleCloseModal}
-          />
+          <StartModal onStart={StartPractice} onClose={closeModal} />
         )}
       </div>
 

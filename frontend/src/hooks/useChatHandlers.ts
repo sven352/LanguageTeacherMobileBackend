@@ -62,25 +62,6 @@ export const useChatHandlers = () => {
     }
   };
 
-  const handleSendVocabularyAudio = async (blobUrl: string) => {
-    const vocAudioID = Date.now();
-    // get wav file from blobUrl
-    const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
-    const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
-
-    if (!socket) {
-      console.log("No socket connection available");
-      throw new Error("No socket connection available");
-    }
-
-    const VocabularyAudioMessage = {
-      vocAudioID: vocAudioID,
-      audioData: arrayBuffer,
-    };
-
-    socket.emit("vocabularyAudio", VocabularyAudioMessage);
-  };
-
   // Send text to server
   const handleSendPrompt = () => {
     try {
@@ -242,15 +223,49 @@ export const useChatHandlers = () => {
     setShowSuggestions(!showSuggestions);
   };
 
-  const handleGetVocabulary = (message: string) => {
+  //// BACKEND SOCKET HANDLERS
+  // socket.on("getVocabulary", async () => {
+  //   const vocabularyService = new VocabularyService();
+  //   const vocabulary = await vocabularyService.readVocabularyFromFile(
+  //     socket.uiLanguage,
+  //     socket.studyLanguage
+  //   );
+  //   socket.emit("vocabulary", { vocabulary: vocabulary });
+  // });
+
+  // We need to send the uiLanguage and studyLanguage language to the server
+  const handleRequestVocabulary = async (
+    uiLanguage: string,
+    studyLanguage: string
+  ) => {
     if (!socket) {
       console.log("No socket connection available");
       throw new Error("No socket connection available");
     }
-    socket.emit("getVocabulary", message);
+    socket.emit("requestVocabulary", { uiLanguage, studyLanguage });
+  };
+
+  const handleSendVocabularyAudio = async (blobUrl: string) => {
+    const vocAudioID = Date.now();
+    // get wav file from blobUrl
+    const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
+    const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
+
+    if (!socket) {
+      console.log("No socket connection available");
+      throw new Error("No socket connection available");
+    }
+
+    const VocabularyAudioMessage = {
+      vocAudioID: vocAudioID,
+      audioData: arrayBuffer,
+    };
+
+    socket.emit("vocabularyAudio", VocabularyAudioMessage);
   };
 
   return {
+    handleRequestVocabulary,
     handleSendVocabularyAudio,
     handleSendAudio,
     handleSendPrompt,
