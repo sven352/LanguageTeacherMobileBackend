@@ -161,17 +161,25 @@ const PracticeVocabulary = () => {
 
   useEffect(() => {
     console.log("Updated vocabulary", vocabulary);
-    // if (vocabulary.length > 0) {
-    //   setCurrentWord(vocabulary[currentWordIndex]);
-    // }
-    // compareSpokenWord();
-  }, [vocabulary, currentWordIndex]);
+    if (vocabulary.length > 0) {
+      setCurrentWord(vocabulary[currentWordIndex]);
+    }
+    if (currentWord) {
+      console.log("Current word", currentWord);
+    }
+
+    if (currentTranscript) {
+      console.log("Current transcript", currentTranscript);
+    }
+    compareSpokenWord();
+  }, [vocabulary, currentTranscript]);
 
   // useEffect(() => {
   //   compareSpokenWord();
   // }, [currentTranscript]);
 
   const compareSpokenWord = () => {
+    if (!currentWord || !currentTranscript) return; // Ensure currentWord and currentTranscript are defined
     const cleanTranscript = currentTranscript
       .replace(/[^\w\s]/g, "")
       .toLowerCase();
@@ -179,10 +187,16 @@ const PracticeVocabulary = () => {
       .replace(/[^\w\s]/g, "")
       .toLowerCase();
 
+    console.log("cleanTranscript", cleanTranscript);
+    console.log("cleanFrenchWord", cleanFrenchWord);
+
     if (cleanTranscript === cleanFrenchWord) {
       setCorrection("correct");
       setCurrentWordIndex(currentWordIndex + 1);
       setCurrentWord(vocabulary[currentWordIndex]);
+      console.log("Current word index", currentWordIndex);
+      console.log("Current word", currentWord);
+      console.log("Correct!");
     } else {
       setCorrection("incorrect");
       console.log("Incorrect!");
