@@ -36,6 +36,18 @@
   align-items: center;
 }
 
+.highlight {
+  background-color: green;
+  color: white; /* Optional: Change text color if needed */
+}
+
+.finish-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 50px; /* Adjust the margin as needed */
+}
+
 .modal-box {
   display: flex;
   flex-direction: column;

@@ -17,10 +17,6 @@ import { useChatHandlers } from "../../hooks/useChatHandlers";
 import { AppSettingsContext } from "../../context/settings";
 
 const PracticeVocabulary = () => {
-  const [isModalOpen, setIsModalOpen] = useState(true);
-  const audioRef = useRef(new Audio());
-  const iconSize = "32";
-
   const {
     setMessages,
     isMuted,
@@ -46,6 +42,9 @@ const PracticeVocabulary = () => {
     studyLanguage: string;
   };
 
+  const [isModalOpen, setIsModalOpen] = useState(true);
+  const audioRef = useRef(new Audio());
+  const iconSize = "32";
   const [currentTranscript, setCurrentTranscript] = useState<string>("");
   const [vocabulary, setVocabulary] = useState<any>([]);
   const [currentWord, setCurrentWord] = useState<any>([]);
@@ -55,6 +54,7 @@ const PracticeVocabulary = () => {
   const token = currentUser ? currentUser.accessToken : null;
   const [highlight, setHighlight] = useState(false);
   const [playSound, setPlaySound] = useState(false);
+  const [isFinished, setIsFinished] = useState(false);
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
@@ -158,15 +158,15 @@ const PracticeVocabulary = () => {
   const compareSpokenWord = () => {
     if (!currentWord || !currentTranscript) return; // Ensure currentWord and currentTranscript are defined
 
-    // TODO: replace:
-    //  "Merci !"", should be "Merci" (
-    //  "S'il-vous-plaît, should be "S'il vous plaît"
-    // "Comment ça va ?", should be "Comment ça va"
     const cleanTranscript = currentTranscript
       .replace(/[^\w\s]/g, "")
+      .replace(/["]+/g, "")
+      .trim()
       .toLowerCase();
     const cleanFrenchWord = currentWord.french
       .replace(/[^\w\s]/g, "")
+      .replace(/["]+/g, "")
+      .trim()
       .toLowerCase();
 
     if (cleanTranscript === cleanFrenchWord) {
@@ -177,6 +177,10 @@ const PracticeVocabulary = () => {
         // setCurrentWordIndex(currentWordIndex + 1);
         setCurrentWordIndex((prevIndex) => {
           const newIndex = prevIndex + 1;
+          if (newIndex >= vocabulary.length) {
+            setIsFinished(true);
+            return prevIndex; // Prevent out-of-bounds indexing
+          }
           setCurrentWord(vocabulary[newIndex]);
           return newIndex;
         });
@@ -207,12 +211,18 @@ const PracticeVocabulary = () => {
     <div className="chat-container">
       <BasicNavBar setIsMuted={setIsMuted} isMuted={isMuted} />
       <div className="chat-content">
-        <div className="word-box">
-          <div className="word-container">
-            <div className="french-word">{currentWord.french}</div>
-            <div className="german-word">{currentWord.german}</div>
+        {isFinished ? (
+          <div className="finish-box">
+            <h2>Congratulations! You've finished your vocabulary practice.</h2>
           </div>
-        </div>
+        ) : (
+          <div className="word-box">
+            <div className="word-container">
+              <div className="french-word">{currentWord.french}</div>
+              <div className="german-word">{currentWord.german}</div>
+            </div>
+          </div>
+        )}
 
         {currentTranscript && (
           <div className="spoken-word">
