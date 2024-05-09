@@ -53,6 +53,8 @@ const PracticeVocabulary = () => {
   const [correction, setCorrection] = useState<string>("");
   const { currentUser } = useContext(UserContext) as { currentUser: User };
   const token = currentUser ? currentUser.accessToken : null;
+  const [highlight, setHighlight] = useState(false);
+  const [playSound, setPlaySound] = useState(false);
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
@@ -144,8 +146,22 @@ const PracticeVocabulary = () => {
     compareSpokenWord();
   }, [vocabulary, currentTranscript]);
 
+  useEffect(() => {
+    if (playSound) {
+      audioRef.current.src = "/interface-1-126517.mp3"; // Adjust path as necessary
+      audioRef.current
+        .play()
+        .catch((err) => console.error("Sound playback failed", err));
+    }
+  }, [playSound]);
+
   const compareSpokenWord = () => {
     if (!currentWord || !currentTranscript) return; // Ensure currentWord and currentTranscript are defined
+
+    // TODO: replace:
+    //  "Merci !"", should be "Merci" (
+    //  "S'il-vous-plaît, should be "S'il vous plaît"
+    // "Comment ça va ?", should be "Comment ça va"
     const cleanTranscript = currentTranscript
       .replace(/[^\w\s]/g, "")
       .toLowerCase();
@@ -153,23 +169,24 @@ const PracticeVocabulary = () => {
       .replace(/[^\w\s]/g, "")
       .toLowerCase();
 
-    console.log("cleanTranscript", cleanTranscript);
-    console.log("cleanFrenchWord", cleanFrenchWord);
-
     if (cleanTranscript === cleanFrenchWord) {
-      setCorrection("correct");
-      // setCurrentWordIndex(currentWordIndex + 1);
-      setCurrentWordIndex((prevIndex) => {
-        const newIndex = prevIndex + 1;
-        setCurrentWord(vocabulary[newIndex]);
-        return newIndex;
-      });
-      setCurrentTranscript("");
+      setHighlight(true);
+      setPlaySound(true);
 
-      setCurrentWord(vocabulary[currentWordIndex]);
-      console.log("Current word index", currentWordIndex);
-      console.log("Current word", currentWord);
-      console.log("Correct!");
+      setTimeout(() => {
+        // setCurrentWordIndex(currentWordIndex + 1);
+        setCurrentWordIndex((prevIndex) => {
+          const newIndex = prevIndex + 1;
+          setCurrentWord(vocabulary[newIndex]);
+          return newIndex;
+        });
+        setCurrentTranscript("");
+
+        setCurrentWord(vocabulary[currentWordIndex]);
+        setCorrection("correct");
+        setHighlight(false);
+        setPlaySound(false);
+      }, 1000);
     } else {
       setCorrection("incorrect");
       console.log("Incorrect!");
@@ -200,7 +217,7 @@ const PracticeVocabulary = () => {
         {currentTranscript && (
           <div className="spoken-word">
             <div className="word-box">
-              <div className="word-container">
+              <div className={`word-container ${highlight ? "highlight" : ""}`}>
                 <div className="french-word">{currentTranscript}</div>
               </div>
             </div>
