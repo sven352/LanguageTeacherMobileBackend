@@ -17,29 +17,17 @@ import { useChatHandlers } from "../../hooks/useChatHandlers";
 import { AppSettingsContext } from "../../context/settings";
 
 const PracticeVocabulary = () => {
-  const [modalOpen, setModalOpen] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(true);
   const audioRef = useRef(new Audio());
   const iconSize = "32";
 
   const {
-    // audioRef,
-    messages,
     setMessages,
-    messageQueue,
-    isProcessingMessage,
-    audioQueue,
-    setAudioQueue,
-    isPlaying,
-    setIsPlaying,
     isMuted,
     setIsMuted,
     prompt,
     setPrompt,
-    isLoading,
     showSuggestions,
-    suggestions,
-    setSuggestions,
     redirect,
     setRedirect,
     socket,
@@ -59,14 +47,12 @@ const PracticeVocabulary = () => {
   };
 
   const [currentTranscript, setCurrentTranscript] = useState<string>("");
-  // const vocabulary = [{ french: "Bonjour", german: "Hallo" }];
   const [vocabulary, setVocabulary] = useState<any>([]);
   const [currentWord, setCurrentWord] = useState<any>([]);
   const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
   const [correction, setCorrection] = useState<string>("");
-
-  const level = "A1";
-  const topic = "basics";
+  const { currentUser } = useContext(UserContext) as { currentUser: User };
+  const token = currentUser ? currentUser.accessToken : null;
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
@@ -74,9 +60,6 @@ const PracticeVocabulary = () => {
     socket.emit("startSession", { studyLanguage, uiLanguage });
     // You can send additonal data to the server here e.g. selected topics
   }
-
-  const { currentUser } = useContext(UserContext) as { currentUser: User };
-  const token = currentUser ? currentUser.accessToken : null;
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -102,8 +85,6 @@ const PracticeVocabulary = () => {
       </div>
     );
   };
-
-  // Component for displaying the quest modal
 
   if (!token) {
     console.log("No token available, cannot establish connection");
@@ -160,23 +141,8 @@ const PracticeVocabulary = () => {
   }, [socket]);
 
   useEffect(() => {
-    console.log("Updated vocabulary", vocabulary);
-    if (vocabulary.length > 0) {
-      setCurrentWord(vocabulary[currentWordIndex]);
-    }
-    if (currentWord) {
-      console.log("Current word", currentWord);
-    }
-
-    if (currentTranscript) {
-      console.log("Current transcript", currentTranscript);
-    }
     compareSpokenWord();
   }, [vocabulary, currentTranscript]);
-
-  // useEffect(() => {
-  //   compareSpokenWord();
-  // }, [currentTranscript]);
 
   const compareSpokenWord = () => {
     if (!currentWord || !currentTranscript) return; // Ensure currentWord and currentTranscript are defined
@@ -192,7 +158,14 @@ const PracticeVocabulary = () => {
 
     if (cleanTranscript === cleanFrenchWord) {
       setCorrection("correct");
-      setCurrentWordIndex(currentWordIndex + 1);
+      // setCurrentWordIndex(currentWordIndex + 1);
+      setCurrentWordIndex((prevIndex) => {
+        const newIndex = prevIndex + 1;
+        setCurrentWord(vocabulary[newIndex]);
+        return newIndex;
+      });
+      setCurrentTranscript("");
+
       setCurrentWord(vocabulary[currentWordIndex]);
       console.log("Current word index", currentWordIndex);
       console.log("Current word", currentWord);
