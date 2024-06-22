@@ -10,7 +10,6 @@ import VocabularyService from "../services/vocabularyService.js";
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
 const botService = new BotService();
-const speechService = new SpeechService();
 
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
@@ -78,6 +77,9 @@ const chatSocketHandler = (socket) => {
     const { vocAudioID, audioData } = data;
     const transcript = await transcriptionService.transcribe(audioData);
     console.log("transcript", transcript);
+    // const blobUrl = URL.createObjectURL(
+    //   new Blob([audioData], { type: "audio/wav" })
+    // );
     socket.emit("message", {
       id: vocAudioID,
       sender: "user",
@@ -171,7 +173,19 @@ const chatSocketHandler = (socket) => {
       socket.uiLanguage,
       socket.studyLanguage
     );
-    socket.emit("vocabulary", { vocabulary: vocabulary });
+
+    // TODO: check if audio file exists in database, if not, synthesize and save
+    const speechService = new SpeechService(socket.studyLanguage);
+    const synthesizedVocabulary = await Promise.all(
+      vocabulary.map(async (word) => {
+        const audioData = await speechService.synthesizeSpeech(word.french); // Ensure we synthesize the French word
+        return {
+          ...word,
+          audioData: Buffer.from(audioData).toString("base64"), // Convert audio data to base64 string
+        };
+      })
+    );
+    socket.emit("vocabulary", { vocabulary: synthesizedVocabulary });
   });
 
   socket.on("disconnect", () => {

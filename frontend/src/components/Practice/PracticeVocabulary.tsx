@@ -2,19 +2,16 @@ import "./PracticeVocabulary.css";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import BasicNavBar from "../BasicNavbar";
 
-import ChatNavBar from "../chat/ChatNavBar";
 import RecordMessage from "../chat/RecordMessage";
-import SuggestionButton from "../chat/SuggestionButton";
-import "../chat/Chat.css";
-import { UserContext } from "../../context/user";
-import { User } from "../../types/UserType";
-import MessageList from "../chat/MessageList"; // New component for rendering messages
-import SendPromptInput from "../chat/SendPromptInput"; // New component for sending text messages
+import SendPromptInput from "../chat/SendPromptInput";
 import { Message } from "../../types/MessageType";
 import { Navigate } from "react-router-dom";
 import { useChat } from "../../context/chatContext";
 import { useChatHandlers } from "../../hooks/useChatHandlers";
+import { UserContext } from "../../context/user";
+import { User } from "../../types/UserType";
 import { AppSettingsContext } from "../../context/settings";
+import AudioPlayer from "../chat/AudioPlayer"; // Import the AudioPlayer component
 
 const PracticeVocabulary = () => {
   const {
@@ -55,12 +52,12 @@ const PracticeVocabulary = () => {
   const [highlight, setHighlight] = useState(false);
   const [playSound, setPlaySound] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string>(""); // State variable for the audio URL
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
     socket.connect();
     socket.emit("startSession", { studyLanguage, uiLanguage });
-    // You can send additonal data to the server here e.g. selected topics
   }
 
   const closeModal = () => {
@@ -102,10 +99,8 @@ const PracticeVocabulary = () => {
   // SOCKET EVENT LISTENERS
   useEffect(() => {
     if (socket) {
-      // Listen for new messages from the server
       socket.on("message", async (newMessage: Message) => {
         console.log("received message Event", newMessage.id, newMessage.text);
-        // handleMessage(newMessage);
         if (newMessage.text) {
           setCurrentTranscript(newMessage.text);
         }
@@ -119,6 +114,7 @@ const PracticeVocabulary = () => {
         console.log("data.vocabulary", data.vocabulary);
         setVocabulary(data.vocabulary);
         setCurrentWord(data.vocabulary[0]);
+        setAudioUrl(`data:audio/wav;base64,${data.vocabulary[0].audioData}`); // Set the initial audio URL
       });
 
       socket.on("unauthorized", () => {
@@ -131,13 +127,11 @@ const PracticeVocabulary = () => {
       socket.on("error", (err: Error) => {
         console.log("Socket error:", err);
       });
-      // Listen for disconnects. This runs when the server goes down
       socket.on("disconnect", () => {
         console.warn("Disconnected from server");
       });
     }
     return () => {
-      // Clean up listeners. This runs when the component unmounts
       socket?.off("message");
     };
   }, [socket]);
@@ -156,7 +150,7 @@ const PracticeVocabulary = () => {
   }, [playSound]);
 
   const compareSpokenWord = () => {
-    if (!currentWord || !currentTranscript) return; // Ensure currentWord and currentTranscript are defined
+    if (!currentWord || !currentTranscript) return;
 
     const cleanTranscript = currentTranscript
       .replace(/[^\w\s]/g, "")
@@ -174,19 +168,19 @@ const PracticeVocabulary = () => {
       setPlaySound(true);
 
       setTimeout(() => {
-        // setCurrentWordIndex(currentWordIndex + 1);
         setCurrentWordIndex((prevIndex) => {
           const newIndex = prevIndex + 1;
           if (newIndex >= vocabulary.length) {
             setIsFinished(true);
-            return prevIndex; // Prevent out-of-bounds indexing
+            return prevIndex;
           }
           setCurrentWord(vocabulary[newIndex]);
+          setAudioUrl(
+            `data:audio/wav;base64,${vocabulary[newIndex].audioData}`
+          ); // Update audio URL for the new word
           return newIndex;
         });
         setCurrentTranscript("");
-
-        setCurrentWord(vocabulary[currentWordIndex]);
         setCorrection("correct");
         setHighlight(false);
         setPlaySound(false);
@@ -203,10 +197,9 @@ const PracticeVocabulary = () => {
 
   const StartPractice = () => {
     handleRequestVocabulary(uiLanguage, studyLanguage);
-    setIsModalOpen(false); // Close modal after starting
+    setIsModalOpen(false);
   };
 
-  // render the Message not the MessageList
   return (
     <div className="chat-container">
       <BasicNavBar setIsMuted={setIsMuted} isMuted={isMuted} />
@@ -216,11 +209,24 @@ const PracticeVocabulary = () => {
             <h2>Congratulations! You've finished your vocabulary practice.</h2>
           </div>
         ) : (
-          <div className="word-box">
+          //   <div
+          //   className={`message-actions-container ${
+          //     message.sender === "bot" ? "bot-message" : "user-message"
+          //   } relative`}
+          // >
+          // use the bot-message class
+          <div className="bot-message">
             <div className="word-container">
               <div className="french-word">{currentWord.french}</div>
               <div className="german-word">{currentWord.german}</div>
             </div>
+            {/* Audio Player */}
+            {/* if blob url */}
+            {audioUrl && (
+              <div className="audio-button">
+                <AudioPlayer blobUrl={audioUrl} />
+              </div>
+            )}
           </div>
         )}
 
