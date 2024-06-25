@@ -21,7 +21,7 @@ import FlashcardPage from "../pages/Flashcards";
 import NavbarBottom from "./NavBar/NavBarBottom";
 import Roleplay from "./roleplay/Roleplay";
 import { ChatProvider } from "../context/chatContext";
-import PracticeVocabulary from "./Practice/PracticeVocabulary";
+import SpokenRepetition from "./Practice/SpokenRepetition";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -82,7 +82,7 @@ const AppRoutes: React.FC = () => {
             <ChatProvider>
               <div className="overview-container">
                 {/* <NavbarBottom /> */}
-                <PracticeVocabulary />
+                <SpokenRepetition />
               </div>
             </ChatProvider>
             {/* </SocketContext.Provider> */}

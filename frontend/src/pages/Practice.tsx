@@ -7,7 +7,7 @@ import LanguageSelectorModal from "./modals/LanguageSelectorModal";
 import OptionMenu from "../components/OptionMenu";
 import Grow from "@mui/material/Grow";
 import Fade from "@mui/material/Fade";
-import PracticeVocabulary from "../components/Practice/PracticeVocabulary";
+import SpokenRepetition from "../components/Practice/SpokenRepetition";
 
 const Practice: React.FC = () => {
   const { t } = useTranslation();

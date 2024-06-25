@@ -5,17 +5,32 @@
   margin-top: 50px; /* Adjust the margin as needed */
 }
 
-.word-container {
-  position: relative;
+/* Chat.css */
+.audio-button {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  background-color: #f0f0f0; /* Light grey background */
-  border: 1px solid #ccc; /* Grey border */
-  padding: 20px;
-  width: 300px; /* Fixed width, adjust as needed */
+  border-radius: 0px 16px 0px 16px;
+  width: 40px;
+  height: 24px;
+  background-color: white;
+  border-color: inherit;
+  border-width: 2px;
+  position: absolute; /* Use absolute positioning */
+  bottom: -2px; /* Adjust value as necessary to fit perfectly */
+  left: -2px; /* Adjust value as necessary to fit perfectly */
+}
+
+.word-container {
+  position: relative; /* Ensure the container is the reference for absolute positioning */
+  flex-direction: column;
+  background-color: rgba(133, 133, 133, 0.2);
+  border-color: rgba(133, 133, 133, 0.2);
+  display: flex;
+  justify-content: center; /* Center content horizontally */
+  align-items: center; /* Center content vertically */
+  padding: 20px; /* Ensure there is enough padding for the button to be positioned */
   border-radius: 8px;
-  /* box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); Soft shadow for 3D effect */
 }
 
 .french-word {

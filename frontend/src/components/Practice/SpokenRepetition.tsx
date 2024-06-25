@@ -1,4 +1,4 @@
-import "./PracticeVocabulary.css";
+import "./SpokenRepetition.css";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import BasicNavBar from "../BasicNavbar";
 
@@ -13,7 +13,7 @@ import { User } from "../../types/UserType";
 import { AppSettingsContext } from "../../context/settings";
 import AudioPlayer from "../chat/AudioPlayer"; // Import the AudioPlayer component
 
-const PracticeVocabulary = () => {
+const SpokenRepetition = () => {
   const {
     setMessages,
     isMuted,
@@ -100,7 +100,7 @@ const PracticeVocabulary = () => {
   useEffect(() => {
     if (socket) {
       socket.on("message", async (newMessage: Message) => {
-        console.log("received message Event", newMessage.id, newMessage.text);
+        // console.log("received message Event", newMessage.id, newMessage.text);
         if (newMessage.text) {
           setCurrentTranscript(newMessage.text);
         }
@@ -215,11 +215,9 @@ const PracticeVocabulary = () => {
           //   } relative`}
           // >
           // use the bot-message class
-          <div className="bot-message">
-            <div className="word-container">
-              <div className="french-word">{currentWord.french}</div>
-              <div className="german-word">{currentWord.german}</div>
-            </div>
+          <div className={`word-container ${highlight ? "highlight" : ""}`}>
+            <div className="french-word">{currentWord.french}</div>
+            <div className="german-word">{currentWord.german}</div>
             {/* Audio Player */}
             {/* if blob url */}
             {audioUrl && (
@@ -286,4 +284,4 @@ const PracticeVocabulary = () => {
   );
 };
 
-export default PracticeVocabulary;
+export default SpokenRepetition;
