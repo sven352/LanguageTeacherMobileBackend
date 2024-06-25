@@ -31,6 +31,7 @@ const WordMatching = () => {
   const [selectedWordIndex, setSelectedWordIndex] = useState<number | null>(
     null
   );
+  const [matchedIndexes, setMatchedIndexes] = useState<number[]>([]);
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
@@ -126,6 +127,12 @@ const WordMatching = () => {
     ) {
       // Correct match
       console.log("Correct match");
+      const matchedPairIndex = selectedAudioIndex;
+      setTimeout(() => {
+        setMatchedIndexes((prev) => [...prev, matchedPairIndex]);
+        setSelectedAudioIndex(null);
+        setSelectedWordIndex(null);
+      }, 400);
     }
   };
 
@@ -140,10 +147,19 @@ const WordMatching = () => {
       <div className="chat-content">
         <div className="matching-game-container">
           {vocabulary.map((item, index) => (
-            <div key={index} className="matching-row">
+            <div
+              key={index}
+              className={`matching-row ${
+                matchedIndexes.includes(index) ? "faded" : ""
+              }`}
+            >
               <div
                 className={`audio-box ${
                   selectedAudioIndex === index ? "selected" : ""
+                } ${matchedIndexes.includes(index) ? "correct" : ""} ${
+                  selectedAudioIndex === index && selectedWordIndex === index
+                    ? "matched"
+                    : ""
                 }`}
                 onClick={() => handleAudioClick(index, item.audioData)}
               >
@@ -154,11 +170,9 @@ const WordMatching = () => {
               <div
                 className={`word-box ${
                   selectedWordIndex === index ? "selected" : ""
-                } ${
-                  selectedAudioIndex !== null &&
-                  selectedWordIndex === index &&
-                  vocabulary[selectedAudioIndex].german === item.german
-                    ? "correct"
+                } ${matchedIndexes.includes(index) ? "correct" : ""} ${
+                  selectedAudioIndex === index && selectedWordIndex === index
+                    ? "matched"
                     : ""
                 }`}
                 onClick={() => handleWordClick(index)}

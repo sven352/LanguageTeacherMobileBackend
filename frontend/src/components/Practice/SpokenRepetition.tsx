@@ -238,12 +238,8 @@ const SpokenRepetition = () => {
         )}
 
         {currentTranscript && (
-          <div className="spoken-word">
-            <div className="word-box">
-              <div className={`word-container ${highlight ? "highlight" : ""}`}>
-                <div className="french-word">{currentTranscript}</div>
-              </div>
-            </div>
+          <div className={`word-container ${highlight ? "highlight" : ""}`}>
+            <div className="french-word">{currentTranscript}</div>
           </div>
         )}
       </div>

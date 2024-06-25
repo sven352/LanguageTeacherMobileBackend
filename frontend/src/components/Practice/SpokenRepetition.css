@@ -31,6 +31,7 @@
   align-items: center; /* Center content vertically */
   padding: 20px; /* Ensure there is enough padding for the button to be positioned */
   border-radius: 8px;
+  margin: 5px; /* Adjust margin as needed */
 }
 
 .french-word {
