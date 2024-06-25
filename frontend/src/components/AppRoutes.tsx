@@ -22,6 +22,7 @@ import NavbarBottom from "./NavBar/NavBarBottom";
 import Roleplay from "./roleplay/Roleplay";
 import { ChatProvider } from "../context/chatContext";
 import SpokenRepetition from "./Practice/SpokenRepetition";
+import WordMatching from "./Practice/WordMatching";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -75,7 +76,7 @@ const AppRoutes: React.FC = () => {
       />
 
       <Route
-        path="/practice-vocabulary"
+        path="/spoken-repetition"
         element={
           <ProtectedRoute>
             {/* <SocketContext.Provider value={socket}> */}
@@ -83,6 +84,22 @@ const AppRoutes: React.FC = () => {
               <div className="overview-container">
                 {/* <NavbarBottom /> */}
                 <SpokenRepetition />
+              </div>
+            </ChatProvider>
+            {/* </SocketContext.Provider> */}
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/word-matching"
+        element={
+          <ProtectedRoute>
+            {/* <SocketContext.Provider value={socket}> */}
+            <ChatProvider>
+              <div className="overview-container">
+                {/* <NavbarBottom /> */}
+                <WordMatching />
               </div>
             </ChatProvider>
             {/* </SocketContext.Provider> */}

@@ -25,10 +25,13 @@ const Practice: React.FC = () => {
     return (
       <div className="menu-options-container">
         <div
-          onClick={() => navigate("/practice-vocabulary")}
+          onClick={() => navigate("/spoken-repetition")}
           className="menu-item"
         >
-          {t("Vocabulary")}
+          {t("Repeat Speaking")}
+        </div>
+        <div onClick={() => navigate("/word-matching")} className="menu-item">
+          {t("Word Matching")}
         </div>
       </div>
     );

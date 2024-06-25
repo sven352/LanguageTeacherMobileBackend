@@ -142,12 +142,21 @@ const SpokenRepetition = () => {
 
   useEffect(() => {
     if (playSound) {
-      audioRef.current.src = "/interface-1-126517.mp3"; // Adjust path as necessary
+      audioRef.current.src = "/new-notification-7-210334.mp3"; // Adjust path as necessary
       audioRef.current
         .play()
         .catch((err) => console.error("Sound playback failed", err));
     }
   }, [playSound]);
+
+  useEffect(() => {
+    if (audioUrl && audioRef.current) {
+      audioRef.current.src = audioUrl;
+      audioRef.current
+        .play()
+        .catch((err) => console.error("Audio playback failed", err));
+    }
+  }, [audioUrl]);
 
   const compareSpokenWord = () => {
     if (!currentWord || !currentTranscript) return;
