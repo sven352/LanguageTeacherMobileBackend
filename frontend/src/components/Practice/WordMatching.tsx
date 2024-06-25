@@ -32,6 +32,8 @@ const WordMatching = () => {
     null
   );
   const [matchedIndexes, setMatchedIndexes] = useState<number[]>([]);
+  const [currentBatchIndex, setCurrentBatchIndex] = useState<number>(0);
+  const batchSize = 3;
 
   if (socket?.disconnected) {
     console.log("Socket disconnected, attempting to reconnect");
@@ -128,10 +130,26 @@ const WordMatching = () => {
       // Correct match
       console.log("Correct match");
       const matchedPairIndex = selectedAudioIndex;
+
+      const newMatchedIndexes = [...matchedIndexes, matchedPairIndex];
+
       setTimeout(() => {
-        setMatchedIndexes((prev) => [...prev, matchedPairIndex]);
+        setMatchedIndexes(newMatchedIndexes);
         setSelectedAudioIndex(null);
         setSelectedWordIndex(null);
+
+        // Check if all pairs in the current batch are matched
+        const batchStartIndex = currentBatchIndex * batchSize;
+        const batchEndIndex = batchStartIndex + batchSize;
+        const currentBatch = vocabulary.slice(batchStartIndex, batchEndIndex);
+        const allMatched = currentBatch.every((_, i) =>
+          newMatchedIndexes.includes(batchStartIndex + i)
+        );
+
+        if (allMatched) {
+          // Move to the next batch
+          setCurrentBatchIndex((prev) => prev + 1);
+        }
       }, 400);
     }
   };
@@ -141,27 +159,48 @@ const WordMatching = () => {
     setIsModalOpen(false);
   };
 
+  const getCurrentBatch = () => {
+    const batchStartIndex = currentBatchIndex * batchSize;
+    const batchEndIndex = batchStartIndex + batchSize;
+    return vocabulary.slice(batchStartIndex, batchEndIndex);
+  };
+
   return (
     <div className="chat-container">
       <BasicNavBar setIsMuted={setIsMuted} isMuted={isMuted} />
       <div className="chat-content">
         <div className="matching-game-container">
-          {vocabulary.map((item, index) => (
+          {getCurrentBatch().map((item, index) => (
             <div
               key={index}
               className={`matching-row ${
-                matchedIndexes.includes(index) ? "faded" : ""
+                matchedIndexes.includes(index + currentBatchIndex * batchSize)
+                  ? "faded"
+                  : ""
               }`}
             >
               <div
                 className={`audio-box ${
-                  selectedAudioIndex === index ? "selected" : ""
-                } ${matchedIndexes.includes(index) ? "correct" : ""} ${
-                  selectedAudioIndex === index && selectedWordIndex === index
+                  selectedAudioIndex === index + currentBatchIndex * batchSize
+                    ? "selected"
+                    : ""
+                } ${
+                  matchedIndexes.includes(index + currentBatchIndex * batchSize)
+                    ? "correct"
+                    : ""
+                } ${
+                  selectedAudioIndex ===
+                    index + currentBatchIndex * batchSize &&
+                  selectedWordIndex === index + currentBatchIndex * batchSize
                     ? "matched"
                     : ""
                 }`}
-                onClick={() => handleAudioClick(index, item.audioData)}
+                onClick={() =>
+                  handleAudioClick(
+                    index + currentBatchIndex * batchSize,
+                    item.audioData
+                  )
+                }
               >
                 <AudioPlayer
                   blobUrl={`data:audio/wav;base64,${item.audioData}`}
@@ -169,13 +208,23 @@ const WordMatching = () => {
               </div>
               <div
                 className={`word-box ${
-                  selectedWordIndex === index ? "selected" : ""
-                } ${matchedIndexes.includes(index) ? "correct" : ""} ${
-                  selectedAudioIndex === index && selectedWordIndex === index
+                  selectedWordIndex === index + currentBatchIndex * batchSize
+                    ? "selected"
+                    : ""
+                } ${
+                  matchedIndexes.includes(index + currentBatchIndex * batchSize)
+                    ? "correct"
+                    : ""
+                } ${
+                  selectedAudioIndex ===
+                    index + currentBatchIndex * batchSize &&
+                  selectedWordIndex === index + currentBatchIndex * batchSize
                     ? "matched"
                     : ""
                 }`}
-                onClick={() => handleWordClick(index)}
+                onClick={() =>
+                  handleWordClick(index + currentBatchIndex * batchSize)
+                }
               >
                 {item.german}
               </div>
