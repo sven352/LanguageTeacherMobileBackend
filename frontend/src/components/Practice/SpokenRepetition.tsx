@@ -1,7 +1,6 @@
 import "./SpokenRepetition.css";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import BasicNavBar from "../BasicNavbar";
-
 import RecordMessage from "../chat/RecordMessage";
 import SendPromptInput from "../chat/SendPromptInput";
 import { Message } from "../../types/MessageType";
@@ -44,7 +43,7 @@ const SpokenRepetition = () => {
   const iconSize = "32";
   const [currentTranscript, setCurrentTranscript] = useState<string>("");
   const [vocabulary, setVocabulary] = useState<any>([]);
-  const [currentWord, setCurrentWord] = useState<any>([]);
+  const [currentWord, setCurrentWord] = useState<any>(null);
   const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
   const [correction, setCorrection] = useState<string>("");
   const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -63,6 +62,7 @@ const SpokenRepetition = () => {
   const closeModal = () => {
     setIsModalOpen(false);
   };
+
   const StartModal = ({
     onClose,
     onStart,
@@ -100,7 +100,6 @@ const SpokenRepetition = () => {
   useEffect(() => {
     if (socket) {
       socket.on("message", async (newMessage: Message) => {
-        // console.log("received message Event", newMessage.id, newMessage.text);
         if (newMessage.text) {
           setCurrentTranscript(newMessage.text);
         }
@@ -114,7 +113,7 @@ const SpokenRepetition = () => {
         console.log("data.vocabulary", data.vocabulary);
         setVocabulary(data.vocabulary);
         setCurrentWord(data.vocabulary[0]);
-        setAudioUrl(`data:audio/wav;base64,${data.vocabulary[0].audioData}`); // Set the initial audio URL
+        setAudioUrl(`data:audio/wav;base64,${data.vocabulary[0].audioData}`);
       });
 
       socket.on("unauthorized", () => {
@@ -138,11 +137,11 @@ const SpokenRepetition = () => {
 
   useEffect(() => {
     compareSpokenWord();
-  }, [vocabulary, currentTranscript]);
+  }, [currentTranscript]);
 
   useEffect(() => {
     if (playSound) {
-      audioRef.current.src = "/new-notification-7-210334.mp3"; // Adjust path as necessary
+      audioRef.current.src = "/new-notification-7-210334.mp3";
       audioRef.current
         .play()
         .catch((err) => console.error("Sound playback failed", err));
@@ -161,12 +160,23 @@ const SpokenRepetition = () => {
   const compareSpokenWord = () => {
     if (!currentWord || !currentTranscript) return;
 
+    console.log("currentWord:", currentWord);
+    console.log("currentTranscript:", currentTranscript);
+    console.log("studyLanguage:", studyLanguage);
+
     const cleanTranscript = currentTranscript
       .replace(/[^\w\s]/g, "")
       .replace(/["]+/g, "")
       .trim()
       .toLowerCase();
-    const cleanWord = currentWord[studyLanguage]
+
+    const wordEntry = currentWord[studyLanguage];
+    if (!wordEntry) {
+      console.error(`Word entry for ${studyLanguage} not found in currentWord`);
+      return;
+    }
+
+    const cleanWord = wordEntry.word
       .replace(/[^\w\s]/g, "")
       .replace(/["]+/g, "")
       .trim()
@@ -186,7 +196,7 @@ const SpokenRepetition = () => {
           setCurrentWord(vocabulary[newIndex]);
           setAudioUrl(
             `data:audio/wav;base64,${vocabulary[newIndex].audioData}`
-          ); // Update audio URL for the new word
+          );
           return newIndex;
         });
         setCurrentTranscript("");
@@ -218,18 +228,14 @@ const SpokenRepetition = () => {
             <h2>Congratulations! You've finished your vocabulary practice.</h2>
           </div>
         ) : (
-          //   <div
-          //   className={`message-actions-container ${
-          //     message.sender === "bot" ? "bot-message" : "user-message"
-          //   } relative`}
-          // >
-          // use the bot-message class
           <div className={`word-container ${highlight ? "highlight" : ""}`}>
-            <div className="french-word">{currentWord[studyLanguage]}</div>
-            <div className="german-word">{currentWord[uiLanguage]}</div>
+            <div className="french-word">
+              {currentWord && currentWord[studyLanguage]?.word}
+            </div>
+            <div className="german-word">
+              {currentWord && currentWord[uiLanguage]?.word}
+            </div>
 
-            {/* Audio Player */}
-            {/* if blob url */}
             {audioUrl && (
               <div className="audio-button">
                 <AudioPlayer blobUrl={audioUrl} />

@@ -175,24 +175,18 @@ const chatSocketHandler = (socket) => {
       socket.studyLanguage
     );
 
-    // TODO: check if audio file exists in database, if not, synthesize and save
     const speechService = new SpeechService(socket.studyLanguage);
     const synthesizedVocabulary = await Promise.all(
-      vocabulary.map(async (word) => {
-        const languageWord = word[socket.studyLanguage]; // Dynamically get the word in the study language
-
-        const audioData = await speechService.synthesizeSpeech(languageWord); // Ensure we synthesize the French word
+      vocabulary.A1.basic.map(async (entry) => {
+        const languageWord = entry[socket.studyLanguage].word; // Get the word in the study language
+        const audioData = await speechService.synthesizeSpeech(languageWord);
         return {
-          ...word,
+          ...entry,
           audioData: Buffer.from(audioData).toString("base64"), // Convert audio data to base64 string
         };
       })
     );
     socket.emit("vocabulary", { vocabulary: synthesizedVocabulary });
-  });
-
-  socket.on("disconnect", () => {
-    console.log("User disconnected", socket.id);
   });
 };
 
