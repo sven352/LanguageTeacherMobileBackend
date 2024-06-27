@@ -73,21 +73,6 @@ const chatSocketHandler = (socket) => {
     // socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'botMessage' });
   });
 
-  socket.on("vocabularyAudio", async (data) => {
-    const { vocAudioID, audioData } = data;
-    const transcript = await transcriptionService.transcribe(audioData);
-    console.log("transcript", transcript);
-    // const blobUrl = URL.createObjectURL(
-    //   new Blob([audioData], { type: "audio/wav" })
-    // );
-    socket.emit("message", {
-      id: vocAudioID,
-      sender: "user",
-      blobUrl: "",
-      text: transcript,
-    });
-  });
-
   socket.on("textMessage", async (data) => {
     const { text, messageId } = data;
     console.log("text", text);
@@ -104,6 +89,7 @@ const chatSocketHandler = (socket) => {
       role: "user",
       language: socket.studyLanguage, // TODO: get language from user"
     });
+    console.log("******************* to save message");
     await message.save();
     // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
   });
@@ -167,6 +153,21 @@ const chatSocketHandler = (socket) => {
     });
   });
 
+  socket.on("vocabularyAudio", async (data) => {
+    const { vocAudioID, audioData } = data;
+    const transcript = await transcriptionService.transcribe(audioData);
+    console.log("transcript", transcript);
+    // const blobUrl = URL.createObjectURL(
+    //   new Blob([audioData], { type: "audio/wav" })
+    // );
+    socket.emit("message", {
+      id: vocAudioID,
+      sender: "user",
+      blobUrl: "",
+      text: transcript,
+    });
+  });
+
   socket.on("requestVocabulary", async () => {
     const vocabularyService = new VocabularyService();
     const vocabulary = await vocabularyService.readVocabularyFromFile(
@@ -178,7 +179,9 @@ const chatSocketHandler = (socket) => {
     const speechService = new SpeechService(socket.studyLanguage);
     const synthesizedVocabulary = await Promise.all(
       vocabulary.map(async (word) => {
-        const audioData = await speechService.synthesizeSpeech(word.french); // Ensure we synthesize the French word
+        const languageWord = word[socket.studyLanguage]; // Dynamically get the word in the study language
+
+        const audioData = await speechService.synthesizeSpeech(languageWord); // Ensure we synthesize the French word
         return {
           ...word,
           audioData: Buffer.from(audioData).toString("base64"), // Convert audio data to base64 string

@@ -166,13 +166,13 @@ const SpokenRepetition = () => {
       .replace(/["]+/g, "")
       .trim()
       .toLowerCase();
-    const cleanFrenchWord = currentWord.french
+    const cleanWord = currentWord[studyLanguage]
       .replace(/[^\w\s]/g, "")
       .replace(/["]+/g, "")
       .trim()
       .toLowerCase();
 
-    if (cleanTranscript === cleanFrenchWord) {
+    if (cleanTranscript === cleanWord) {
       setHighlight(true);
       setPlaySound(true);
 
@@ -225,8 +225,9 @@ const SpokenRepetition = () => {
           // >
           // use the bot-message class
           <div className={`word-container ${highlight ? "highlight" : ""}`}>
-            <div className="french-word">{currentWord.french}</div>
-            <div className="german-word">{currentWord.german}</div>
+            <div className="french-word">{currentWord[studyLanguage]}</div>
+            <div className="german-word">{currentWord[uiLanguage]}</div>
+
             {/* Audio Player */}
             {/* if blob url */}
             {audioUrl && (

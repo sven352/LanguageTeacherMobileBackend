@@ -226,7 +226,7 @@ const WordMatching = () => {
                   handleWordClick(index + currentBatchIndex * batchSize)
                 }
               >
-                {item.german}
+                {item[uiLanguage]}
               </div>
             </div>
           ))}
