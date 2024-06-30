@@ -33,6 +33,9 @@ const Practice: React.FC = () => {
         <div onClick={() => navigate("/word-matching")} className="menu-item">
           {t("Word Matching")}
         </div>
+        <div onClick={() => navigate("/cloze-game")} className="menu-item">
+          {t("Cloze Game")}
+        </div>
       </div>
     );
   }, [navigate]);

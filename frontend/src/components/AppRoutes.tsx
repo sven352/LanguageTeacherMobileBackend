@@ -23,210 +23,233 @@ import Roleplay from "./roleplay/Roleplay";
 import { ChatProvider } from "../context/chatContext";
 import SpokenRepetition from "./Practice/SpokenRepetition";
 import WordMatching from "./Practice/WordMatching";
+import ClozeGame from "./Practice/ClozeGame";
+import ErrorBoundary from "./ErrorBoundary";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
   return (
-    <Routes>
-      <Route path="/" element={<Login onLoginSuccess={handleLoginSuccess} />} />
+    <ErrorBoundary>
+      <Routes>
+        <Route
+          path="/"
+          element={<Login onLoginSuccess={handleLoginSuccess} />}
+        />
 
-      <Route
-        path="/home"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            {/* <Navbar /> */}
-            {/* <NavbarTop /> */}
-            <div className="overview-container">
-              <NavbarBottom />
-              <HomePage />
-            </div>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/practice"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <div className="overview-container">
-              <NavbarBottom />
-              <Practice />
-            </div>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/practice"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <div className="overview-container">
-              <NavbarBottom />
-              <Practice />
-            </div>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/spoken-repetition"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <ChatProvider>
+        <Route
+          path="/home"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              {/* <Navbar /> */}
+              {/* <NavbarTop /> */}
               <div className="overview-container">
-                {/* <NavbarBottom /> */}
-                <SpokenRepetition />
+                <NavbarBottom />
+                <HomePage />
               </div>
-            </ChatProvider>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/word-matching"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <ChatProvider>
+        <Route
+          path="/practice"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
               <div className="overview-container">
-                {/* <NavbarBottom /> */}
-                <WordMatching />
+                <NavbarBottom />
+                <Practice />
               </div>
-            </ChatProvider>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/focus"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <div className="overview-container">
-              <NavbarBottom />
-              <Focus />
-            </div>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/vocabulary"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <Vocabulary />
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/roleplay"
-        element={
-          <ProtectedRoute>
-            <ChatProvider>
-              <Roleplay />
-            </ChatProvider>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/roleplay/:category"
-        element={
-          <ProtectedRoute>
-            <ChatProvider>
-              <Roleplay />
-            </ChatProvider>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/speaking"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <Speaking />
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/grammarly"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <Grammarly />
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/studyplan"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <StudyPlan />
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/flashcard"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <FlashcardPage />
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/chat"
-        element={
-          <ProtectedRoute>
-            {/* <SocketContext.Provider value={socket}> */}
-            <ChatProvider>
+        <Route
+          path="/practice"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
               <div className="overview-container">
-                {/* <NavbarBottom /> */}
-                <ControllerSocket taskbar={false} />
+                <NavbarBottom />
+                <Practice />
               </div>
-            </ChatProvider>
-            {/* </SocketContext.Provider> */}
-          </ProtectedRoute>
-        }
-      />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/login"
-        element={<Login onLoginSuccess={handleLoginSuccess} />}
-      />
+        <Route
+          path="/spoken-repetition"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <ChatProvider>
+                <div className="overview-container">
+                  {/* <NavbarBottom /> */}
+                  <SpokenRepetition />
+                </div>
+              </ChatProvider>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
 
-      <Route path="/register" element={<Register />} />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <Profile />
-          </ProtectedRoute>
-        }
-      />
-    </Routes>
+        <Route
+          path="/word-matching"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <ChatProvider>
+                <div className="overview-container">
+                  {/* <NavbarBottom /> */}
+                  <WordMatching />
+                </div>
+              </ChatProvider>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/cloze-game"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <ChatProvider>
+                <div className="overview-container">
+                  {/* <NavbarBottom /> */}
+                  <ClozeGame />
+                </div>
+              </ChatProvider>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/focus"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <div className="overview-container">
+                <NavbarBottom />
+                <Focus />
+              </div>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/vocabulary"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <Vocabulary />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/roleplay"
+          element={
+            <ProtectedRoute>
+              <ChatProvider>
+                <Roleplay />
+              </ChatProvider>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/roleplay/:category"
+          element={
+            <ProtectedRoute>
+              <ChatProvider>
+                <Roleplay />
+              </ChatProvider>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/speaking"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <Speaking />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/grammarly"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <Grammarly />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/studyplan"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <StudyPlan />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/flashcard"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <FlashcardPage />
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/chat"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <ChatProvider>
+                <div className="overview-container">
+                  {/* <NavbarBottom /> */}
+                  <ControllerSocket taskbar={false} />
+                </div>
+              </ChatProvider>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/login"
+          element={<Login onLoginSuccess={handleLoginSuccess} />}
+        />
+
+        <Route path="/register" element={<Register />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </ErrorBoundary>
   );
 };
 
