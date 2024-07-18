@@ -1,23 +1,16 @@
 import React, { useState, useContext, useEffect } from "react";
 import { UserContext } from "../../context/user";
+import { AppSettingsContext } from "../../context/settings";
 import { User } from "../../types/UserType";
 import AudioPlayer from "./AudioPlayer"; // Assume this is defined in AudioPlayer.tsx
 import { Message } from "../../types/MessageType";
+import "./Chat.css";
 
 interface MessageListProps {
   messages: Message[];
   isLoading: boolean;
-  onTranslate: (
-    messageId: number,
-    text: string,
-    targetLanguage: string
-  ) => void;
-  onExplainWord: (
-    message: string,
-    word: string,
-    messageId: number,
-    firstLanguage: string
-  ) => void;
+  onTranslate: (messageId: number, text: string) => void;
+  onExplainWord: (message: string, word: string, messageId: number) => void;
 }
 
 interface WordExplanationInfo {
@@ -34,15 +27,12 @@ const MessageList: React.FC<MessageListProps> = ({
   // State to track which message's dropdown is open
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
   const [wordExplanations, setWordExplanations] = useState<string | null>(null);
+  const [explainedWord, setExplainedWord] = useState<string>(""); // [1
   const [wordExplanationInfo, setWordExplanationInfo] =
     useState<WordExplanationInfo>({
       messageID: null,
       wordIndex: null,
     });
-
-  const { firstLanguage } = useContext(UserContext) as {
-    firstLanguage: string;
-  };
 
   const handleWordClick = (
     message: string,
@@ -50,20 +40,26 @@ const MessageList: React.FC<MessageListProps> = ({
     wordIndex: number,
     word: string
   ) => {
-    setOpenDropdownId(null);
-    // Call translation API or function for the word
-    onExplainWord(message, word, messageId, firstLanguage);
+    setOpenDropdownId(null); // Close the message translation dropdown
+    // check if word has already been explained
+    if (
+      !messages
+        .find((msg) => msg.id === messageId)
+        ?.explainedWords?.includes(word)
+    ) {
+      onExplainWord(message, word, messageId); // Call translation API or function for the word
+    }
     setWordExplanationInfo({
       messageID: messageId,
       wordIndex: wordIndex,
     });
+    setExplainedWord(word);
   };
 
   const handleDropdownOpen = (messageId: number, text: string) => {
     toggleDropdown(messageId);
     if (!messages.find((msg) => msg.id === messageId)?.translatedText) {
-      console.log("firstLanguage", firstLanguage);
-      onTranslate(messageId, text, firstLanguage);
+      onTranslate(messageId, text);
     }
   };
   // Function to toggle dropdown visibility for a specific message
@@ -81,23 +77,51 @@ const MessageList: React.FC<MessageListProps> = ({
 
   // Dropdown component
   const Dropdown = ({ translation }: { translation: string }) => (
-    <div className="absolute bg-violet-500 text-violet-100 rounded p-3">
-      {translation}
-    </div>
+    <div className="translation-modal">{translation}</div>
   );
-  const WordDropdown = ({ wordExplanation }: { wordExplanation: string }) => {
-    const lines = wordExplanation.split("\n").map((line, index) => (
+  const WordDropdown = ({
+    wordExplanations,
+    explainedWords,
+  }: {
+    wordExplanations: string[];
+    explainedWords: string[];
+  }) => {
+    // get index of explainedWord in explainedWords
+    const index = explainedWords.indexOf(explainedWord);
+    const explaination = wordExplanations[index];
+
+    if (!explaination) {
+      // loading circle
+      return (
+        <div className="word-Modal flex-start">
+          <div className="animate-pulse">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              fill="rgba(91, 33, 182, 1)"
+              viewBox="0 0 16 16"
+            >
+              <path d="M7.657 6.247c.11-.33.576-.33.686 0l.645 1.937a2.89 2.89 0 0 0 1.829 1.828l1.936.645c.33.11.33.576 0 .686l-1.937.645a2.89 2.89 0 0 0-1.828 1.829l-.645 1.936a.361.361 0 0 1-.686 0l-.645-1.937a2.89 2.89 0 0 0-1.828-1.828l-1.937-.645a.361.361 0 0 1 0-.686l1.937-.645a2.89 2.89 0 0 0 1.828-1.828zM3.794 1.148a.217.217 0 0 1 .412 0l.387 1.162c.173.518.579.924 1.097 1.097l1.162.387a.217.217 0 0 1 0 .412l-1.162.387A1.73 1.73 0 0 0 4.593 5.69l-.387 1.162a.217.217 0 0 1-.412 0L3.407 5.69A1.73 1.73 0 0 0 2.31 4.593l-1.162-.387a.217.217 0 0 1 0-.412l1.162-.387A1.73 1.73 0 0 0 3.407 2.31zM10.863.099a.145.145 0 0 1 .274 0l.258.774c.115.346.386.617.732.732l.774.258a.145.145 0 0 1 0 .274l-.774.258a1.16 1.16 0 0 0-.732.732l-.258.774a.145.145 0 0 1-.274 0l-.258-.774a1.16 1.16 0 0 0-.732-.732L9.1 2.137a.145.145 0 0 1 0-.274l.774-.258c.346-.115.617-.386.732-.732z" />
+            </svg>
+          </div>
+        </div>
+      );
+    }
+    const lines = explaination.split("\n").map((line, index) => (
       <React.Fragment key={index}>
         {line}
         <br />
       </React.Fragment>
     ));
+    // const lines = (
+    //   <React.Fragment key={index}>
+    //     {explaination}
+    //     <br />
+    //   </React.Fragment>
+    // )
 
-    return (
-      <div className="absolute bg-violet-500 text-violet-100 rounded p-3">
-        {lines}
-      </div>
-    );
+    return <div className="word-Modal">{lines}</div>;
   };
 
   useEffect(() => {
@@ -118,31 +142,28 @@ const MessageList: React.FC<MessageListProps> = ({
   }, []);
 
   return (
-    <div className="mt-5 px-5 relative">
-      {/* {" "} */}
-      {/* Add relative to position the dropdown */}
+    <div className="message-list">
       {messages.map((message, index) => (
         <div
+          // message component
           key={message.id}
-          className={`flex mb-4 ${
+          className={`message-row-container ${
             message.sender === "bot" ? "justify-start" : "justify-end"
           }`}
           style={{
             position: "relative",
             zIndex:
               openDropdownId === message.id ? 1000 : messages.length - index,
-          }}>
-          <div className="flex-col max-w-lg">
+          }}
+        >
+          <div className="message-container">
             <div
-              className={`p-4 ${
-                message.sender === "bot"
-                  ? "bg-white border-2 border-violet-400/50 rounded-r-3xl rounded-bl-3xl"
-                  : "bg-violet-200 border-2 border-violet-400/50 rounded-l-3xl rounded-tr-3xl"
+              className={`flex flex-col text-wrap rounded-t-2xl p-2 w-full ${
+                message.sender === "bot" ? "bot-message" : "user-message"
               } relative`}
-              style={{
-                wordWrap: "break-word",
-              }}>
-              <div className="mb-2">
+            >
+              {/* clickable message text */}
+              <div className="message-text">
                 {" "}
                 {message.text?.split(" ").map((word, index) => (
                   <span
@@ -161,46 +182,75 @@ const MessageList: React.FC<MessageListProps> = ({
                         index,
                         word
                       );
-                    }}>
+                    }}
+                  >
                     {word}
                   </span>
                 ))}
               </div>
-              <AudioPlayer blobUrl={message.blobUrl} />
+            </div>
+            {/* Dropdown for the specific message */}
+            {openDropdownId === message.id && (
+              <Dropdown translation={message.translatedText || ""} />
+            )}
+            {/* Word translation dropdown */}
+            {wordExplanationInfo.messageID === message.id && (
+              <WordDropdown
+                wordExplanations={message.wordExplanations || []}
+                explainedWords={message.explainedWords || []}
+              />
+            )}
+            <div
+              className={`message-actions-container ${
+                message.sender === "bot" ? "bot-message" : "user-message"
+              } relative`}
+            >
+              {/* Audio Player */}
+              {/* if blob url */}
+              {message.blobUrl && (
+                <div className="audio-button">
+                  <AudioPlayer blobUrl={message.blobUrl} />
+                </div>
+              )}
+              <div className="flex-grow"></div>
               {/* Dropdown Arrow */}
               <div
-                className="absolute top-0 right-0 mt-2 mr-2 cursor-pointer"
+                // className="absolute bottom-2 right-2 mt-2 mr-2 cursor-pointer"
+                className={`translate-button ${
+                  openDropdownId !== null && message.id === openDropdownId
+                    ? "tl-bt-active"
+                    : ""
+                }`}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleDropdownOpen(
                     message.id,
                     message.text || "no text found"
                   );
-                }}>
+                }}
+              >
                 <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 20 20"
-                  fill="currentColor">
-                  <path
-                    fillRule="evenodd"
-                    d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                    clipRule="evenodd"
-                  />
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  fill="currentColor"
+                  viewBox="0 0 16 16"
+                  color={`${
+                    openDropdownId !== null && message.id === openDropdownId
+                      ? "rgba(91, 33, 182, 0.7)"
+                      : "rgba(133, 133, 133, 1)"
+                  }`}
+                >
+                  <path d="M4.545 6.714 4.11 8H3l1.862-5h1.284L8 8H6.833l-.435-1.286zm1.634-.736L5.5 3.956h-.049l-.679 2.022z" />
+                  <path d="M0 2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zm7.138 9.995q.289.451.63.846c-.748.575-1.673 1.001-2.768 1.292.178.217.451.635.555.867 1.125-.359 2.08-.844 2.886-1.494.777.665 1.739 1.165 2.93 1.472.133-.254.414-.673.629-.89-1.125-.253-2.057-.694-2.82-1.284.681-.747 1.222-1.651 1.621-2.757H14V8h-3v1.047h.765c-.318.844-.74 1.546-1.272 2.13a6 6 0 0 1-.415-.492 2 2 0 0 1-.94.31" />
                 </svg>
               </div>
-              {/* Dropdown for the specific message */}
-              {openDropdownId === message.id && (
-                <Dropdown translation={message.translatedText || ""} />
-              )}
-              {/* Word translation dropdown */}
-              {wordExplanationInfo.messageID === message.id && (
-                <WordDropdown wordExplanation={message.explainedWords || ""} />
-              )}
             </div>
           </div>
         </div>
       ))}
       {/* Rest of your component */}
+      <div className="h-20 min-h-20"/>
     </div>
   );
 };

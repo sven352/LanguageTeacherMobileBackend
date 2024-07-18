@@ -1,10 +1,12 @@
 import React, { useState } from "react";
+import "./Login.css";
+import "../../styles/Buttons.css";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import AuthService from "../../services/AuthService";
 import { User } from "../../types/UserType";
 import { Link, Navigate } from "react-router-dom";
-import "../../styles/Buttons.css";
+
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
   const [message, setMessage] = useState("");

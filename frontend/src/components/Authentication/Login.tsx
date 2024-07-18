@@ -4,6 +4,7 @@ import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import AuthService from "../../services/AuthService";
 import "../../styles/Buttons.css";
+import "./Login.css"
 interface Props {
   onLoginSuccess: () => void;
 }

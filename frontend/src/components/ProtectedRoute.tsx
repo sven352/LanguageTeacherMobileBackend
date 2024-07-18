@@ -23,7 +23,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
           Authorization: `Bearer ${token}`,
         },
       });
-      console.log("/health response:", response);
+      // console.log("/health response:", response);
       // If verification is successful
       setIsVerified(true);
     } catch (error) {
@@ -45,7 +45,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }, [currentUser, location]);
 
   if (isLoading) {
-    console.log("loading");
+    // console.log("loading");
     return <div></div>;
   }
   if (!isVerified) {
@@ -53,7 +53,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/login" />;
   }
   if (isVerified && !isLoading) {
-    console.log("verified and not loading");
+    // console.log("verified and not loading");
     return <>{children}</>;
   }
 };

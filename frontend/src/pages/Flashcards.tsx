@@ -52,7 +52,7 @@ const FlashcardPage: React.FC<{}> = () => {
   };
 
   return (
-    <div className="home-container" style={pageStyle}>
+    <div className="menu-container" style={pageStyle}>
       <div style={inputColumnStyle}>
         <textarea
           value={inputContent}

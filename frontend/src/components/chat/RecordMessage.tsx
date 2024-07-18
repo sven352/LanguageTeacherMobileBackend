@@ -1,33 +1,47 @@
-import { ReactMediaRecorder } from "react-media-recorder";
-import RecordIcon from "./RecordIcon";
+import { useEffect } from "react";
+import { useReactMediaRecorder } from "react-media-recorder";
 
 type Props = {
-  handleStopRecording: any;
+  handleStopRecording: (blobUrl: string) => void;
 };
 
 const RecordMessage = ({ handleStopRecording }: Props) => {
+  const {
+    status,
+    startRecording: startRecord,
+    stopRecording: stopRecord,
+    mediaBlobUrl,
+  } = useReactMediaRecorder({ 
+    audio: true,
+    onStop: (blobUrl) => handleStopRecording(blobUrl),
+  });
+
+  const startRecording = () => {
+    return startRecord();
+  }
+  const stopRecording = () => {
+    return stopRecord();
+  }
+
+  
   return (
-    <ReactMediaRecorder
-      audio
-      onStop={handleStopRecording}
-      render={({ status, startRecording, stopRecording }) => (
-        <div className="flex-col item-center">
-          <button
-            onMouseDown={startRecording}
-            onMouseUp={stopRecording}
-            className="bg-white p-4 rounded-full">
-            <RecordIcon
-              classText={
-                status == "recording"
-                  ? "animate-pulse text-red-500"
-                  : "text-sky-500"
-              }
-            />
-          </button>
-          <p className="mt-2 text-white font-light">{status}</p>
-        </div>
+    <div className="flex flex-row items-center justify-center align-middle">
+      {status === "recording" ? (
+        <button  
+          onClick={stopRecording}
+          className="stop-recording-button">
+          <div className="stop-recording-square animate-pulse">
+          </div>
+        </button>
+      ) : (
+        <button
+          onClick={startRecording}
+          className="start-recording-button">
+          <div className="start-recording-circle">
+          </div>
+        </button>
       )}
-    />
+    </div>
   );
 };
 

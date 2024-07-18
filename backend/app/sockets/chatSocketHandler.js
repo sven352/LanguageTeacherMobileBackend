@@ -4,19 +4,41 @@ import TranscriptionService from "../services/transcriptionService.js";
 import BotService from "../services/botService.js";
 import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
-console.log("Initializing chatSocketHandler");
+import SpeechService from "../services/speechService.js";
+import VocabularyService from "../services/vocabularyService.js";
+// console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
+const transcriptionService = new TranscriptionService();
+const botService = new BotService();
 
 const chatSocketHandler = (socket) => {
-  const transcriptionService = new TranscriptionService();
-  const botService = new BotService();
   socket.use(verifyTokenSocket(socket));
+  // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
+  socket.on("startSession", async () => {
+    botService.uiLanguage = socket.uiLanguage;
+    botService.studyLanguage = socket.studyLanguage;
+    botService.resetHistory();
+    console.log(
+      "updated languges and rest history:",
+      socket.uiLanguage,
+      socket.studyLanguage
+    );
+  });
+
+  socket.on("resetChatHistory", async () => {
+    botService.resetHistory();
+  });
+
   socket.on("audioMessage", async (data) => {
-    // console.log(data)
     const { messageId, audioData } = data;
-    // console.log type of messageId
     console.log("messageId", messageId);
-    const transcript = await transcriptionService.transcribe(audioData);
+    let transcript = "";
+    try {
+      transcript = await transcriptionService.transcribe(audioData);
+      console.log("transcript", transcript);
+    } catch (error) {
+      console.log(error);
+    }
     socket.emit("message", {
       id: messageId,
       sender: "user",
@@ -33,7 +55,7 @@ const chatSocketHandler = (socket) => {
       messageId: messageId,
       text: transcript,
       role: "user",
-      language: "english", // TODO: get language from user"
+      language: socket.studyLanguage,
     });
     const audioMessage = new AudioMessage({
       user_Id: socket.decoded.id,
@@ -42,7 +64,7 @@ const chatSocketHandler = (socket) => {
       messageId: messageId,
       text: transcript,
       role: "user",
-      language: "english", // TODO: get language from user"
+      language: socket.studyLanguage,
       audioData: audioData,
     });
 
@@ -54,6 +76,7 @@ const chatSocketHandler = (socket) => {
   socket.on("textMessage", async (data) => {
     const { text, messageId } = data;
     console.log("text", text);
+    console.log(socket.uiLanguage, socket.studyLanguage);
     await botService.conversation(text, socket);
 
     ///SAVE TEXT MESSAGES USER
@@ -64,40 +87,106 @@ const chatSocketHandler = (socket) => {
       messageId: messageId,
       text: text,
       role: "user",
-      language: "english", // TODO: get language from user"
+      language: socket.studyLanguage, // TODO: get language from user"
     });
+    console.log("******************* to save message");
     await message.save();
     // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
   });
 
   socket.on("translateMessage", async (data) => {
     const translationService = new TranslationService();
-    const { text, messageId, targetLanguage } = data;
+    const { text, messageId } = data;
     console.log("text", text);
     const translatedText = await translationService.translate(
       text,
-      targetLanguage
+      socket.uiLanguage
     );
     socket.emit("translated", { id: messageId, text: translatedText });
   });
 
   socket.on("explainWord", async (data) => {
-    const { message, word, messageId, firstLanguage } = data;
-    const displayText = await botService.explainWord(
-      message,
-      word,
-      firstLanguage
-    );
-    socket.emit("wordExplained", { id: messageId, displayText: displayText });
+    const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
+    const { message, word, messageId } = data;
+    const displayText = await botService.explainWord(message, word);
+    socket.emit("wordExplained", {
+      id: messageId,
+      displayText: displayText,
+      explainedWord: word,
+    });
   });
 
-  // socket.on('resetChatHistory', async (data) => {
-  //     botService.chatHistory = [];
-  //     socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'Chat history reset' });
-  // });
+  socket.on("giveSuggestion", async () => {
+    const suggestions = await botService.generateSuggestions();
+    socket.emit("suggestions", {
+      suggestions: suggestions,
+    });
+  });
 
-  socket.on("disconnect", () => {
-    console.log("User disconnected", socket.id);
+  socket.on("createTopics", async (data) => {
+    const { category } = data;
+    const topicList = await botService.generateTopics(category);
+    socket.emit("topicsCreated", { topics: topicList });
+  });
+
+  socket.on("getRoleplayTasks", async (data) => {
+    const { category, topic } = data;
+    const { roleplayIntro, roleplayTasks } =
+      await botService.generateRoleplayTasks(category, topic);
+    botService.mode = "roleplay";
+    botService.roleplay.active = true;
+    botService.roleplay.tasks = roleplayTasks.join(" | ");
+    botService.roleplay.remainingTasks = roleplayTasks.slice(1);
+    botService.roleplay.intro = roleplayIntro.replace("intro: ", "");
+    botService.roleplay.currentTask = roleplayTasks[0];
+    botService.roleplay.topic = topic;
+    botService.roleplay.category = category;
+    //   const roleplayTasks = [
+    //     "Greet the ticket agent politely.",
+    //     "Ask for a ticket to your destination",
+    //     "Thank the agent and say goodbye."
+    // ]
+    // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
+    socket.emit("roleplayTasksCreated", {
+      roleplayTasks: roleplayTasks,
+      roleplayIntro: roleplayIntro,
+    });
+  });
+
+  socket.on("vocabularyAudio", async (data) => {
+    const { vocAudioID, audioData } = data;
+    const transcript = await transcriptionService.transcribe(audioData);
+    console.log("transcript", transcript);
+    // const blobUrl = URL.createObjectURL(
+    //   new Blob([audioData], { type: "audio/wav" })
+    // );
+    socket.emit("message", {
+      id: vocAudioID,
+      sender: "user",
+      blobUrl: "",
+      text: transcript,
+    });
+  });
+
+  socket.on("requestVocabulary", async () => {
+    const vocabularyService = new VocabularyService();
+    const vocabulary = await vocabularyService.readVocabularyFromFile(
+      socket.uiLanguage,
+      socket.studyLanguage
+    );
+
+    const speechService = new SpeechService(socket.studyLanguage);
+    const synthesizedVocabulary = await Promise.all(
+      vocabulary.A1.basic.map(async (entry) => {
+        const languageWord = entry[socket.studyLanguage].word; // Get the word in the study language
+        const audioData = await speechService.synthesizeSpeech(languageWord);
+        return {
+          ...entry,
+          audioData: Buffer.from(audioData).toString("base64"), // Convert audio data to base64 string
+        };
+      })
+    );
+    socket.emit("vocabulary", { vocabulary: synthesizedVocabulary });
   });
 };
 

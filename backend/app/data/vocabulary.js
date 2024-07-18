@@ -1,0 +1,97 @@
+const vocabulary = [
+  {
+    de: "hallo",
+    fr: "bonjour",
+    description: "Begrüßung",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "auf wiedersehen",
+    fr: "au revoir",
+    description: "Verabschiedung",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "bitte",
+    fr: "s'il vous plaît",
+    description:
+      "Höflichkeitsformel, Wortwörtlich: wenn es Ihnen gefällt, oder Sinngemäss: ich bitte Sie",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "danke",
+    fr: "merci",
+    description: "Dankesformel",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "ja",
+    fr: "oui",
+    description: "Zustimmung",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "nein",
+    fr: "non",
+    description: "Ablehnung",
+    example: "non, je ne veux pas = nein, ich will nicht",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "entschuldigung",
+    fr: "pardon",
+    description: "Entschuldigung",
+
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "ich heiß",
+    fr: "je m'appelle",
+    description: "Vorstellung, ",
+
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "wie heißen Sie",
+    fr: "comment vous appelez-vous",
+    description: "Frage nach Namen",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "wie geht's",
+    fr: "comment ça va",
+    description: "Frage nach Befinden",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "gut",
+    fr: "bien",
+    description: "bien = adverb, bon = adjektiv, bonne = adjektiv (feminin)",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "schlecht",
+    fr: "mal",
+    description: "Zustand",
+    level: "A1",
+    topic: "basics",
+  },
+  {
+    de: "ich komme aus",
+    fr: "je viens de",
+    description: "Herkunft",
+    level: "A1",
+    topic: "basics",
+  },
+];

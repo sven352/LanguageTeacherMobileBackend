@@ -19,13 +19,16 @@ const verifyToken = (req, res, next) => {
 };
 
 const verifyTokenSocket = (socket) => (packet, next) => {
-    const token = socket.handshake.auth.token;
+    const {token, uiLanguage, studyLanguage} = socket.handshake.auth; 
     if (!token) {
         return next(new Error('Authentication error'));
     }
     try {
+        console.log("Verify: studylanguage", studyLanguage, "uilanguage", uiLanguage)
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         socket.decoded = decoded;
+        socket.studyLanguage = studyLanguage;
+        socket.uiLanguage = uiLanguage;
         return next();
     } catch (err) {
         console.log('Authentication error')

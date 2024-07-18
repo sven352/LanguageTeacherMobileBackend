@@ -1,61 +1,82 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import { CSSProperties } from "react"; // Import CSSProperties
+import React, {useCallback, useContext, useEffect } from "react";
+import { useNavigate, Navigate } from "react-router-dom";
+import OptionMenu from "../components/OptionMenu";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import useSocket from "../hooks/useSocket";
+import { UserContext } from "../context/user";
+import { AppSettingsContext } from "../context/settings";
+import { REST_URL } from "../config";
+import { User } from "../types/UserType";
+
+
 
 const Focus: React.FC<{}> = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const { currentUser } = useContext(UserContext) as { currentUser: User };
+  const { uiLanguage, studyLanguage } = useContext(AppSettingsContext) as { uiLanguage: string, studyLanguage: string };
+  const token = currentUser ? currentUser.accessToken : null;
+  if (!token) {
+    console.log("No token available, cannot establish connection");
+    return <Navigate to="/login" />;
+  }  
+  // const socket = useSocket(REST_URL, token);
+  // if (socket?.disconnected) {
+  //   console.log("Socket disconnected, attempting to reconnect");
+  //   socket.connect();
+  //   socket.emit("startSession", { studyLanguage, uiLanguage });
+  // }  
 
-  const menuStyle: CSSProperties = {
-    display: "flex", // Correct type instead of string
-    flexDirection: "column", // Correct type instead of string
-    alignItems: "center",
-    justifyContent: "center",
-    height: "150px", // Adjust height as needed
-    margin: "20px auto",
-    borderRadius: "10px",
-    backgroundColor: "#6D28D9", // Your purple background color
-    color: "white",
-    fontSize: "1.5em", // Adjust font size as needed
-    fontWeight: "bold",
-    cursor: "pointer",
-    boxShadow: "0 4px 8px rgba(0, 0, 0, 0.4)", // Simple shadow for depth
-    maxWidth: "40%",
-    textAlign: "center",
-  };
-  // add background
-  const pageStyle: CSSProperties = {
-    backgroundColor: "#F5F3FF", // Your desired background color
-    minHeight: "100vh", // Make sure it covers the full height
-    padding: "20px",
-    textAlign: "center",
-    //TODO add background color
-  };
+  const items = ["roleplay"];
+
+  const handleClickOption = (item: string) => {
+    navigate("/" + item);
+  }
+
+  const options = useCallback(() => {
+    return (
+      <div className="menu-options-container">
+        {items.map((item, index) => (
+          <div
+            key={item + index}
+            onClick={() => handleClickOption(item)}
+            className="menu-item"
+          >
+            {t(item)}
+          </div>
+        ))}
+      </div>
+    );
+  }, [items, navigate]);
 
   return (
-    <div className="home-container" style={pageStyle}>
-      <div
-        onClick={() => navigate("/vocabulary")}
-        className="menu-item"
-        style={menuStyle}
-      >
-        WORTSCHATZ
-      </div>
-      <div
-        onClick={() => navigate("/grammarly")}
-        className="menu-item"
-        style={menuStyle}
-      >
-        GRAMMATIK
-      </div>
-      <div
-        onClick={() => navigate("/speaking")}
-        className="menu-item"
-        style={menuStyle}
-      >
-        SPRECHEN
-      </div>
-    </div>
+    // conditional rendering
+    <OptionMenu title={t("Focus")} content={options()} />
+
   );
 };
 
 export default Focus;
+
+
+      // <div className= "options-container">
+      //   <div
+      //     onClick={() => navigate("/vocabulary")}
+      //     className="menu-item"
+      //   >
+      //     WORTSCHATZ
+      //   </div>
+      //   <div
+      //     onClick={() => navigate("/grammarly")}
+      //     className="menu-item"
+      //   >
+      //     GRAMMATIK
+      //   </div>
+      //   <div
+      //     onClick={() => navigate("/speaking")}
+      //     className="menu-item"
+      //   >
+      //     SPRECHEN
+      //   </div>
+        // </div>

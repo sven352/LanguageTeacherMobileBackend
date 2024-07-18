@@ -17,56 +17,51 @@ import { BufferMemory } from "langchain/memory";
 import { Messages } from "openai/resources/beta/threads/messages/messages.js";
 import { ChatMessageHistory } from "langchain/memory";
 import { LLMChain } from "langchain/chains";
+import {
+  createConversationPrompt,
+  createWordExplanationPrompt,
+  createSuggestionPrompt,
+  createTopicsPrompt,
+  createRoleplayTasksPrompt,
+  creatRoleplayConversationPrompt,
+} from "../data/prompts.js";
 
 dotenv.config();
 
+const languageMapper = {
+  de: "german",
+  us: "english",
+  fr: "french",
+  es: "spanish",
+  it: "italian",
+  pt: "portuguese",
+  ru: "russian",
+  jp: "japanese",
+  cn: "chinese",
+};
+
 class BotService {
-  constructor() {
+  constructor(uiLanguage, studyLanguage) {
     // this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
     // this.chatModel = new ChatOpenAI({
     //     openAIApiKey: process.env.OPEN_AI_KEY,
     // });
-    this.systemPrompt = [systemPrompt[0].role, systemPrompt[0].content]; // 'You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. On every topic you have your opinion, which may or may not be the same as the one of the user. You are not an assistant. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words. Here is some information about the user: {userContext}'
-    this.explainWordPrompt = [
-      "human",
-      "Provide an explanation for the word {word} that is used in the text {text}. \
-Always provide the baseform of the word, the translation and a very simpel, short and commonly used example sentence for the word. \
-The example sentence should be different from the text used in the query\
-If the word is a noun, also provide the plural form of the word. \
-if the word is a verb, also provide the conjugation of the word in the most commonly used tense for the relevant personal pronouns. \
-if the word is an adjective, also provide the base form comparative and superlative form of the word. \
-If the word is a contraction, provide the long form of the contraction (base form) \
-Else, only provide the baseform, translation and example sentence \
-For translation and explaination use the language {firstLanguage}. Format your response in json format with the following keys:\n\
-'baseForm': provide base form of the word; mandatory; \n\
-'partOfSpeech': the part of speech of the word,\n\
-'translation': base form of the word in the user's first language {firstLanguage},\n\
-'pluralForm': plural form of the word,\n\
-'conjugation': list of conjugations in present tense for most relevant personal pronouns; language to use: {studyLanguage},\n\
-'exampleSentence': simpel and common example sentence for the word,\n\
-'exampleSentenceTranslation': translation of the example sentence in the user's first language {firstLanguage},\n\
-\n\
-If one of these keys does not apply for the word, the value for this key is ''.\n\
-Only return the json and nothing else.\n\
-\n\
-Example input: 'went' used in 'I went to a very expensive restaurant last night'; explaination language in this example is german .\n\
-Example output:\n\
-{{\n\
-  'baseForm': 'to go',\n\
-  'partOfSpeech': 'verb',\n\
-  'translation': 'gehen',\n\
-  'pluralForm': '',\n\
-  'conjugation':'[\n\
-    'I go',\n\
-    'you go',\n\
-    'he/she/it goes',\n\
-    'we go',\n\
-    'they g'\n\
-  ],\n\
-'exampleSentence': 'I go to school every day',\n\
-'exampleSentenceTranslation': 'Ich gehe jeden Tag zur Schule'\n\
-}}",
-    ];
+    this.uiLanguage = uiLanguage;
+    this.studyLanguage = studyLanguage;
+    this.character = "teacher";
+    this.mode = "grammarCorrection";
+    this.level = "absolute beginner (A1)";
+    this.roleplay = {
+      active: false,
+      category: "",
+      topic: "",
+      tasks: "",
+      currentTask: "",
+      intro: "",
+      persona: "",
+      convPrompt: "",
+    };
+
     this.generateFlashCardsPrompt = [
       "human",
       "Generate flashcards for the provided text.\n\
@@ -88,7 +83,7 @@ Example output:\n\
     ",
     ];
 
-    this.speechService = new SpeechService();
+    // this.speechService = new SpeechService(studyLanguage);
 
     this.chatModel = new ChatOpenAI({
       // modelName: "gpt-4",
@@ -97,53 +92,94 @@ Example output:\n\
     this.stringOutputParser = new StringOutputParser();
     this.JsonOutputParser = new JsonOutputParser();
     this.chatHistory = [];
+    this.chatHistroyString = "";
+    this.errorCount = 0;
     console.log("bot service initialized");
   }
 
-  async explainWord(message, word, firstLanguage) {
+  async explainWord(message, word) {
     try {
       const id = Date.now();
-      const chatPrompt = ChatPromptTemplate.fromMessages([
-        this.explainWordPrompt,
-      ]);
+      const explainWordPrompt = createWordExplanationPrompt(this.studyLanguage);
+      const chatPrompt = ChatPromptTemplate.fromMessages([explainWordPrompt]);
       console.log("exlain word", word, "in message", message);
-      const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      // const chain = chatPrompt.pipe(this.chatModel).pipe(this.JsonOutputParser);
+      const chain = chatPrompt.pipe(this.chatModel);
       const response = await chain.invoke({
         word: word,
         text: message,
-        firstLanguage: "german",
-        studyLanguage: "english",
+        uiLanguage: languageMapper[this.uiLanguage],
+        studyLanguage: languageMapper[this.studyLanguage],
       });
       console.log("response", response);
       // extract value from json and introduce them into a text
       // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${response.translation}\n\
       // ${response.conjugation? response.conjugation.join("\n") : response.plural? response.plural + "(plur.)": ""}\
       // ${response.irregular? "\n" + response.irregular : ""}`
-      const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${
-        response.translation
-      }\n\
-      ${
-        response.conjugation
-          ? response.conjugation.join("\n")
-          : response.plural
-          ? response.plural + "(plur.)"
-          : ""
-      }\n\
-      ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
-      return displayText;
+
+      // const displayText = `${response.baseForm} (${response.partOfSpeech}) - ${
+      //   response.translation
+      // }\n\
+      // ${
+      //   response.conjugation
+      //     ? response.conjugation.join("\n")
+      //     : response.plural
+      //     ? response.plural + "(plur.)"
+      //     : ""
+      // }\n\
+      // ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
+      // return displayText;
+      return response.content;
       // socket.emit("translated", { id: messageId, text: displayText});
     } catch (error) {
       console.error("Error during word explaination: ", error);
-      throw error;
+      // retry
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.explainWord(message, word, uiLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
     }
   }
 
   async conversation(userMessage, socket) {
     // TODO: data leakage between users
     try {
+      console.log("conversation language", this.studyLanguage);
+      let conversationPrompt = createConversationPrompt(
+        this.character,
+        this.mode,
+        true,
+        this.studyLanguage
+      );
+      let input = {
+        input: userMessage,
+        history: this.chatHistory,
+        studyLanguage: languageMapper[this.studyLanguage],
+        // userContext: languageInstructions,
+      };
+      if (this.roleplay.active) {
+        console.log("roleplay active");
+        conversationPrompt = this.roleplay.convPrompt;
+        input = {
+          input: userMessage,
+          history: this.chatHistory,
+          topic: this.roleplay.topic,
+          category: this.roleplay.category,
+          tasks: this.roleplay.tasks,
+          currentTask: this.roleplay.currentTask,
+          level: this.level,
+          persona: "You are service personal.",
+        };
+      } else {
+        console.log("roleplay inactive");
+      }
       const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
-        this.systemPrompt,
+        conversationPrompt,
         new MessagesPlaceholder("history"),
         ["user", "{input}"],
       ]);
@@ -151,38 +187,71 @@ Example output:\n\
       const chain = chatPrompt
         .pipe(this.chatModel)
         .pipe(this.stringOutputParser);
-      const stream = await chain.stream({
-        input: userMessage,
-        history: this.chatHistory,
-        userContext: "The user is 28 years old",
-      });
+      console.log("chat history", this.chatHistory);
+      // let languageInstructions = `Always speak ${languageMapper[this.studyLanguage]}.`
+      // if (['ru', 'jp', 'cn'].includes(this.studyLanguage)) {
+      //   languageInstructions += " Always use punctuation to show end of sentence."
+      // }
+      const stream = await chain.stream(input);
 
       let textBuffer = ""; // buffer to hold words until punctuation is reached
       let response = "";
+      const speechService = new SpeechService(this.studyLanguage);
       for await (const chunk of stream) {
         if (chunk) {
           response += chunk;
           textBuffer += chunk;
 
           // check if buffer is full sentence by checking for punctuation
-          if (textBuffer.match(/[\.\?\!]/g)) {
-            const arrayBuffer = await this.speechService.synthesizeSpeech(
-              textBuffer
-            );
-            const audioBuffer = Buffer.from(arrayBuffer);
-            socket.emit("message", {
-              id: id,
-              sender: "bot",
-              blobUrl: "",
-              text: textBuffer,
-              arrayBuffer: arrayBuffer,
-            });
-            textBuffer = "";
-          }
+          if (!["ru", "jp", "cn"].includes(this.studyLanguage))
+            if (textBuffer.match(/[\.\?\!]/g)) {
+              const arrayBuffer = await speechService.synthesizeSpeech(
+                textBuffer
+              );
+              const audioBuffer = Buffer.from(arrayBuffer);
+              console.log("response chunk", textBuffer);
+              socket.emit("message", {
+                id: id,
+                sender: "bot",
+                blobUrl: "",
+                text: textBuffer,
+                arrayBuffer: arrayBuffer,
+              });
+              textBuffer = "";
+            }
         }
+      }
+      if (["ru", "jp", "cn"].includes(this.studyLanguage)) {
+        const arrayBuffer = await speechService.synthesizeSpeech(textBuffer);
+        const audioBuffer = Buffer.from(arrayBuffer);
+        console.log("response chunk", textBuffer);
+        socket.emit("message", {
+          id: id,
+          sender: "bot",
+          blobUrl: "",
+          text: textBuffer,
+          arrayBuffer: arrayBuffer,
+        });
+        textBuffer = "";
       }
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
+      this.chatHistroyString += `User: ${userMessage}\nBot: ${response}\n`;
+      console.log("chat history", this.chatHistory);
+      if (this.roleplay.active) {
+        if (this.roleplay.currentTask) {
+          console.log("check completion");
+          if (await this.checkRoleplayTaskCompletion()) {
+            console.log("task completed", socket.id);
+            // update currentTask using tasks
+            socket.emit("roleplayTaskCompleted", {
+              task: this.roleplay.currentTask,
+            });
+            console.log("task completed sent", socket.id);
+            this.roleplay.currentTask = this.roleplay.remainingTasks.shift();
+          }
+        }
+      }
     } catch (error) {
       console.error("Error during chat completion: ", error);
       throw error;
@@ -190,6 +259,64 @@ Example output:\n\
   }
 
   // TODO: The generateFlashCards method recives a text from the frontend and then uses OpenAi should return an array of flashcards like the one above
+
+  async generateSuggestions() {
+    try {
+      let suggestionPrompt;
+      if (this.chatHistroyString === "") {
+        console.log("starter");
+        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, true);
+      } else {
+        console.log("suggestion");
+        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, false);
+      }
+      const chatPrompt = ChatPromptTemplate.fromMessages([suggestionPrompt]);
+      const chain = chatPrompt.pipe(this.chatModel);
+      const conversation = this.chatHistroyString ?? "";
+      const response = await chain.invoke({
+        conversation: conversation,
+        uiLanguage: languageMapper[this.uiLanguage],
+        studyLanguage: languageMapper[this.studyLanguage],
+      });
+      console.log("response", response);
+      return response.content;
+    } catch (error) {
+      console.error("Error during suggesting: ", error);
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.generateSuggestions(this.studyLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
+    }
+  }
+
+  async generateTopics(category) {
+    try {
+      const topicsPrompt = createTopicsPrompt(this.uiLanguage);
+      console.log("category", category);
+      console.log("topics prompt", topicsPrompt);
+      const chatPrompt = ChatPromptTemplate.fromMessages([topicsPrompt]);
+      const chain = chatPrompt.pipe(this.chatModel);
+      const response = await chain.invoke({
+        category: category,
+      });
+      console.log("response", response);
+      return response.content;
+    } catch (error) {
+      console.error("Error during topic generation: ", error);
+      if (this.errorCount < 2) {
+        this.errorCount++;
+        console.log("retrying explain word");
+        return await this.generateTopics(category, this.studyLanguage);
+      } else {
+        this.errorCount = 0;
+        return "Sorry, something went wrong. Please try again later.";
+      }
+    }
+  }
 
   async generateFlashCards(text) {
     // initialize cards
@@ -215,6 +342,82 @@ Example output:\n\
       throw error;
     }
   }
+
+  // Roleplay methods
+  async generateRoleplayTasks(category, topic) {
+    try {
+      const roleplayTasksPrompt = createRoleplayTasksPrompt(this.uiLanguage);
+      this.roleplay.convPrompt = creatRoleplayConversationPrompt(
+        this.studyLanguage
+      );
+      console.log(roleplayTasksPrompt);
+      const chatPrompt = ChatPromptTemplate.fromMessages([roleplayTasksPrompt]);
+
+      const chain = chatPrompt.pipe(this.chatModel);
+      const response = await chain.invoke({
+        category: category,
+        topic: topic,
+        level: this.level,
+      });
+      console.log("response", response);
+      const tasks = JSON.parse(response.content.replace(/'/g, '"')); // TODO parsing error catch
+      const intro = tasks.pop();
+      console.log("tasks", tasks);
+      console.log("intro", intro);
+      return { roleplayIntro: intro, roleplayTasks: tasks };
+    } catch (error) {
+      console.error("Error during roleplay creation", error);
+      throw error;
+    }
+  }
+  async generateRoleplayIntro(category, topic) {
+    try {
+      const roleplayIntorPrompt = createRoleplayIntroPrompt();
+      const chatPrompt = ChatPromptTemplate.fromMessages([roleplayIntorPrompt]);
+
+      const chain = chatPrompt.pipe(this.chatModel);
+      const response = await chain.invoke({
+        category: category,
+        topic: topic,
+      });
+      console.log("response", response);
+
+      return response;
+    } catch (error) {
+      console.error("Error during roleplay creation", error);
+      throw error;
+    }
+  }
+  async checkRoleplayTaskCompletion() {
+    const prompt =
+      "based on the chathistory, evaluate if the usher has completed the roleplay task '{task}' or not. If completed, return the boolean true, else return false. Here is the chathistory: {chatHistory}\n only return true or false";
+    const chatPrompt = ChatPromptTemplate.fromMessages(["human", prompt]);
+    const chain = chatPrompt.pipe(this.chatModel);
+    const response = await chain.invoke({
+      chatHistory: this.chatHistroyString,
+      task: this.roleplay.currentTask,
+    });
+    console.log("check completion response", response.content);
+    if (response.content === "true") {
+      return true;
+    }
+    return false;
+  }
+
+  resetHistory() {
+    this.chatHistory = [];
+    this.chatHistroyString = "";
+  }
+  // async getStringChatHistory() {
+  //   // add User: in front if HumanMessage
+  //   return this.chatHistory.map((message) => {
+  //     if (message instanceof HumanMessage) {
+  //       return `User: ${message.content}`;
+  //     } else {
+  //       return `Bot: ${message.content}`;
+  //     }
+  //   });
+  // }
 }
 
 export default BotService;

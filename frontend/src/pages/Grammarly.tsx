@@ -14,7 +14,7 @@ const Grammarly: React.FC<{}> = () => {
   };
 
   return (
-    <div className="home-container" style={pageStyle}>
+    <div className="menu-container" style={pageStyle}>
       <div>GRAMMARLY</div>
     </div>
   );

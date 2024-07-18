@@ -5,6 +5,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import connectMongoDB from "./db/mongodbConnection.js";
 import { Server } from "socket.io";
+import { verifyTokenSocket } from "./utils/verifyToken.js";
 // Import routes
 import healthRoutes from "./api/routes/healthRoutes.js";
 import authRoutes from "./api/routes/authRoutes.js";
@@ -13,6 +14,7 @@ import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
 import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
+import translationsRoutes from "./api/routes/translationsRoutes.js";
 import https from "https";
 import fs from "fs";
 import path from "path";
@@ -39,6 +41,7 @@ app.use("/", userRoutes);
 app.use("/chat", chatRoutes);
 app.use("/", settingsRoutes);
 app.use("/", flashCardsRoutes);
+app.use("/", translationsRoutes);
 
 // in production
 // app.use(express.static(path.join(__dirname,'..', '..', 'frontend', 'dist')))
@@ -91,8 +94,7 @@ const io = new Server(server, {
 
 
 
-
-
+// io.use(verifyTokenSocket);
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id);
   chatSocketHandler(socket);

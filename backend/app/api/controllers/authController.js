@@ -22,6 +22,7 @@ const login = async (req, res) => {
             username: user.username,
             email: user.email
         });
+        console.log(user.username + " logged in")
     } catch (error) {
         if (error.status === 401) {
             res.status(error.status).json({ message: error.message });
