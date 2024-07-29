@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useChat } from '../../context/chatContext';
 import './Instructor.css';
 
@@ -9,13 +10,14 @@ declare global {
 }
 
 const Instructor = () => {
-    const { socket, topic, category } = useChat();
+    const { socket, subtopic, setSubtopic, topic, category } = useChat();
     const [modalOpen, setModalOpen] = useState(true);
     const [tasks, setTasks] = useState<string[]>([]);
     const [currentTask, setCurrentTask] = useState<string>('');
     const [intro, setIntro] = useState<string>('');
 
     const tasksRef = useRef<string[]>([]);
+    const navigate = useNavigate();
 
     // Sync the ref with the current state
     useEffect(() => {
@@ -25,13 +27,13 @@ const Instructor = () => {
     // Handle starting the session
     const handleStart = () => {
         setModalOpen(false);
-        socket.emit('startSession', { studyLanguage: 'en', uiLanguage: 'en', mode: 'roleplay', topic: 'topic' });
+        socket.emit('startSession', {roleplayActive: true}); //{ studyLanguage: 'en', uiLanguage: 'en', mode: 'roleplay', topic: 'topic' });
     };
 
     // Fetch tasks when component is mounted
     useEffect(() => {
         const getTasks = () => {
-            socket.emit('getRoleplayTasks', { category, topic });
+            socket.emit('getRoleplayTasks', { category, topic, subtopic });
         };
 
         if (window.hasRun % 2 === 0) {
@@ -40,7 +42,16 @@ const Instructor = () => {
         } else {
             window.hasRun = 0;
         }
-    }, [socket, category, topic]); // Added socket, category, and topic to dependencies
+    }, [socket, category, topic, subtopic]); // Added socket, category, and topic to dependencies
+
+    useEffect(() => {
+        // get tasks from bakcend on tasksReset event
+        socket.on('tasksReset', () => {
+            console.log(tasks)
+            setCurrentTask(tasks[0]);
+        })
+    }, [socket]);
+        
 
     // Setup socket event listeners
     useEffect(() => {
@@ -58,6 +69,8 @@ const Instructor = () => {
                 setCurrentTask(currentTasks[index + 1]);
             } else {
                 console.log('Roleplay completed');
+                setSubtopic('');
+                navigate(-1);
                 // Optionally reopen modal or handle completion
                 // setModalOpen(true);
             }

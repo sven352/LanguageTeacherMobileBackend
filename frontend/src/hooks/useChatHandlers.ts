@@ -9,93 +9,88 @@ import Vocabulary from "../pages/Vocabulary";
 
 export const useChatHandlers = () => {
   const {
-    messages,
-    setMessages,
-    prompt,
-    setPrompt,
-    isLoading,
-    setIsLoading,
-    showSuggestions,
-    setShowSuggestions,
-    suggestions,
-    setSuggestions,
-    messageQueue,
-    setMessageQueue,
-    isProcessingMessage,
-    setIsProcessingMessage,
-    setAudioQueue,
-    socket,
+      messages, setMessages,
+      prompt, setPrompt,
+      isLoading, setIsLoading,
+      showSuggestions, setShowSuggestions,
+      suggestions, setSuggestions,
+      messageQueue, setMessageQueue,
+      isProcessingMessage, setIsProcessingMessage,
+      setAudioQueue,
+      socket
   } = useChat();
+
 
   const handleSendAudio = async (blobUrl: string) => {
     try {
-      setIsLoading(true);
-      const messageId = Date.now();
-      const userMessage: Message = {
-        id: messageId,
-        sender: "user",
-        blobUrl,
-        text: "",
-        arrayBuffer: new ArrayBuffer(0),
-      };
-      setMessages((prev: Message[]) => [...prev, userMessage]);
-      // get wav file from blobUrl
-      const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
-      const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
-      // const audioData = new Uint8Array(arrayBuffer); // Convert arrayBuffer to Uint8Array
-      // prepare and send the audio message
-      const audioMessage = {
-        messageId: messageId,
-        audioData: arrayBuffer,
-      };
-      if (!socket) {
-        console.log("No socket connection available");
-        throw new Error("No socket connection available");
-      }
-      socket.emit("audioMessage", audioMessage);
-      setShowSuggestions(false);
-      setSuggestions([]);
+        setIsLoading(true);
+        const messageId = Date.now();
+        const userMessage: Message = {
+            id: messageId,
+            sender: "user",
+            blobUrl,
+            text: "",
+            arrayBuffer: new ArrayBuffer(0),
+        };
+        setMessages((prev: Message[]) => [...prev, userMessage]);
+        // get wav file from blobUrl
+        const audioBlob = await fetch(blobUrl).then((res) => res.blob()); // Convert blobUrl to blob
+        const arrayBuffer = await audioBlob.arrayBuffer(); // Convert blob to arrayBuffer
+        // const audioData = new Uint8Array(arrayBuffer); // Convert arrayBuffer to Uint8Array
+        // prepare and send the audio message
+        const audioMessage = {
+            messageId: messageId,
+            audioData: arrayBuffer,
+        };
+        if (!socket) {
+            console.log("No socket connection available");
+            throw new Error("No socket connection available");
+        }
+        socket.emit("audioMessage", audioMessage);
+        setShowSuggestions(false);
+        setSuggestions([]);
     } catch (error) {
-      console.log("Error sending audio:", error);
+        console.log("Error sending audio:", error);
     } finally {
-      setIsLoading(false);
+        setIsLoading(false);
     }
   };
 
-  // Send text to server
+    // Send text to server
   const handleSendPrompt = () => {
     try {
-      setIsLoading(true);
-      const messageId = Date.now();
-      const userMessage: Message = {
-        id: messageId,
-        sender: "user",
-        blobUrl: "",
-        text: prompt,
-        arrayBuffer: new ArrayBuffer(0),
-      };
-      setMessages((prev) => [...prev, userMessage]);
+        setIsLoading(true);
+        const messageId = Date.now();
+        const userMessage: Message = {
+            id: messageId,
+            sender: "user",
+            blobUrl: "",
+            text: prompt,
+            arrayBuffer: new ArrayBuffer(0),
+        };
+        setMessages((prev) => [...prev, userMessage]);
 
-      if (!socket) {
-        console.log("No socket connection available");
-        throw new Error("No socket connection available");
-      }
-      socket.emit("textMessage", { text: prompt, messageId });
-      setPrompt("");
-      setShowSuggestions(false);
-      setSuggestions([]);
+        if (!socket) {
+            console.log("No socket connection available");
+            throw new Error("No socket connection available");
+        }
+        socket.emit("textMessage", { text: prompt, messageId });
+        setPrompt("");
+        setShowSuggestions(false);
+        setSuggestions([]);
     } catch (error) {
-      console.log("Error sending prompt:", error);
+        console.log("Error sending prompt:", error);
     } finally {
-      setIsLoading(false);
+        setIsLoading(false);
     }
   };
 
   const handleMessage = (newMessage: Message) => {
-    // add the new message to the queue
-    setMessageQueue((prevQueue) => [...prevQueue, newMessage]);
-    console.log("message added to queue", newMessage.id, newMessage.text);
+      // add the new message to the queue
+      setMessageQueue((prevQueue) => [...prevQueue, newMessage]);
+      console.log("message added to queue", newMessage.id, newMessage.text);
   };
+
 
   // TODO: sometimes very firs bot message is merged into user message
   // TODO: url reloaded, for every sentences. Should only be done at the end.

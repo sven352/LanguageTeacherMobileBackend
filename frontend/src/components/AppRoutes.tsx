@@ -19,7 +19,7 @@ import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import NavbarBottom from "./NavBar/NavBarBottom";
-import Roleplay from "./roleplay/Roleplay";
+import Roleplay from "./roleplay/RolePlay";
 import { ChatProvider } from "../context/chatContext";
 import SpokenRepetition from "./Practice/SpokenRepetition";
 import WordMatching from "./Practice/WordMatching";
@@ -66,37 +66,46 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
-          path="/practice"
+          path="/roleplay"
           element={
             <ProtectedRoute>
-              {/* <SocketContext.Provider value={socket}> */}
-              <div className="overview-container">
-                <NavbarBottom />
-                <Practice />
-              </div>
-              {/* </SocketContext.Provider> */}
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/spoken-repetition"
-          element={
-            <ProtectedRoute>
-              {/* <SocketContext.Provider value={socket}> */}
               <ChatProvider>
-                <div className="overview-container">
-                  {/* <NavbarBottom /> */}
-                  <SpokenRepetition />
-                </div>
+              <Roleplay />
               </ChatProvider>
+            </ProtectedRoute>
+          }
+        />  
+        <Route
+          path="/roleplay/:category"
+          element={
+            <ProtectedRoute>
+              <ChatProvider>
+              <Roleplay />
+              </ChatProvider>
+            </ProtectedRoute>
+          }
+        />    
+        <Route
+          path="/roleplay/:category/:topic"
+          element={
+            <ProtectedRoute>
+              <ChatProvider>
+              <Roleplay />
+              </ChatProvider>
+            </ProtectedRoute>
+          }
+        />                           
+        <Route      
+          path="/speaking"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <Speaking />
               {/* </SocketContext.Provider> */}
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/word-matching"
           element={
@@ -112,7 +121,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/cloze-game"
           element={
@@ -128,7 +136,21 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
+        <Route
+          path="/spoken-repetition"
+          element={
+            <ProtectedRoute>
+              {/* <SocketContext.Provider value={socket}> */}
+              <ChatProvider>
+                <div className="overview-container">
+                  {/* <NavbarBottom /> */}
+                  <SpokenRepetition />
+                </div>
+              </ChatProvider>
+              {/* </SocketContext.Provider> */}
+            </ProtectedRoute>
+          }
+        />        
         <Route
           path="/focus"
           element={
@@ -142,7 +164,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/vocabulary"
           element={
@@ -153,38 +174,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
-        <Route
-          path="/roleplay"
-          element={
-            <ProtectedRoute>
-              <ChatProvider>
-                <Roleplay />
-              </ChatProvider>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/roleplay/:category"
-          element={
-            <ProtectedRoute>
-              <ChatProvider>
-                <Roleplay />
-              </ChatProvider>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/speaking"
-          element={
-            <ProtectedRoute>
-              {/* <SocketContext.Provider value={socket}> */}
-              <Speaking />
-              {/* </SocketContext.Provider> */}
-            </ProtectedRoute>
-          }
-        />
-
         <Route
           path="/grammarly"
           element={
@@ -195,7 +184,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/studyplan"
           element={
@@ -206,7 +194,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/flashcard"
           element={
@@ -217,7 +204,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/chat"
           element={
@@ -233,12 +219,10 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-
         <Route
           path="/login"
           element={<Login onLoginSuccess={handleLoginSuccess} />}
         />
-
         <Route path="/register" element={<Register />} />
         <Route
           path="/profile"
