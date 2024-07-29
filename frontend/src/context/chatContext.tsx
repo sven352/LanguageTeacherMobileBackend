@@ -39,6 +39,8 @@ interface  ChatContextType {
     setCategory: React.Dispatch<React.SetStateAction<string>>;
     topic: string;
     setTopic: React.Dispatch<React.SetStateAction<string>>;
+    subtopic: string;
+    setSubtopic: React.Dispatch<React.SetStateAction<string>>;
     socket: any;
     // handleSendAudio: (blobUrl: string) => void;
     // handleSendPrompt: () => void;
@@ -74,6 +76,8 @@ const initialContext: ChatContextType = {
     setCategory: () => {},
     topic: "",
     setTopic: () => {},
+    subtopic: "",
+    setSubtopic: () => {},
     socket: null,
     // handleSendAudio: () => {},
     // handleSendPrompt: () => {},
@@ -100,6 +104,7 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
     const [redirect, setRedirect] = useState(false);
     const [category, setCategory] = useState("");
     const [topic, setTopic] = useState("");
+    const [subtopic, setSubtopic] = useState("");
 
 
     const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -126,7 +131,7 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
     if (socket?.disconnected) {
         console.log("Socket disconnected, attempting to reconnect");
         socket.connect();
-        socket.emit("startSession", { studyLanguage, uiLanguage });
+        socket.emit("startSession", {roleplayActive: false}) //{ studyLanguage, uiLanguage });
     }
     
     return <ChatContext.Provider value={{
@@ -145,6 +150,7 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
         redirect, setRedirect,
         category, setCategory,
         topic, setTopic,
+        subtopic, setSubtopic,
         socket,
         // handleSendAudio,
         // handleSendPrompt,

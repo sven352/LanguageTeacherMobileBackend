@@ -207,7 +207,7 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
           </div>
         )}
       </div>
-      <div>
+      <div className="flex flex-col w-full">
         {taskbar && (<Instructor/>)}        
       </div>      
       <div
@@ -216,7 +216,7 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
         }`}
       >
         {useMic ? (
-          <div>
+          <div className="audio-input-container">
             <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} handleSuggestions={handleSuggestions} />
             <RecordMessage handleStopRecording={handleSendAudio} />
             <button className="keyboard-icon" onClick={() => setUseMic(false)

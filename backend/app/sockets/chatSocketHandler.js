@@ -13,14 +13,21 @@ const botService = new BotService();
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
-  socket.on("startSession", async () => {
+  socket.on("startSession", async (data) => {
+    const { roleplayActive } = data;
     botService.uiLanguage = socket.uiLanguage;
     botService.studyLanguage = socket.studyLanguage;   
+    botService.userName = socket.decoded.username;
     botService.resetHistory()
-    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage)
+    botService.roleplay.active = roleplayActive
+    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage, botService.uiLanguage, botService.studyLanguage, botService.userName)
+    console.log("roleplayActive", roleplayActive)
   });
   socket.on("resetChatHistory", async () => { 
     botService.resetHistory()
+    if (botService.roleplay.active) {
+      socket.emit("tasksReset")
+    }
   });
 
   socket.on("audioMessage", async (data) => {
@@ -126,14 +133,15 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("getRoleplayTasks", async (data) => {
-    const { category, topic } = data;
-    const {roleplayIntro, roleplayTasks} = await botService.generateRoleplayTasks(category, topic);
-    botService.mode = "roleplay";
+    const { category, topic, subtopic } = data;
+    const {roleplayTasks} = await botService.generateRoleplayTasks(category, topic, subtopic);
+    botService.mode = "roleplay"; // TODO: does not exist yet
     botService.roleplay.active = true
     botService.roleplay.tasks = roleplayTasks.join(" | ")
     botService.roleplay.remainingTasks = roleplayTasks.slice(1)
-    botService.roleplay.intro = roleplayIntro.replace('intro: ', '')
+    botService.roleplay.intro = `${subtopic} (${topic})` // roleplayIntro.replace('intro: ', '')
     botService.roleplay.currentTask = roleplayTasks[0]
+    botService.roleplay.subtopic = subtopic
     botService.roleplay.topic = topic
     botService.roleplay.category = category
   //   const roleplayTasks = [
@@ -142,7 +150,7 @@ const chatSocketHandler = (socket) => {
   //     "Thank the agent and say goodbye."
   // ]
   // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
-    socket.emit("roleplayTasksCreated", { roleplayTasks: roleplayTasks, roleplayIntro: roleplayIntro });
+    socket.emit("roleplayTasksCreated", { roleplayTasks: roleplayTasks, roleplayIntro: `${subtopic} (${topic})` });
   })
 
 

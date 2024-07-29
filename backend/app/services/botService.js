@@ -34,17 +34,19 @@ const languageMapper = {
 };
 
 class BotService {
-  constructor(uiLanguage, studyLanguage) {
+  constructor(uiLanguage, studyLanguage, userName) {
     // this.openai = new OpenAI({ apiKey: process.env.OPEN_AI_KEY });
     // this.chatModel = new ChatOpenAI({
     //     openAIApiKey: process.env.OPEN_AI_KEY,
     // });
     this.uiLanguage = uiLanguage;
     this.studyLanguage = studyLanguage;
+    this.userName = userName;
     this.character = "teacher";
     this.mode = "grammarCorrection";
-    this.level = "absolute beginner (A1)"
-    this.roleplay = {active: false, category: "", topic: "", tasks: "", currentTask: "", intro: "", persona: "", convPrompt: ""};
+    this.level = "absolute beginner (A0 according to CEFR)";
+    // this.level = "advanced (C1 according to CEFR)";
+    this.roleplay = {active: false, category: "", topic: "", subtopic: "", tasks: "", currentTask: "", intro: "", persona: "", convPrompt: ""};
 
     this.generateFlashCardsPrompt = [
       "human",
@@ -70,8 +72,9 @@ class BotService {
     // this.speechService = new SpeechService(studyLanguage);
 
     this.chatModel = new ChatOpenAI({
-      // modelName: "gpt-4",
+      // modelName: "gpt-4o-mini",
       openAIApiKey: process.env.OPEN_AI_KEY,
+      temperature: 0.5,
     });
     this.stringOutputParser = new StringOutputParser();
     this.JsonOutputParser = new JsonOutputParser();
@@ -84,7 +87,7 @@ class BotService {
   async explainWord(message, word) {
     try {
       const id = Date.now();
-      const explainWordPrompt = createWordExplanationPrompt(this.studyLanguage);
+      const explainWordPrompt = createWordExplanationPrompt();
       const chatPrompt = ChatPromptTemplate.fromMessages([
         explainWordPrompt
       ]);
@@ -135,11 +138,13 @@ class BotService {
     // TODO: data leakage between users
     try {
       console.log("conversation language", this.studyLanguage)
-      let conversationPrompt = createConversationPrompt(this.character, this.mode, true, this.studyLanguage);
+      let conversationPrompt = createConversationPrompt(this.character, this.mode, true);
       let input = {
         input: userMessage,
         history: this.chatHistory,
         studyLanguage: languageMapper[this.studyLanguage],
+        userName: this.userName,
+        level: this.level
         // userContext: languageInstructions,
       }
       if (this.roleplay.active) {
@@ -148,12 +153,15 @@ class BotService {
         input = {
           input: userMessage,
           history: this.chatHistory,
+          subtopic: this.roleplay.subtopic,
           topic: this.roleplay.topic,
           category: this.roleplay.category,
           tasks: this.roleplay.tasks,
           currentTask: this.roleplay.currentTask,
           level: this.level,
-          persona: "You are service personal."
+          persona: "You are service personal.",
+          userName: this.userName,
+          studyLanguage: languageMapper[this.studyLanguage],
         }
       } else {
         console.log("roleplay inactive")
@@ -219,8 +227,9 @@ class BotService {
       }      
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
-      this.chatHistroyString += `User: ${userMessage}\nBot: ${response}\n`
+      this.chatHistroyString += `User: ${userMessage}\nAi: ${response}\n`
       console.log("chat history", this.chatHistory);
+      console.log("chat history string", this.chatHistroyString);
       if (this.roleplay.active) {
         if (this.roleplay.currentTask) {
           console.log("check completion")
@@ -246,10 +255,10 @@ class BotService {
       let suggestionPrompt;
       if (this.chatHistroyString === "") {
         console.log("starter");
-        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, true);
+        suggestionPrompt = createSuggestionPrompt(true, this.roleplay.active? this.roleplay.currentTask: "");
       } else {
         console.log("suggestion");
-        suggestionPrompt = createSuggestionPrompt(this.studyLanguage, false);
+        suggestionPrompt = createSuggestionPrompt(false, this.roleplay.active? this.roleplay.currentTask: "");
       }
       const chatPrompt = ChatPromptTemplate.fromMessages([
         suggestionPrompt
@@ -260,9 +269,18 @@ class BotService {
         conversation: conversation,
         uiLanguage: languageMapper[this.uiLanguage],
         studyLanguage: languageMapper[this.studyLanguage],
+        userName: this.userName,
+        currentTask: this.roleplay.currentTask,
+        level: this.level
       });
       console.log("response", response);
-      return response.content;
+      console.log("conversation", conversation)
+      let suggestions = response.content
+      // if (this.roleplay.active) {
+      //   // only take first suggestion
+      //   suggestions = suggestions.split("###")[0]
+      // }
+      return suggestions;
     } catch (error) {
       console.error("Error during suggesting: ", error);
       if (this.errorCount < 2) {
@@ -278,7 +296,7 @@ class BotService {
 
   async generateTopics(category){
     try {
-      const topicsPrompt = createTopicsPrompt(this.uiLanguage);
+      const topicsPrompt = createTopicsPrompt();
       console.log("category", category)
       console.log("topics prompt", topicsPrompt);
       const chatPrompt = ChatPromptTemplate.fromMessages([
@@ -286,7 +304,8 @@ class BotService {
       ]);
       const chain = chatPrompt.pipe(this.chatModel)
       const response = await chain.invoke({
-        category: category
+        category: category,
+        uiLanguage: languageMapper[this.uiLanguage],
       });
       console.log("response", response);
       return response.content;
@@ -329,33 +348,44 @@ class BotService {
   }
 
   // Roleplay methods
-  async generateRoleplayTasks(category, topic) {
-    try {
-      const roleplayTasksPrompt = createRoleplayTasksPrompt(this.uiLanguage);
-      this.roleplay.convPrompt = creatRoleplayConversationPrompt(this.studyLanguage)
-      console.log(roleplayTasksPrompt)
-      const chatPrompt = ChatPromptTemplate.fromMessages([
-        roleplayTasksPrompt,
-      ]);
+  async generateRoleplayTasks(category, topic, subtopic, attempts = 0) {
+    if (attempts > 3) {
+      console.error("Too many attempts to generate roleplay tasks");
+    } else {
+      try {
+        const roleplayTasksPrompt = createRoleplayTasksPrompt();
+        this.roleplay.convPrompt = creatRoleplayConversationPrompt()
+        console.log(roleplayTasksPrompt)
+        const chatPrompt = ChatPromptTemplate.fromMessages([
+          roleplayTasksPrompt,
+        ]);
 
-      const chain = chatPrompt.pipe(this.chatModel)
-      const response = await chain.invoke({
-        category: category,
-        topic: topic,
-        level: this.level
-      });
-      console.log("response", response);
-      const tasks = JSON.parse(response.content.replace(/'/g, '"')); // TODO parsing error catch
-      const intro = tasks.pop()
-      console.log("tasks", tasks)
-      console.log("intro", intro)
-      return {roleplayIntro: intro, roleplayTasks: tasks};
-    } catch (error) {
-      console.error("Error during roleplay creation", error);
-      throw error;
+        const chain = chatPrompt.pipe(this.chatModel)
+        console.log("category", category, "topic", topic, "subtopic", subtopic)
+        const response = await chain.invoke({
+          category: category,
+          topic: topic,
+          subtopic: subtopic,
+          uiLanguage: languageMapper[this.uiLanguage],
+          studyLanguage: languageMapper[this.studyLanguage],
+          level: this.level
+        });
+        console.log("response", response);
+        const tasks = JSON.parse(response.content.replace(/'/g, '"')); // TODO parsing error catch
+        // const intro = tasks.pop()
+        console.log("tasks", tasks)
+        // console.log("intro", intro)
+        // return {roleplayIntro: intro, roleplayTasks: tasks};
+        return {roleplayTasks: tasks}
+      } catch (error) {
+        attempts++;
+        console.log("Error during roleplay creation. Retrying", attempts);
+        await this.generateRoleplayTasks(category, topic, subtopic, attempts);
+        // throw error;
+      }
     }
   }
-  async generateRoleplayIntro(category, topic) {
+  async generateRoleplayIntro(category, topic, subtopic) {
     try {
       const roleplayIntorPrompt = createRoleplayIntroPrompt();
       const chatPrompt = ChatPromptTemplate.fromMessages([
@@ -366,6 +396,7 @@ class BotService {
       const response = await chain.invoke({
         category: category,
         topic: topic,
+        subtopic: subtopic,
       });
       console.log("response", response);
 
@@ -376,8 +407,8 @@ class BotService {
     }
   }
   async checkRoleplayTaskCompletion() {
-    const prompt = "based on the chathistory, evaluate if the usher has completed the roleplay task '{task}' or not. If completed, return the boolean true, else return false. Here is the chathistory: {chatHistory}\n only return true or false"
-    const chatPrompt = ChatPromptTemplate.fromMessages(["human", prompt]);
+    const prompt = "based on the chathistory, evaluate if the user has completed the roleplay task '{task}' or not. If completed, return the boolean true, else return false. Here is the chathistory: {chatHistory}\n only return true or false"
+    const chatPrompt = ChatPromptTemplate.fromMessages(["system", prompt]);
     const chain = chatPrompt.pipe(this.chatModel)
     const response = await chain.invoke({
       chatHistory: this.chatHistroyString,
@@ -393,6 +424,12 @@ class BotService {
   resetHistory() {
     this.chatHistory = [];
     this.chatHistroyString = "";
+    console.log("reset history", this.roleplay)
+    if (this.roleplay.active) {
+      this.roleplay.remainingTasks = this.roleplay.tasks.split(" | ").slice(1)
+      this.roleplay.currentTask = this.roleplay.tasks.split(" | ")[0]
+      console.log("roleplay active", this.roleplay)
+    }
   }
   // async getStringChatHistory() {
   //   // add User: in front if HumanMessage

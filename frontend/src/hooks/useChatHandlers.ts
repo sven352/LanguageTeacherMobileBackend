@@ -20,7 +20,6 @@ export const useChatHandlers = () => {
     } = useChat();
 
 
-
     const handleSendAudio = async (blobUrl: string) => {
         try {
             setIsLoading(true);
@@ -214,7 +213,7 @@ export const useChatHandlers = () => {
           throw new Error("No socket connection available");
         }    
         if (!showSuggestions) {
-          socket.emit("giveSuggestion");
+          socket.emit("giveSuggestion", {});
           setSuggestions([]);
         }
         setShowSuggestions(!showSuggestions);

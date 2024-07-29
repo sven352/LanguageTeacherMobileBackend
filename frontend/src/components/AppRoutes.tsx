@@ -88,7 +88,17 @@ const AppRoutes: React.FC = () => {
             </ChatProvider>
           </ProtectedRoute>
         }
-      />            
+      />    
+      <Route
+        path="/roleplay/:category/:topic"
+        element={
+          <ProtectedRoute>
+            <ChatProvider>
+            <Roleplay />
+            </ChatProvider>
+          </ProtectedRoute>
+        }
+      />                           
       <Route      
         path="/speaking"
         element={
