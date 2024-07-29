@@ -19,7 +19,7 @@ import Speaking from "../pages/Speaking";
 import Grammarly from "../pages/Grammarly";
 import FlashcardPage from "../pages/Flashcards";
 import NavbarBottom from "./NavBar/NavBarBottom";
-import Roleplay from "./roleplay/Roleplay";
+import Roleplay from "./roleplay/RolePlay";
 import { ChatProvider } from "../context/chatContext";
 import SpokenRepetition from "./Practice/SpokenRepetition";
 import WordMatching from "./Practice/WordMatching";
