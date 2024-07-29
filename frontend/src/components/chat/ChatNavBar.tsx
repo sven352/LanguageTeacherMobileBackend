@@ -2,7 +2,7 @@ import { useState } from "react";
 import axios from "axios";
 import { REST_URL } from "../../config";
 import { useNavigate } from "react-router-dom";
-import { error } from "console";
+import { useChat } from "../../context/chatContext";
 
 type Props = {
   setMessages: any;
@@ -13,6 +13,7 @@ type Props = {
 };
 
 function ChatNavBar({ setMessages, setIsMuted, isMuted, token, socket }: Props) {
+  const {topic, setSubtopic, setShowSuggestions} = useChat()
   const [isResetting, setIsResetting] = useState(false);
   const navigate = useNavigate();
 
@@ -44,6 +45,14 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token, socket }: Props) 
     // turn of sound
   };
 
+  const handleBackButtonClick = () => {
+    socket.emit("resetChatHistory");
+    setShowSuggestions(false);
+    setSubtopic("");
+    if (!topic) {
+      navigate(-1);
+    }
+  };
   // "flex justify-between items-center w-full p-12 bg-sky-800 text-white font-bold shadow"
   // TODO justify it to the right
   return (
@@ -52,8 +61,7 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token, socket }: Props) 
         {/* naviagate back */}
         <button
         // navigate back if previous page is from this app
-          onClick={() => navigate("/home")} 
-
+          onClick = {handleBackButtonClick}
           className="transition-all duration-300 hover:text-red-500"
         >
           <svg

@@ -1,43 +1,122 @@
+const levels = {
+    "level1": "absolute beginner",
+    "level2": "beginner",
+    "level3": "intermediate",
+    "level4": "intermediate",
+    "level5": "advanced",
+}
+
 const categories = {
     "travel": {
         "public-transport": {
-            "travel-by-train": {
-                "buying-a-ticket: {
-                    "levels": {
-                        "level1": [
-                            "ask for a ticket",
-                            "specify the destination",
-                        ],
-                        "level2": [
-                            "specify that the ticket is for today/tomorrow",
-                            "specify that you want a ticket for the next train",
-                            "confirm the ticket price",
-                        ],
-                        "level3": [
-                            "specify one-way or round-trip ticket",
-                            "specify number of tickets",
-                            "specify the class of the ticket",
-                            "ask for the ticket price",
-                        ],
-                        "level4": [
-                            "ask for a ticket for today/tomorrow morning/aftenoon/evening",
-                            "ask for a ticket for a specific time",
-                            "ask for a ticket for a specific weekday",
-                            "make a seat reservation (time, date, number of seats)",
-                            "confirm payment method",
-                            "specify number of adults and children",
-                        ],
-                        "level5": [
-                            "ask for departure time",
-                            "ask for platform number",
-                            "ask for discounts (student, senior, family etc.)",
-                            "ask for direction to your platform",
-                            "ask for recommended train pass for x days",
-                            "ask for a map of the train network",
-                            "organize luggage transport",
-                            "make a seat reservation (window, aisle, together)",
+            "public-transport": {
+                "at-the-station": {
+                    "skills": [
+                        // level 1
+                        "ask for directions to the restroom",
+                        "ask for directions to the exit",
+                        // level 2
+                        "ask for directions to the ticket counter",
+                        "ask for directions to the platform",
+                        // level 3
+                        "ask for directions to the information desk",
+                        "ask for directions to the lost and found office",
+                        "ask for directions to the taxi stand",
+                        "ask for directions to the bus stop",
+                    ]
+                },
+                "at-the-ticket-counter": {
+                    "skills": [
+                        // level 1    
+                        "ask for a ticket",
+                        "specify the destination",
+                        // level 2
+                        "ask for a ticket for today/tomorrow",
+                        "ask for a ticket for the next train",
+                        "confirm the ticket price",
+                        // level 3
+                        "specify one-way or round-trip ticket",
+                        "specify number of tickets",
+                        "specify the class of the ticket",
+                        "ask for the ticket price",
+                        // level 4
+                        "ask for a ticket for today/tomorrow morning/aftenoon/evening", 
+                        "ask for a ticket for a specific time",
+                        "ask for a ticket for a specific weekday",
+                        "make a seat reservation (time, date, number of seats)",
+                        "confirm payment method",
+                        "specify number of adults and children",
+                        "ask how long the ride is",
+                        "ask about the arrival time",
+                        // level 5
+                        "ask for departure time",
+                        "ask for platform number",
+                        "ask for discounts (student, senior, family etc.)",
+                        "ask for direction to your platform",
+                        "ask for a refund",
+                        "ask for recommended train pass for x days",
+                        "ask for a map of the train network",
+                        "organize luggage transport",
+                        "make a seat reservation (window, aisle, together)",
+                        "ask how long the ticket is valid",
+                        "ask for information on connecting trains",
+                        "inquire about the earliest train available",
+                        "inquire about the latest train available",
+                    ],                            
+                },
+                "at-the-platform": {
+                    "skills": [
+                        // level 2
+                        "ask if this train goes to your destination",
+                        "ask if you are on the right platform",
+                    ],
+                },
+                "on-the-ride": {
+                    "skills": [
+                        // level 1
+                        "ask if the seat is free",
+                        "greet the ticket inspector when they come to check your ticket",
+                        "thank a train attendant for their assistance before getting off the train",
+                        // level 2
+                        "ask if this train stops at your destination",
+                        "respond to any simple questions the conductor might ask",
+                        // level 3
+                        "offer a seat to someone in need",
+                        // level 4
+                        "ask for help with luggage",
+                        "ask if the next stop is your destination",
+                        "ask for the estimated arrival time",
+                        "inform that this seat is taken",
+                        "ask if there is a restroom on the train",
+                        // level 5
+                        "politely ask a fellow passenger to switch seats",
+                        "ask another passenger about their journey",
+                        "ask if you can open the window",
+                        "You are on the wrong train. Ask a fellow passenger for help.",
                         ],
                     },
+                "at-the-information-desk": {
+                    "skills": [
+                        // level 2
+                        "ask for a tourist map",
+                        "ask for the train schedule",
+                        // level 5
+                        "report a lost item",
+                    ]
+                },
+                "announcement": {
+                    "skills": [
+                        "understand changes in departure time",
+                        "understand changes in platform",
+                        "understand cancellation of a train",
+                        "understand next stop",
+                    ]
+                },
+            },
+        },
+    },
+}
+
                     "tasks": {
                         "level1": [
                             [
@@ -265,4 +344,96 @@ const categories = {
         }
     }
 }
+}
+
+roleplay_tasks = {
+    "public-transport": {
+        "at-the-station": {
+                "ask for directions to the restroom",
+                "ask for directions to the exit",
+                "ask for directions to the ticket counter",
+                "ask for directions to the platform",
+                "ask for directions to the information desk",
+                "ask for directions to the lost and found office",
+                "ask for directions to the taxi stand",
+                "ask for directions to the bus stop",
+            ]
+        },
+        "at-the-ticket-counter": {
+            "Beginner Level": {
+                "Ask for a Basic Ticket": "Ask for a train ticket without specifying any details.",
+                "Specify Ticket Type": "Ask for a one-way or round trip ticket."
+            },
+            "Elementary Level": {
+                "Ask for a Ticket to a Specific Destination": "Ask for a train ticket to Paris.",
+                "Ask for a Ticket for a Specific Time": "Ask for a train ticket for 2 PM.",
+                "Ask for a Ticket for a Specific Day": "Ask for a train ticket for tomorrow."
+            },
+            "Intermediate Level": {
+                "Choose Class": "Ask for a first class or second class ticket.",
+                "Inquire About Student Discounts": "Ask if there is a student discount available.",
+                "Inquire About Senior Discounts": "Ask if there is a senior discount available.",
+                "Ask for a Return Ticket with Specific Return Time": "Ask for a round trip ticket with a return on the next day."
+            },
+            "Upper Intermediate Level": {
+                "Inquire About Platform Number": "Ask which platform the train to Paris departs from.",
+                "Inquire About Travel Duration": "Ask how long the trip to Paris will take.",
+                "Ask if There Are Train Changes": "Ask if there are any train changes during the trip to Paris.",
+                "Inquire About Luggage Storage": "Ask if there is space to store luggage on the train."
+            },
+            "Advanced Level": {
+                "Request a Window Seat": "Ask if you can have a window seat.",
+                "Request an Aisle Seat": "Ask if you can have an aisle seat.",
+                "Inquire About Wi-Fi Availability": "Ask if there is Wi-Fi available on the train.",
+                "Inquire About Food Services": "Ask if there is a dining car or food service on the train.",
+                "Request Assistance with Luggage": "Ask if someone can help you with your luggage."
+            },
+            "Proficient Level": {
+                "Request a Multi-Destination Itinerary": "Ask for a ticket that allows you to stop in Lyon before going to Paris.",
+                "Handle a Ticket Cancellation": "Ask how to get a refund if you need to cancel your ticket.",
+                "Resolve a Problem with the Ticket": "Explain that there is an issue with your ticket and ask for assistance.",
+                "Inquire About Ticket Exchange Policies": "Ask what the policy is for exchanging a ticket for a different time or date."
+            }
+        },
+        "at-the-platform": {
+            "skills": [
+                "ask if this train goes to your destination",
+                "ask if you are on the right platform"
+            ]
+        },
+        "on-the-ride": {
+            "skills": [
+                "ask if the seat is free",
+                "greet the ticket inspector when they come to check your ticket",
+                "thank a train attendant for their assistance before getting off the train",
+                "ask if this train stops at your destination",
+                "respond to any simple questions the conductor might ask",
+                "offer a seat to someone in need",
+                "ask for help with luggage",
+                "ask if the next stop is your destination",
+                "ask for the estimated arrival time",
+                "inform that this seat is taken",
+                "ask if there is a restroom on the train",
+                "politely ask a fellow passenger to switch seats",
+                "ask another passenger about their journey",
+                "ask if you can open the window",
+                "You are on the wrong train. Ask a fellow passenger for help."
+            ]
+        },
+        "at-the-information-desk": {
+            "skills": [
+                "ask for a tourist map",
+                "ask for the train schedule",
+                "report a lost item"
+            ]
+        },
+        "announcement": {
+            "skills": [
+                "understand changes in departure time",
+                "understand changes in platform",
+                "understand cancellation of a train",
+                "understand next stop"
+            ]
+        }
+    }
 }

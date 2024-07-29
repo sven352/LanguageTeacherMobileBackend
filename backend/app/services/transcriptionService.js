@@ -13,12 +13,15 @@ class TranscriptionService {
     async transcribe(arrayBuffer) {
         try {
             const buffer = Buffer.from(arrayBuffer)
+            // save audio to file
+            fs.writeFileSync('temp.wav', buffer);
+
             const response = await this.openai.audio.transcriptions.create({
                 file: await toFile(buffer, 'temp.wav'),
                 model: 'whisper-1'
             });
 
-            // console.log("Transcription response: ", response);
+            console.log("Transcription response: ", response);
             return response.text;
         } catch (error) {
             console.error("Error during transcription: ", error);

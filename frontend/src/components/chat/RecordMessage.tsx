@@ -25,7 +25,7 @@ const RecordMessage = ({ handleStopRecording }: Props) => {
 
   
   return (
-    <div className="flex flex-row items-center justify-center align-middle">
+    <div className="flex flex-row items-center justify-center align-middle self-stretch">
       {status === "recording" ? (
         <button  
           onClick={stopRecording}
