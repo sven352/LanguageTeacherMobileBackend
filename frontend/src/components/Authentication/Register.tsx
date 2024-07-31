@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./Login.css";
 import "../../styles/Buttons.css";
 import { Formik, Field, Form, ErrorMessage } from "formik";
@@ -6,6 +6,7 @@ import * as Yup from "yup";
 import AuthService from "../../services/AuthService";
 import { User } from "../../types/UserType";
 import { Link, Navigate } from "react-router-dom";
+import { use } from "i18next";
 
 const Register: React.FC = () => {
   const [successful, setSuccessful] = useState(false);
@@ -38,6 +39,13 @@ const Register: React.FC = () => {
       console.log("response", response);
       setMessage(`User created: ${response.username}`); // TODO: what is this?
       setSuccessful(true);
+      const { username, password } = formValues;
+      if (!username || !password) {
+        return;
+      }
+      await AuthService.login(username, password);
+      const url = "/home";
+      window.location.href = url;
     } catch (error: any) {
       const resMessage =
         error.response?.data?.message || error.message || error.toString();
@@ -45,6 +53,10 @@ const Register: React.FC = () => {
       setMessage(resMessage);
     }
   };
+  // refresh page after successful registration
+  useEffect(() => {
+    console.log("successful", successful);
+  }, [successful]);
 
   return (
     <div className="card-container">
@@ -57,10 +69,8 @@ const Register: React.FC = () => {
             {!successful && (
               <div>
                 <div className="form-group">
-                  <label htmlFor="username">
-                    Username
-                  </label>
-                  <Field name="username" type="text" className="form-control"/>
+                  <label htmlFor="username">Username</label>
+                  <Field name="username" type="text" className="form-control" />
                   <ErrorMessage
                     name="username"
                     component="div"
@@ -74,7 +84,7 @@ const Register: React.FC = () => {
                     Email{" "} */}
                     Email
                   </label>
-                  <Field name="email" type="email" className="form-control"/>
+                  <Field name="email" type="email" className="form-control" />
                   <ErrorMessage
                     name="email"
                     component="div"
@@ -83,9 +93,7 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="password">
-                    Password
-                  </label>
+                  <label htmlFor="password">Password</label>
                   <Field
                     name="password"
                     type="password"
@@ -101,11 +109,17 @@ const Register: React.FC = () => {
                 <div className="form-group">
                   <button
                     type="submit"
-                    className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white">
+                    className="w-full btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white">
                     Sign Up
                   </button>
                 </div>
-                <div className="form-group" style={{ marginTop: "20px", marginBottom: "10px", fontSize: "14px"}}>
+                <div
+                  className="form-group"
+                  style={{
+                    marginTop: "20px",
+                    marginBottom: "10px",
+                    fontSize: "14px",
+                  }}>
                   <p className="text-center">
                     Already have an account?{" "}
                     <a
@@ -121,7 +135,9 @@ const Register: React.FC = () => {
             {successful && (
               <div className="form-group">
                 {/* Login Button */}
-                <Link to={"/login"} className="btn btn-block text-white">
+                <Link
+                  to={"/login"}
+                  className="w-full btn btn-block mb-4 bg-violet-500 hover:bg-violet-600 text-white">
                   Login
                 </Link>
               </div>

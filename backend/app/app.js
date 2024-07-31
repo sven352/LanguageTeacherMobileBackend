@@ -2,6 +2,8 @@
 
 import express from "express";
 import cors from "cors";
+import passport from "passport";
+import session from "express-session";
 import dotenv from "dotenv";
 import connectMongoDB from "./db/mongodbConnection.js";
 import { Server } from "socket.io";
@@ -15,6 +17,7 @@ import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
 import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
 import translationsRoutes from "./api/routes/translationsRoutes.js";
+import "./auth/passport_setup.js";
 import https from "https";
 import fs from "fs";
 import path from "path";
@@ -33,6 +36,9 @@ app.use(cors());
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// app.use(session({ secret: "secret", resave: false, saveUninitialized: true}))
+// app.use(passport.initialize());
+// app.use(passport.session());
 
 // Setting up routes
 app.use("/", healthRoutes); // Adjusted path
