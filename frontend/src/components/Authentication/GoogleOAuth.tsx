@@ -1,13 +1,15 @@
 import React from "react";
 import { AiFillGoogleCircle } from "react-icons/ai";
-import { REST_URL } from "../../config";
+import AuthService from "../../services/AuthService";
+// import { REST_URL } from "../../config";
 import axios from "axios";
+import { REST_URL } from "../../config";
 
-const handleGoogleClick = () => {
-  const url = `${REST_URL}auth/google`;
-  window.location.href = url;
+const handleGoogleClick = async () => {
+  window.location.href = `${REST_URL}auth/google`;
 };
 const GoogleOAuth = () => {
+  // const navigate = useNavigate();
   return (
     <button
       type="button"

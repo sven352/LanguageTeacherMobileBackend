@@ -21,8 +21,10 @@ class AuthService {
           // password: response.data.password,
           roles: response.data.roles,
           accessToken: response.data.accessToken,
+          provider: response.data.provider,
         };
-        console.log('saving user in local starge')
+        console.log("saving user in local starge");
+        console.log("Roles", User.roles);
         // sleep
         localStorage.setItem("user", JSON.stringify(User)); //JSON.stringify(response.data));
       }

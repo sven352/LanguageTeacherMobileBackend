@@ -13,8 +13,12 @@ const TextMessageSchema = new mongoose.Schema({
     required: true, // make it required but not unique
   },
 
-  messageId: {
-    type: Number,
+  // messageId: {
+  //   type: Number,
+  //   unique: true,
+  // },
+  messageId:{
+    type: mongoose.Schema.Types.ObjectId,
     unique: true,
   },
 
@@ -55,11 +59,15 @@ const AudioMessageSchema = new mongoose.Schema({
     required: true, // make it required but not unique
   },
 
-  messageId: {
-    type: Number,
+  // messageId: {
+  //   type: Number,
+  //   unique: true,
+  // },
+  messageId:{
+    type: mongoose.Schema.Types.ObjectId,
     unique: true,
   },
-
+  
   timestamp: {
     type: Date,
     default: Date.now,

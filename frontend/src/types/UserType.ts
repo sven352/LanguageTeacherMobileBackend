@@ -7,12 +7,13 @@ interface IUser {
 }
 
 interface User {
-  id?: any | null;
+  _id?: any | null;
   username: string;
   email: string;
   password?: string;
   roles?: Array<string>;
   accessToken?: string;
+  provider?: string;
   // role?: string;
   // Add other relevant fields for your user
 }

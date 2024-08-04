@@ -1,5 +1,7 @@
+// import { ObjectId } from "BSON";
 interface Message {
-  id: number;
+  // messageId: number;
+  messageId: string;
   sender: "user" | "bot";
   blobUrl: string;
   text?: string;

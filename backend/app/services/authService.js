@@ -4,14 +4,16 @@ import { hashPassword, verifyPassword, generateToken } from '../utils/hashUtil.j
 
 const registerUser = async ({ username, email, password}) => {
     try {
+        const provider = "email";
         const hashedPassword = await hashPassword(password);
         const newUser = await User.create({
             username,
             email,
+            provider,
             hashedPassword: hashedPassword,
             role: 'user' // default role, adjust as necessary
         });
-        return { id: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role };
+        return { _id: newUser._id, username: newUser.username, email: newUser.email, role: newUser.role };
     } catch (error) {
         // check if mongodb error is due to duplicate username or email
         if (error.code === 11000) {
@@ -43,7 +45,7 @@ const loginUser = async ({ username, password }) => {
         }
         // generate token
         const token = generateToken(user);
-        return { user: { id: user.id, username: user.username, email: user.email, role: user.role }, token };
+        return { user: { _id: user._id, username: user.username, email: user.email, role: user.role }, token };
     } catch (error) {
         if (error.status === 401) {
             throw error;

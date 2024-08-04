@@ -4,7 +4,7 @@ const register = async (req, res) => {
     try {
         const { username, email, password} = req.body; // Adjust as per your frontend structure
         const user = await registerUser({ username, email, password });
-        res.status(201).json({ id: user.id, username: user.username, email: user.email, role: user.role });
+        res.status(201).json({ _id: user._id, username: user.username, email: user.email, role: user.role });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -18,7 +18,7 @@ const login = async (req, res) => {
             accessToken: token,
             token_type: "bearer",
             roles: user.role,
-            id: user.id,
+            _id: user._id,
             username: user.username,
             email: user.email
         });

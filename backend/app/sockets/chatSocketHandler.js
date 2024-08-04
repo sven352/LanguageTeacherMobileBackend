@@ -42,7 +42,7 @@ const chatSocketHandler = (socket) => {
       console.log(error);
     }
     socket.emit("message", {
-      id: messageId,
+      messageId: messageId,
       sender: "user",
       blobUrl: "",
       text: transcript,
@@ -51,7 +51,7 @@ const chatSocketHandler = (socket) => {
 
     //SAVE TRSNSCRIPTED MESSAGES USER AND AUDIO MESSAGE
     const message = new Message({
-      user_Id: socket.decoded.id,
+      user_Id: socket.decoded._id,
       username: socket.decoded.username,
       chatId: socket.id,
       messageId: messageId,
@@ -60,7 +60,7 @@ const chatSocketHandler = (socket) => {
       language: socket.studyLanguage,
     });
     const audioMessage = new AudioMessage({
-      user_Id: socket.decoded.id,
+      user_Id: socket.decoded._id,
       username: socket.decoded.username,
       chatId: socket.id,
       messageId: messageId,
@@ -69,10 +69,10 @@ const chatSocketHandler = (socket) => {
       language: socket.studyLanguage,
       audioData: audioData,
     });
-
+    console.log("saving ************");
     await message.save();
     await audioMessage.save();
-    // socket.emit('botMessage', { id: Date.now(), sender: 'bot', blobUrl: '',  text: 'botMessage' });
+    console.log("saved ************");
   });
 
   socket.on("textMessage", async (data) => {
@@ -83,7 +83,7 @@ const chatSocketHandler = (socket) => {
 
     ///SAVE TEXT MESSAGES USER
     const message = new Message({
-      user_Id: socket.decoded.id,
+      user_Id: socket.decoded._id,
       username: socket.decoded.username,
       chatId: socket.id,
       messageId: messageId,
@@ -93,7 +93,6 @@ const chatSocketHandler = (socket) => {
     });
     console.log("******************* to save message");
     await message.save();
-    // socket.emit('message', { id: Date.now(), sender: 'bot', blobUrl: '',  text: botMessage });
   });
 
   socket.on("translateMessage", async (data) => {
@@ -104,7 +103,7 @@ const chatSocketHandler = (socket) => {
       text,
       socket.uiLanguage
     );
-    socket.emit("translated", { id: messageId, text: translatedText });
+    socket.emit("translated", { messageId: messageId, text: translatedText });
   });
 
   socket.on("explainWord", async (data) => {
@@ -112,7 +111,7 @@ const chatSocketHandler = (socket) => {
     const { message, word, messageId } = data;
     const displayText = await botService.explainWord(message, word);
     socket.emit("wordExplained", {
-      id: messageId,
+      messageId: messageId,
       displayText: displayText,
       explainedWord: word,
     });

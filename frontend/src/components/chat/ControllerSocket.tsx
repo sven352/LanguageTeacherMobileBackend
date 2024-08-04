@@ -13,26 +13,44 @@ import { Navigate } from "react-router-dom";
 import { useChat } from "../../context/chatContext";
 import { useChatHandlers } from "../../hooks/useChatHandlers";
 import Instructor from "../roleplay/Instructor";
+// import { ObjectId } from "BSON";
 
-const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
+const ControllerSocket = ({ taskbar = false }: { taskbar: boolean }) => {
   const audioRef = useRef(new Audio());
 
-  const { 
+  const {
     // audioRef,
-    messages, setMessages, 
-    messageQueue,  
-    isProcessingMessage,  
-    audioQueue, setAudioQueue, 
-    isPlaying, setIsPlaying, 
-    isMuted, setIsMuted, 
-    prompt, setPrompt, 
-    isLoading,  
-    showSuggestions,  
-    suggestions, setSuggestions, 
-    redirect, setRedirect,
-    socket, 
-    useMic, setUseMic } = useChat();
-  const { handleSendAudio, handleSendPrompt, handleMessage, processMessageQueue, handleTranslate, handleExplainWord, handleSuggestions } = useChatHandlers();
+    messages,
+    setMessages,
+    messageQueue,
+    isProcessingMessage,
+    audioQueue,
+    setAudioQueue,
+    isPlaying,
+    setIsPlaying,
+    isMuted,
+    setIsMuted,
+    prompt,
+    setPrompt,
+    isLoading,
+    showSuggestions,
+    suggestions,
+    setSuggestions,
+    redirect,
+    setRedirect,
+    socket,
+    useMic,
+    setUseMic,
+  } = useChat();
+  const {
+    handleSendAudio,
+    handleSendPrompt,
+    handleMessage,
+    processMessageQueue,
+    handleTranslate,
+    handleExplainWord,
+    handleSuggestions,
+  } = useChatHandlers();
   const iconSize = "32";
 
   const { currentUser } = useContext(UserContext) as { currentUser: User };
@@ -44,9 +62,9 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
 
   useEffect(() => {
     if (audioRef.current) {
-        audioRef.current.muted = isMuted;
+      audioRef.current.muted = isMuted;
     }
-}, [isMuted]);
+  }, [isMuted]);
 
   useEffect(() => {
     // play silent audio to initialize audio context
@@ -114,35 +132,55 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
     if (socket) {
       // Listen for new messages from the server
       socket.on("message", async (newMessage: Message) => {
-        console.log("received message Event", newMessage.id, newMessage.text);
+        console.log(
+          "received message Event",
+          newMessage.messageId,
+          newMessage.text
+        );
         handleMessage(newMessage);
       });
 
-      socket.on("translated", (data: { id: number; text: string }) => {
+      socket.on("translated", (data: { messageId: string; text: string }) => {
         console.log("translated message", data);
         setMessages((prevMessages) =>
           prevMessages.map((msg) =>
-            msg.id === data.id ? { ...msg, translatedText: data.text } : msg
+            msg.messageId === data.messageId
+              ? { ...msg, translatedText: data.text }
+              : msg
           )
         );
       });
-      socket.on("wordExplained",
-        (data: { id: number; displayText: string, explainedWord: string }) => {
+      socket.on(
+        "wordExplained",
+        (data: {
+          messageId: string;
+          displayText: string;
+          explainedWord: string;
+        }) => {
           console.log("word explained", data);
           setMessages((prevMessages) =>
             prevMessages.map((msg) =>
-              msg.id === data.id
-                ? { ...msg, 
-                  explainedWords: [...(msg.explainedWords || []), data.explainedWord],
-                  wordExplanations: [...(msg.wordExplanations || []), data.displayText]
-                }
+              msg.messageId === data.messageId
+                ? {
+                    ...msg,
+                    explainedWords: [
+                      ...(msg.explainedWords || []),
+                      data.explainedWord,
+                    ],
+                    wordExplanations: [
+                      ...(msg.wordExplanations || []),
+                      data.displayText,
+                    ],
+                  }
                 : msg
             )
           );
         }
       );
-      socket.on("suggestions", (data: {suggestions: string }) => {
-        const suggestionsList = data.suggestions.split("###").filter((suggestion: string) => suggestion !== "");
+      socket.on("suggestions", (data: { suggestions: string }) => {
+        const suggestionsList = data.suggestions
+          .split("###")
+          .filter((suggestion: string) => suggestion !== "");
         setSuggestions(suggestionsList);
       });
 
@@ -179,7 +217,13 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
   return (
     <div className="chat-container">
       {/* <Sidebar /> */}
-      <ChatNavBar setMessages={setMessages} setIsMuted={setIsMuted} isMuted={isMuted} token={token} socket={socket}/>
+      <ChatNavBar
+        setMessages={setMessages}
+        setIsMuted={setIsMuted}
+        isMuted={isMuted}
+        token={token}
+        socket={socket}
+      />
       <div className="chat-content">
         <MessageList
           messages={messages}
@@ -193,41 +237,54 @@ const ControllerSocket = ({taskbar=false}: {taskbar: boolean}) => {
         {showSuggestions && (
           <div className="flex flex-row m-2">
             {suggestions.map((suggestion, index) => (
-              <div key={index} className="suggestion" onClick={()=>{setPrompt(suggestion.trim().split("\n")[0].replace("Suggestion: ", "")); setUseMic(false)}}>{
-                suggestion.split("\n").map((line, index) => {
-                  console.log(line, index)
+              <div
+                key={index}
+                className="suggestion"
+                onClick={() => {
+                  setPrompt(
+                    suggestion.trim().split("\n")[0].replace("Suggestion: ", "")
+                  );
+                  setUseMic(false);
+                }}>
+                {suggestion.split("\n").map((line, index) => {
+                  console.log(line, index);
                   if (line.includes("Suggestion: ")) {
-                    return <div key={index}>{line.replace("Suggestion: ", "")}</div>
+                    return (
+                      <div key={index}>{line.replace("Suggestion: ", "")}</div>
+                    );
                   } else {
-                    return <div key={index} className="italic">{line.replace("Translation: ", "")}</div>
+                    return (
+                      <div key={index} className="italic">
+                        {line.replace("Translation: ", "")}
+                      </div>
+                    );
                   }
-                })
-              }</div>
+                })}
+              </div>
             ))}
           </div>
         )}
       </div>
-      <div className="flex flex-col w-full">
-        {taskbar && (<Instructor/>)}        
-      </div>      
+      <div className="flex flex-col w-full">{taskbar && <Instructor />}</div>
       <div
         className={`${
           useMic ? "audio-input-container" : "text-input-container"
-        }`}
-      >
+        }`}>
         {useMic ? (
           <div className="audio-input-container">
-            <SuggestionButton useMic={useMic} showSuggestions={showSuggestions} handleSuggestions={handleSuggestions} />
+            <SuggestionButton
+              useMic={useMic}
+              showSuggestions={showSuggestions}
+              handleSuggestions={handleSuggestions}
+            />
             <RecordMessage handleStopRecording={handleSendAudio} />
-            <button className="keyboard-icon" onClick={() => setUseMic(false)
-              }>
+            <button className="keyboard-icon" onClick={() => setUseMic(false)}>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width={iconSize}
                 height={iconSize}
                 fill="currentColor"
-                viewBox="0 0 16 16"
-              >
+                viewBox="0 0 16 16">
                 <path d="M14 5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
                 <path d="M13 10.25a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm0-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-5 0A.25.25 0 0 1 8.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 8 8.75zm2 0a.25.25 0 0 1 .25-.25h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5a.25.25 0 0 1-.25-.25zm1 2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-5-2A.25.25 0 0 1 6.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 6 8.75zm-2 0A.25.25 0 0 1 4.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 4 8.75zm-2 0A.25.25 0 0 1 2.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 2 8.75zm11-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-2 0a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm-2 0A.25.25 0 0 1 9.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 9 6.75zm-2 0A.25.25 0 0 1 7.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 7 6.75zm-2 0A.25.25 0 0 1 5.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 5 6.75zm-3 0A.25.25 0 0 1 2.25 6h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5A.25.25 0 0 1 2 6.75zm0 4a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25zm2 0a.25.25 0 0 1 .25-.25h5.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-5.5a.25.25 0 0 1-.25-.25z" />
               </svg>
