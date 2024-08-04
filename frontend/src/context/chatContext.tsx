@@ -120,13 +120,6 @@ export const ChatProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
         return <Navigate to="/login" />;
     }
 
-    // const socket = useSocket("http://localhost:8000", token); // Custom hook for socket connection
-    // console.log(
-    //     "usesocket studylanguage",
-    //     studyLanguage,
-    //     "uilanguage",
-    //     uiLanguage
-    // );
     const socket = useSocket(`${REST_URL}`, token);
     if (socket?.disconnected) {
         console.log("Socket disconnected, attempting to reconnect");

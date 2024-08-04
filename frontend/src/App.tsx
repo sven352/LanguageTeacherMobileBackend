@@ -59,7 +59,7 @@ const AppContent: React.FC = () => {
   const showAdminBoard = currentUser?.roles?.includes("ROLE_ADMIN") ?? false;
 
   if (isLoading) {
-    return <div>Loading...</div>;
+    return <div></div>;
   }
   return (
     // <div style={{height:"100%"}}>

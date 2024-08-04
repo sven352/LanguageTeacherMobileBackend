@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { AiFillGoogleCircle } from "react-icons/ai";
 import AuthService from "../../services/AuthService";
 // import { REST_URL } from "../../config";
@@ -7,6 +8,7 @@ import { REST_URL } from "../../config";
 
 const handleGoogleClick = async () => {
   window.location.href = `${REST_URL}auth/google`;
+  // window.open(`${REST_URL}auth/google`, "_blank", "width=500,height=600");
 };
 const GoogleOAuth = () => {
   // const navigate = useNavigate();

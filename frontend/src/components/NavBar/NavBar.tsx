@@ -25,7 +25,6 @@ const Navbar: React.FC = () => {
   const [editableContent, setEditableContent] = useState(""); // New state for editable text
   const navigate = useNavigate();
 
-  // const REST_URL = "http://localhost:8000/";
   const handleModalOpen = async () => {
     try {
       const response = await axios.get(`${REST_URL}getPrompt`, {

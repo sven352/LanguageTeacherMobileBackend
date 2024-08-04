@@ -2,7 +2,6 @@ import axios from "axios";
 import { User } from "../types/UserType";
 import { REST_URL } from "../config";
 
-// const API_URL = "/"; // "http://localhost:8000/";
 
 class AuthService {
   async login(username: string, password: string) {
@@ -15,7 +14,7 @@ class AuthService {
       console.log("Login response: ");
       if (response.data.accessToken) {
         const User: User = {
-          id: response.data.id,
+          _id: response.data.id,
           username: response.data.username,
           email: response.data.email,
           // password: response.data.password,
@@ -37,6 +36,7 @@ class AuthService {
   }
 
   logout(): void {
+    console.log("loggin out")
     localStorage.removeItem("user");
   }
 
