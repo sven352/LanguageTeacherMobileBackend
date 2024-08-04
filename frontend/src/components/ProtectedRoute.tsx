@@ -17,6 +17,12 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const location = useLocation();
 
   const verifyToken = async (token: string | undefined) => {
+    if (!token){
+      setIsVerified(false);
+      setIsLoading(false);
+      console.log("no token");
+      return;
+    }
     try {
       const response = await axios.get(`${REST_URL}health`, {
         headers: {
@@ -28,6 +34,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       setIsVerified(true);
     } catch (error) {
       // If verification fails
+      console.error("Token verification failed", error);
       setIsVerified(false);
       AuthService.logout();
       setCurrentUser(undefined);
@@ -38,12 +45,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   };
 
   useEffect(() => {
-    const fetchData = async () => {
-      await verifyToken(currentUser?.accessToken);
-    };
-    fetchData();
-  }, [currentUser, location]);
-
+    verifyToken(currentUser?.accessToken);
+  }, [currentUser?.accessToken]);
+  
   if (isLoading) {
     // console.log("loading");
     return <div></div>;
@@ -52,10 +56,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     console.log("not verified");
     return <Navigate to="/login" />;
   }
-  if (isVerified && !isLoading) {
-    // console.log("verified and not loading");
-    return <>{children}</>;
-  }
+  return <>{children}</>
 };
 
 export default ProtectedRoute;

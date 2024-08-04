@@ -25,6 +25,7 @@ import SpokenRepetition from "./Practice/SpokenRepetition";
 import WordMatching from "./Practice/WordMatching";
 import ClozeGame from "./Practice/ClozeGame";
 import ErrorBoundary from "./ErrorBoundary";
+import FetchToken from "../pages/FetchToken";
 
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
@@ -223,6 +224,7 @@ const AppRoutes: React.FC = () => {
           path="/login"
           element={<Login onLoginSuccess={handleLoginSuccess} />}
         />
+        <Route path="fetch-token" element={<FetchToken />} />
         <Route path="/register" element={<Register />} />
         <Route
           path="/profile"

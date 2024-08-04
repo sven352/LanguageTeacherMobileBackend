@@ -4,7 +4,7 @@ import { PassThrough } from "stream";
 import { Buffer } from "buffer";
 import SpeechService from "./speechService.js";
 import systemPrompt from "../settings/settings.prompt.json" assert { type: "json" };
-
+import { ObjectId } from "mongodb";
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { StringOutputParser } from "@langchain/core/output_parsers";
@@ -93,7 +93,6 @@ class BotService {
 
   async explainWord(message, word) {
     try {
-      const id = Date.now();
       const explainWordPrompt = createWordExplanationPrompt();
       const chatPrompt = ChatPromptTemplate.fromMessages([
         explainWordPrompt
@@ -126,7 +125,6 @@ class BotService {
       // ${response.exampleSentence + "\n" + response.exampleSentenceTranslation}`;
       // return displayText;
       return response.content;
-      // socket.emit("translated", { id: messageId, text: displayText});
     } catch (error) {
       console.error("Error during word explaination: ", error);
       // retry
@@ -173,7 +171,7 @@ class BotService {
       } else {
         console.log("roleplay inactive");
       }
-      const id = Date.now();
+      const messageId = new ObjectId();
       const chatPrompt = ChatPromptTemplate.fromMessages([
         conversationPrompt,
         new MessagesPlaceholder("history"),
@@ -207,7 +205,7 @@ class BotService {
               const audioBuffer = Buffer.from(arrayBuffer);
               console.log("response chunk", textBuffer);
               socket.emit("message", {
-                id: id,
+                messageId: messageId.toString(),
                 sender: "bot",
                 blobUrl: "",
                 text: textBuffer,
@@ -222,7 +220,7 @@ class BotService {
         const audioBuffer = Buffer.from(arrayBuffer);
         console.log("response chunk", textBuffer);
         socket.emit("message", {
-          id: id,
+          messageId: messageId,
           sender: "bot",
           blobUrl: "",
           text: textBuffer,
@@ -330,7 +328,6 @@ class BotService {
     console.log("text", text);
 
     try {
-      const id = Date.now();
       const chatPrompt = ChatPromptTemplate.fromMessages([
         this.generateFlashCardsPrompt,
       ]);

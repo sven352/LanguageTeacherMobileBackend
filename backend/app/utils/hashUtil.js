@@ -15,7 +15,7 @@ const generateToken = (user) => {
     const jwtSecret = process.env.JWT_SECRET
     const jwtToken = jwt.sign(
         { 
-            id: user.id, 
+            _id: user._id, 
             username: user.username, 
             role: user.role 
         },

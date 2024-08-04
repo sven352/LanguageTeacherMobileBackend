@@ -4,7 +4,8 @@ import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import AuthService from "../../services/AuthService";
 import "../../styles/Buttons.css";
-import "./Login.css"
+import "./Login.css";
+import GoogleOAuth from "./GoogleOAuth";
 interface Props {
   onLoginSuccess: () => void;
 }
@@ -67,9 +68,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
           onSubmit={handleLogin}>
           <Form>
             <div className="form-group">
-              <label htmlFor="username">
-                Username
-              </label>
+              <label htmlFor="username">Username</label>
               <Field
                 name="username"
                 type="text"
@@ -85,9 +84,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
             </div>
 
             <div className="form-group">
-              <label htmlFor="password">
-                Password
-              </label>
+              <label htmlFor="password">Password</label>
               <Field
                 name="password"
                 type="password"
@@ -107,16 +104,23 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
             <div className="form-group">
               <button
                 type="submit"
-                className="btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
+                className="w-full btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white"
                 disabled={loading}>
                 {loading && (
                   <span className="spinner-border spinner-border-sm"></span>
                 )}
                 <span>Login</span>
               </button>
+              <GoogleOAuth />
             </div>
             {/* Sign-up option */}
-            <div className="form-group" style={{ marginTop: "20px", marginBottom: "10px", fontSize: "14px"}}>
+            <div
+              className="form-group"
+              style={{
+                marginTop: "20px",
+                marginBottom: "10px",
+                fontSize: "14px",
+              }}>
               <p className="text-center">
                 Don't have an account?{" "}
                 <a

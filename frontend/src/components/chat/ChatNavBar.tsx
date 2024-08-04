@@ -19,7 +19,6 @@ function ChatNavBar({ setMessages, setIsMuted, isMuted, token, socket }: Props) 
 
   const iconSize = "24";
 
-  // const url = `http://localhost:8000/reset?token=${token}`;
   const url = `${REST_URL}chat/reset`;
 
   // Reset conversation

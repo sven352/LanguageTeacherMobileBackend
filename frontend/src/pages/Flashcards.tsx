@@ -12,7 +12,6 @@ const FlashcardPage: React.FC<{}> = () => {
   const handleSubmit = async () => {
     try {
       const response = await axios.post(
-        // "http://localhost:8000/generateflashcards",
         `${REST_URL}generateflashcards`,
         { text: inputContent }
       );

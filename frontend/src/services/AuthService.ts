@@ -2,7 +2,6 @@ import axios from "axios";
 import { User } from "../types/UserType";
 import { REST_URL } from "../config";
 
-// const API_URL = "/"; // "http://localhost:8000/";
 
 class AuthService {
   async login(username: string, password: string) {
@@ -15,14 +14,16 @@ class AuthService {
       console.log("Login response: ");
       if (response.data.accessToken) {
         const User: User = {
-          id: response.data.id,
+          _id: response.data.id,
           username: response.data.username,
           email: response.data.email,
           // password: response.data.password,
           roles: response.data.roles,
           accessToken: response.data.accessToken,
+          provider: response.data.provider,
         };
-        console.log('saving user in local starge')
+        console.log("saving user in local starge");
+        console.log("Roles", User.roles);
         // sleep
         localStorage.setItem("user", JSON.stringify(User)); //JSON.stringify(response.data));
       }
@@ -35,6 +36,7 @@ class AuthService {
   }
 
   logout(): void {
+    console.log("loggin out")
     localStorage.removeItem("user");
   }
 
