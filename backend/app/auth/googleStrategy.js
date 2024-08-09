@@ -18,13 +18,25 @@ const googleLogin = new GoogleStrategy({
     } catch (error) {
       console.log(error)
     }
-
     try {
+      console.log("Check if email already exists:", profile.emails[0].value)
+      const existingEmailUser = await User.findOne({ email: profile.emails[0].value });
+      if (existingEmailUser){
+        console.log("This email is already registered with another account")
+        return done(null, false)
+      }
+      console.log("Check if username already exists:", profile.displayName)
+      const existingUsernameUser = await User.findOne({ username: profile.displayName });
+      if (existingUsernameUser){
+        console.log("This username is already registered with another account")
+        return done(null, false)
+      }
       const newUser = await new User({
         provider: 'google',
         googleId: profile.id,
         username: profile.displayName,
         email: profile.emails[0].value,
+        emailVerified: true,
         role: 'user',
       }).save();
       console.log("Google, New user created")
@@ -33,7 +45,16 @@ const googleLogin = new GoogleStrategy({
       // return done(null, profile)
 
     } catch (error) {
-      console.log(error)
+      if (error.code === 11000) {
+        if (error.keyPattern.username) {
+          console.log("Username already exists")
+        } else if (error.keyPattern.email) {
+          console.log("Email already exists")
+        } else {
+          console.log("error", error)
+        }
+    }      
+    console.log(error)
     }
   }
 );

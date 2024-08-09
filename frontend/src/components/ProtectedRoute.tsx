@@ -16,8 +16,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const location = useLocation();
 
-  const verifyToken = async (token: string | undefined) => {
-    if (!token){
+  const verifyToken = async (token: string | undefined, emailVerified: boolean | undefined) => {
+
+    if (!token || !emailVerified) {
       setIsVerified(false);
       setIsLoading(false);
       console.log("no token");
@@ -45,7 +46,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   };
 
   useEffect(() => {
-    verifyToken(currentUser?.accessToken);
+    verifyToken(currentUser?.accessToken, currentUser?.emailVerified);
   }, [currentUser?.accessToken]);
   
   if (isLoading) {

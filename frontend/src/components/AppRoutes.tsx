@@ -26,7 +26,7 @@ import WordMatching from "./Practice/WordMatching";
 import ClozeGame from "./Practice/ClozeGame";
 import ErrorBoundary from "./ErrorBoundary";
 import FetchToken from "../pages/FetchToken";
-
+import EmailVerification from "./Authentication/EmailVerification";
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
@@ -226,6 +226,7 @@ const AppRoutes: React.FC = () => {
         />
         <Route path="fetch-token" element={<FetchToken />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/verify-email/:token" element={<EmailVerification />} />
         <Route
           path="/profile"
           element={

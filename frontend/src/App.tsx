@@ -44,6 +44,28 @@ const AppContent: React.FC = () => {
     setIsLoading(false);
   }, []);
 
+  // Effect to listen for changes in local storage
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === 'user') {
+        const updatedUser = AuthService.getCurrentUser();
+        if (updatedUser) {
+          console.log("User updated in local storage");
+          setCurrentUser(updatedUser);
+        } else {
+          console.log("User removed from local storage");
+          setCurrentUser(undefined);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    // Cleanup the event listener on component unmount
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);  
+
   const logOut = () => {
     AuthService.logout();
     setCurrentUser(undefined);
