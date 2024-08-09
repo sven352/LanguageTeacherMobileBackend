@@ -17,6 +17,7 @@ class AuthService {
           _id: response.data.id,
           username: response.data.username,
           email: response.data.email,
+          emailVerified: response.data.emailVerified,
           // password: response.data.password,
           roles: response.data.roles,
           accessToken: response.data.accessToken,
@@ -46,6 +47,24 @@ class AuthService {
       return response.data;
     } catch (error) {
       console.error("Registration error: ", error);
+      throw error;
+    }
+  }
+
+  async verifyEmail(token: string): Promise<any> {
+    try {
+      const response = await axios.post(`${REST_URL}verify-email/${token}`);
+      if (response.status === 200) {
+        const userFromLocalStorage = localStorage.getItem("user");
+        let user = userFromLocalStorage ? JSON.parse(userFromLocalStorage) : null;
+        if (user) {
+          user.emailVerified = true;
+          localStorage.setItem("user", JSON.stringify(user));
+        }
+      }
+      return response;
+    } catch (error) {
+      console.error("Email verification error: ", error);
       throw error;
     }
   }

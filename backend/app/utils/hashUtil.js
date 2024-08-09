@@ -1,8 +1,13 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import crypto from 'crypto';
 
 dotenv.config();
+
+const generateVerificationToken = async (size = 32) => {
+    return crypto.randomBytes(size).toString('hex');
+};
 
 const hashPassword = async (password) => {
     return await bcrypt.hash(password, 10);
@@ -25,4 +30,4 @@ const generateToken = (user) => {
     return jwtToken
 };
 
-export { hashPassword, verifyPassword, generateToken };
+export { hashPassword, verifyPassword, generateToken, generateVerificationToken };

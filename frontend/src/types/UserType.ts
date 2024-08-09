@@ -10,6 +10,7 @@ interface User {
   _id?: any | null;
   username: string;
   email: string;
+  emailVerified?: boolean;
   password?: string;
   roles?: Array<string>;
   accessToken?: string;

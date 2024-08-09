@@ -11,6 +11,7 @@ const router = express.Router();
 // Define specific routes for login and register
 router.post('/register', authController.register);
 router.post('/login', authController.login);
+router.post("/verify-email/:token", authController.verifyEmail);
 
 // Google OAuth
 router.get("/auth/google", passport.authenticate("google", { 
@@ -26,6 +27,7 @@ router.get("/auth/google/redirect", passport.authenticate("google", {
             _id: req.user._id,
             username: req.user.username,
             email: req.user.email,
+            emailVerified: true,
             roles: req.user.role,
             provider: req.user.provider,
             accessToken: token

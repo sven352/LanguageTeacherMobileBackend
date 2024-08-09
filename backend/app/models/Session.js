@@ -5,6 +5,7 @@ const sessionSchema = new mongoose.Schema({
         _id: String,
         username: String,
         email: String,
+        emailVerified: Boolean,
         roles: String,
         provider: String,
         accessToken: String,

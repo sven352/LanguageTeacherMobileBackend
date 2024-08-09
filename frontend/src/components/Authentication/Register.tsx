@@ -37,15 +37,17 @@ const Register: React.FC = () => {
     try {
       const response = await AuthService.register(formValues);
       console.log("response", response);
-      setMessage(`User created: ${response.username}`); // TODO: what is this?
-      setSuccessful(true);
+      // setMessage(`User created: ${response.username}`); // TODO: what is this?
+
       const { username, password } = formValues;
       if (!username || !password) {
         return;
       }
       await AuthService.login(username, password);
-      const url = "/home";
-      window.location.href = url;
+      setMessage(`Registration successful! Please check your email to verify your account.`);
+      setSuccessful(true);      
+      // const url = "/home";
+      // window.location.href = url;
     } catch (error: any) {
       const resMessage =
         error.response?.data?.message || error.message || error.toString();
@@ -138,7 +140,7 @@ const Register: React.FC = () => {
                 <Link
                   to={"/login"}
                   className="w-full btn btn-block mb-4 bg-violet-500 hover:bg-violet-600 text-white">
-                  Login
+                  Back to Login
                 </Link>
               </div>
             )}
