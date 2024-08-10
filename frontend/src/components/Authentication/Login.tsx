@@ -8,16 +8,19 @@ import "./Login.css";
 import GoogleOAuth from "./GoogleOAuth";
 interface Props {
   onLoginSuccess: () => void;
+  socialLogin?: boolean;
+  autofill?: { username: string; password: string };
 }
 
-const Login: React.FC<Props> = ({ onLoginSuccess }) => {
+const Login: React.FC<Props> = ({ onLoginSuccess, autofill, socialLogin=true }) => {
   const [redirect, setRedirect] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [message, setMessage] = useState<string>("");
+  const [showSocialLogin, setShowSocialLogin] = useState<boolean>(socialLogin); 
 
   const initialValues = {
-    username: "",
-    password: "",
+    username: autofill?.username || "",
+    password: autofill?.password || "",
   };
 
   const validationSchema = Yup.object().shape({
@@ -68,12 +71,13 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
           onSubmit={handleLogin}>
           <Form>
             <div className="form-group">
-              <label htmlFor="username">Username</label>
+              <label htmlFor="username" style={{marginBottom: "2px", marginLeft: "2px", fontSize: "14px"}}>Username</label>
               <Field
                 name="username"
                 type="text"
                 className="form-control"
                 id="usernameField"
+
               />
               <ErrorMessage
                 name="username"
@@ -84,7 +88,7 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
             </div>
 
             <div className="form-group">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password" style={{marginBottom: "2px", marginLeft: "2px", fontSize: "14px"}}>Password</label>
               <Field
                 name="password"
                 type="password"
@@ -101,6 +105,17 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 // className="alert alert-danger"
               />
             </div>
+            <div
+              className="form-group"
+              style={{
+                fontSize: "14px",
+              }}>
+                <a
+                  href="/forgot-password"
+                  className="text-violet-400 hover:text-violet-700">
+                  Forgot your password?
+                </a>
+            </div>
             <div className="form-group">
               <button
                 type="submit"
@@ -111,7 +126,9 @@ const Login: React.FC<Props> = ({ onLoginSuccess }) => {
                 )}
                 <span>Login</span>
               </button>
-              <GoogleOAuth />
+              {showSocialLogin &&
+              <GoogleOAuth text="Continue with Google" />
+    }
             </div>
             {/* Sign-up option */}
             <div

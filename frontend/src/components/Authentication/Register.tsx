@@ -6,6 +6,8 @@ import * as Yup from "yup";
 import AuthService from "../../services/AuthService";
 import { User } from "../../types/UserType";
 import { Link, Navigate } from "react-router-dom";
+import GoogleOAuth from "./GoogleOAuth";
+
 import { use } from "i18next";
 
 const Register: React.FC = () => {
@@ -63,6 +65,17 @@ const Register: React.FC = () => {
   return (
     <div className="card-container">
       <div className="card">
+      <h1 
+            className="text-violet-700"
+            style={{
+                marginTop: "20px",
+                marginBottom: "10px",
+                fontSize: "24px",
+                // fontWeight: "bold",
+                // color: "#4a5568",
+              }}>
+            Sign Up
+        </h1>        
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
@@ -71,7 +84,7 @@ const Register: React.FC = () => {
             {!successful && (
               <div>
                 <div className="form-group">
-                  <label htmlFor="username">Username</label>
+                  <label htmlFor="username" style={{marginBottom: "2px", marginLeft: "2px", fontSize: "14px"}}>Username</label>
                   <Field name="username" type="text" className="form-control" />
                   <ErrorMessage
                     name="username"
@@ -81,9 +94,7 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="email">
-                    {/* {" "}
-                    Email{" "} */}
+                  <label htmlFor="email" style={{marginBottom: "2px", marginLeft: "2px", fontSize: "14px"}}>
                     Email
                   </label>
                   <Field name="email" type="email" className="form-control" />
@@ -95,7 +106,7 @@ const Register: React.FC = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="password">Password</label>
+                  <label htmlFor="password" style={{marginBottom: "2px", marginLeft: "2px", fontSize: "14px"}}>Password</label>
                   <Field
                     name="password"
                     type="password"
@@ -114,6 +125,7 @@ const Register: React.FC = () => {
                     className="w-full btn btn-block mt-4 bg-violet-500 hover:bg-violet-600 text-white">
                     Sign Up
                   </button>
+                  <GoogleOAuth text="Continue with Google" />
                 </div>
                 <div
                   className="form-group"

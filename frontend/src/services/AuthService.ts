@@ -69,6 +69,28 @@ class AuthService {
     }
   }
 
+  async forgotPassword(email: string): Promise<any> {
+    try {
+      const response = await axios.post(`${REST_URL}forgot-password`, { email });
+      return response;
+    } catch (error) {
+      console.error("Reset password error: ", error);
+      throw error;
+    }
+  }
+
+  async resetPassword(password: string, token: string): Promise<any> {
+    try {
+      const formData = new URLSearchParams();
+      formData.append("password", password);
+      const response = await axios.post(`${REST_URL}reset-password/${token}`, formData);
+      return response;
+    } catch (error) {
+      console.error("Reset password error: ", error);
+      throw error
+    }
+  }
+
   getCurrentUser(): User | null {
     const userStr = localStorage.getItem("user");
     if (userStr) return JSON.parse(userStr);
