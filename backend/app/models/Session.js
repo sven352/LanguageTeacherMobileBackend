@@ -14,4 +14,12 @@ const sessionSchema = new mongoose.Schema({
 });
 
 const Session = mongoose.model('Session', sessionSchema);
-export default Session;
+
+const preLoginSessionSchema = new mongoose.Schema({
+    preLoginToken: String,
+    createdAt: {type: Date, default: Date.now(), expires: 3600}
+})
+const Presession = mongoose.model("Presession", preLoginSessionSchema)
+
+
+export default {Session, Presession}

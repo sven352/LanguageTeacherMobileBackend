@@ -91,6 +91,26 @@ class AuthService {
     }
   }
 
+  async preLogin(password: string): Promise<any> {
+    try {
+      const response = await axios.post(`${REST_URL}prelogin`, { password });
+      localStorage.setItem("preLoginToken", response.data.preLoginToken);
+    } catch (error) {
+      console.error("Prelogin error: ", error);
+      throw error;
+    }
+  }
+
+  async verifyPreLoginToken(preLoginToken: string): Promise<any> {
+    try {
+      const response = await axios.post(`${REST_URL}verif-prelogintoken`, {preLoginToken});
+      return response;
+    } catch (error) {
+      console.error("Prelogin token verification error: ", error);
+      throw error;
+    }
+  }
+
   getCurrentUser(): User | null {
     const userStr = localStorage.getItem("user");
     if (userStr) return JSON.parse(userStr);
