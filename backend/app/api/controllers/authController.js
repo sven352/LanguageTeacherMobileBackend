@@ -1,4 +1,4 @@
-import { registerUser, loginUser, verifyUserEmail } from '../../services/authService.js';
+import { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword } from '../../services/authService.js';
 
 const register = async (req, res) => {
     try {
@@ -50,4 +50,37 @@ const login = async (req, res) => {
     }
 };
 
-export default { register, login, verifyEmail };
+const forgotPassword = async (req, res) => {
+    const { email } = req.body;
+
+    try {
+        const { user, token } = await forgotUserPassword(email);
+        res.status(200).json({ message: 'Password reset email sent successfully' });
+    } catch (error) {
+        console.log(error.message)
+        if (error.message === 'User not found') {
+            res.status(201).json({ error: 'User not found' });
+        } else if (error.message === "Error sending email") {
+            res.status(201).json({ error: 'Error sending email' });
+        } else if (error.message.includes("This email is linked to")) {
+            console.log("error 400:", error.message);
+            res.status(201).json({ error: error.message });
+        } else {
+            res.status(500).json({ error: 'Internal Server Error' });
+        }
+    }
+}
+
+const resetPassword =   async (req, res) => {
+    const { token } = req.params;
+    const { password } = req.body;
+    try {
+        const user = await resetUserPassword(token, password);
+        res.status(200).json({
+            username: user.username,
+            email: user.email})
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+}
+export default { register, login, verifyEmail, forgotPassword, resetPassword };

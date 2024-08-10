@@ -27,7 +27,13 @@ const userSchema = new mongoose.Schema(
     },
     emailVerificationToken: {
       type: String,
-      required: false
+      required: false,
+      expires: 3600
+    },
+    passwordResetToken: {
+      type: String,
+      required: false,
+      expires: 3600
     },
   },
   { timestamps: true }

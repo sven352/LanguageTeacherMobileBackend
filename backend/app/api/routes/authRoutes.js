@@ -12,6 +12,8 @@ const router = express.Router();
 router.post('/register', authController.register);
 router.post('/login', authController.login);
 router.post("/verify-email/:token", authController.verifyEmail);
+router.post("/forgot-password", authController.forgotPassword);
+router.post("/reset-password/:token", authController.resetPassword);
 
 // Google OAuth
 router.get("/auth/google", passport.authenticate("google", { 

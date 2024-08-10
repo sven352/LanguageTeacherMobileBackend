@@ -19,9 +19,10 @@ const sendEmail = async (to, subject, text) => {
     };
     try {
         await transporter.sendMail(mailOptions);
-        console.log("Email sent");
+        return true;
     } catch (error) {
-        console.log(error);
+        console.log("email error:", error)
+        return false;
     }
 }
 

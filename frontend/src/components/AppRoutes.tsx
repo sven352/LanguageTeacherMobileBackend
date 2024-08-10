@@ -3,6 +3,8 @@ import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import Login from "./Authentication/Login";
 import Register from "./Authentication/Register";
+import ForgotPassword from "./Authentication/ForgotPassword";
+import ResetPassword from "./Authentication/ResetPassword";
 // import ControllerWebsocket from "./ControllerWebsocket";
 import ControllerSocket from "./chat/ControllerSocket";
 import Profile from "./NavBar/Profile";
@@ -35,7 +37,7 @@ const AppRoutes: React.FC = () => {
       <Routes>
         <Route
           path="/"
-          element={<Login onLoginSuccess={handleLoginSuccess} />}
+          element={<Login onLoginSuccess={handleLoginSuccess}  />}
         />
 
         <Route
@@ -226,6 +228,8 @@ const AppRoutes: React.FC = () => {
         />
         <Route path="fetch-token" element={<FetchToken />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword onLoginSuccess={handleLoginSuccess} />} />
         <Route path="/verify-email/:token" element={<EmailVerification />} />
         <Route
           path="/profile"

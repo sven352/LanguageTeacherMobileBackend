@@ -18,7 +18,10 @@ const registerUser = async ({ username, email, password}) => {
             role: 'user', // default role, adjust as necessary
             emailVerificationToken: emailVerificationToken
         });
-        sendEmail(email, "Verify Email", `Please verify your email by clicking here: ${config.FRONTEND_URL}verify-email/${emailVerificationToken}`)
+        const isSent = await sendEmail(email, "Verify Email", `Please verify your email by clicking here: ${config.FRONTEND_URL}verify-email/${emailVerificationToken}`)
+        if (!isSent) {
+            throw new Error('Error sending email');
+        }
         // return { _id: newUser._id, username: newUser.username, email: newUser.email, role: newUser.role };
         return newUser;
     } catch (error) {
@@ -68,5 +71,45 @@ const verifyUserEmail = async (token) => {
     return user
 };
 
-export { registerUser, loginUser, verifyUserEmail };
+const forgotUserPassword = async (email) => {
+    try {
+        const user = await User.findOne({ email: email });
+        if (!user) {
+            console.log("no user founr for email:", email);
+            throw new Error('User not found');
+        }
+        if (user.provider !== 'email') {
+            throw new Error("This email is linked to a " + user.provider + " account. Please login with " + user.provider);
+        }
+        const token = await generateVerificationToken();
+        user.passwordResetToken = token;
+        await user.save();
+        const isSent = await sendEmail(email, "Reset Password", `Please reset your password by clicking here: ${config.FRONTEND_URL}reset-password/${token}`);
+        if (!isSent) {
+            throw new Error('Error sending email');
+        }
+        return { user, token };
+    } catch (error) {
+        console.log("forgot password error:", error);
+        throw new Error(error.message || 'Error occurred while processing the request');
+    }
+}
+
+const resetUserPassword = async (token, password) => {
+    const user = await User.findOne({ passwordResetToken: token });
+    if (!user) {
+        throw new Error('Invalid token');
+    }
+    if (user.passwordResetToken !== token) {
+        throw new Error('Invalid token');
+    }
+    user.hashedPassword = await hashPassword(password);
+    user.passwordResetToken = undefined;
+    user.emailVerificationToken = undefined;
+    user.emailVerified = true;
+    await user.save();
+    return user;
+}
+
+export { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword };
 
