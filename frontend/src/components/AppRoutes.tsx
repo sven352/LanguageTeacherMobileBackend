@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import ProtectedLoginRoute from "./Authentication/ProtectedLoginRoute";
 import Login from "./Authentication/Login";
 import Register from "./Authentication/Register";
 import ForgotPassword from "./Authentication/ForgotPassword";
@@ -29,6 +30,7 @@ import ClozeGame from "./Practice/ClozeGame";
 import ErrorBoundary from "./ErrorBoundary";
 import FetchToken from "../pages/FetchToken";
 import EmailVerification from "./Authentication/EmailVerification";
+import PreLogin from "./Authentication/PreLogin";
 const AppRoutes: React.FC = () => {
   const { handleLoginSuccess } = useContext(UserContext);
 
@@ -222,15 +224,25 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/login"
-          element={<Login onLoginSuccess={handleLoginSuccess} />}
-        />
-        <Route path="fetch-token" element={<FetchToken />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/login" element={
+          <ProtectedLoginRoute>
+            <Login onLoginSuccess={handleLoginSuccess} />
+          </ProtectedLoginRoute>
+          }/>
+        <Route path="/register" element={
+          <ProtectedLoginRoute>
+            <Register />
+          </ProtectedLoginRoute>
+          } />
+        <Route path="/forgot-password" element={
+          <ProtectedLoginRoute>
+            <ForgotPassword />
+          </ProtectedLoginRoute>
+          } />
+        <Route path="fetch-token" element={<FetchToken />} />        
         <Route path="/reset-password/:token" element={<ResetPassword onLoginSuccess={handleLoginSuccess} />} />
         <Route path="/verify-email/:token" element={<EmailVerification />} />
+        <Route path="/prelogin" element={<PreLogin/>}/>
         <Route
           path="/profile"
           element={

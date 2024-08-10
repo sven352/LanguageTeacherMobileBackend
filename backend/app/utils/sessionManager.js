@@ -1,7 +1,7 @@
-import Session from "../models/Session.js";
+import sessionManager from "../models/Session.js";
 
 const createSession = async (user) => {
-    const session = new Session({
+    const session = new sessionManager.Session({
         user,
     });
     await session.save();
@@ -9,8 +9,21 @@ const createSession = async (user) => {
 }
 
 const retrieveSession = async (sessionId) => {
-    const session = await Session.findById(sessionId);
+    const session = await sessionManager.Session.findById(sessionId);
     return session ? { user: session.user } : null;
 }
 
-export { createSession, retrieveSession };
+const createPresession = async (token) => {
+    const session = await sessionManager.Presession.create({
+        preLoginToken: token,
+    });
+    // await session.save();
+    return session._id;
+}
+
+const retrievePresession = async (token) => {
+    const session = await sessionManager.Presession.findOne({preLoginToken: token});
+    return session ? { session } : null;
+}
+
+export { createSession, retrieveSession, createPresession, retrievePresession };

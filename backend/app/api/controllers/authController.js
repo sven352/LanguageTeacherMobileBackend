@@ -1,4 +1,4 @@
-import { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword } from '../../services/authService.js';
+import { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword, preLoginUser, verifyPreLoginUser } from '../../services/authService.js';
 
 const register = async (req, res) => {
     try {
@@ -83,4 +83,25 @@ const resetPassword =   async (req, res) => {
         res.status(500).json({ message: error.message });
     }
 }
-export default { register, login, verifyEmail, forgotPassword, resetPassword };
+
+const preLogin = async (req, res) => {
+    try {
+        const { password } = req.body;
+        const preLoginToken  = await preLoginUser(password);
+        res.status(200).json({ preLoginToken });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+}
+
+const verifyPreLogin = async (req, res) => {
+    try {
+        const { preLoginToken } = req.body;
+        const session = await verifyPreLoginUser(preLoginToken);
+        res.status(200).json({ session });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+}
+
+export default { register, login, verifyEmail, forgotPassword, resetPassword, preLogin, verifyPreLogin };

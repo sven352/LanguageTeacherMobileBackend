@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import { hashPassword, verifyPassword, generateToken, generateVerificationToken } from '../utils/hashUtil.js';
 import sendEmail from '../utils/emailUtil.js';
 import config from '../../config/config.js';
+import { createPresession, retrievePresession } from '../utils/sessionManager.js';
 
 
 const registerUser = async ({ username, email, password}) => {
@@ -111,5 +112,24 @@ const resetUserPassword = async (token, password) => {
     return user;
 }
 
-export { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword };
+const preLoginUser = async (password) => {
+    const isValid = password === process.env.PRELOGIN_PASSWORD;
+    if (!isValid) {
+        throw new Error('Invalid password');
+    }
+    const preLoginToken = await generateVerificationToken();
+    const sessionId = await createPresession(preLoginToken);
+
+    return preLoginToken;
+}
+
+const verifyPreLoginUser = async (token) => { 
+    const session = await retrievePresession(token);
+    if (!session) {
+        throw new Error('Invalid token');
+    }
+    return session;
+}
+
+export { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword, preLoginUser, verifyPreLoginUser };
 
