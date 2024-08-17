@@ -37,7 +37,7 @@ const login = async (req, res) => {
             email: user.email,
             emailVerified: user.emailVerified,
             roles: user.role,
-            accessToken: token,
+            token: token,
             token_type: "bearer",
 
         });

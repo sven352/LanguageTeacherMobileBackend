@@ -8,7 +8,7 @@ const googleLogin = new GoogleStrategy({
   clientID: process.env.GOOGLE_CLIENT_ID, //replace with copied value from Google console
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
 },
-  async (accessToken, refreshToken, profile, done) => {
+  async (token, refreshToken, profile, done) => {
     try {
       const existingUser = await User.findOne({ googleId: profile.id });
       if (existingUser){

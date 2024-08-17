@@ -8,7 +8,7 @@ const sessionSchema = new mongoose.Schema({
         emailVerified: Boolean,
         roles: String,
         provider: String,
-        accessToken: String,
+        token: String,
     },
     createdAt: { type: Date, default: Date.now, expires: 3600 }
 });

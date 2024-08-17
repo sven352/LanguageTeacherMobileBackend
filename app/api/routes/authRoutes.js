@@ -34,7 +34,7 @@ router.get("/auth/google/redirect", passport.authenticate("google", {
             emailVerified: true,
             roles: req.user.role,
             provider: req.user.provider,
-            accessToken: token
+            token: token
         }
         const sessionId = await createSession(user);
         console.log("redirecting to fetch-token page");
