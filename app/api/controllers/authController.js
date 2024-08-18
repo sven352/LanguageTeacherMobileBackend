@@ -1,5 +1,5 @@
 import { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword, preLoginUser, verifyPreLoginUser } from '../../services/authService.js';
-
+import settingsService from "../../services/settingsService.js";
 const register = async (req, res) => {
     try {
         const { username, email, password} = req.body; // Adjust as per your frontend structure
@@ -31,9 +31,13 @@ const login = async (req, res) => {
     try {
         const { username, password } = req.body;
         const { user, token } = await loginUser({ username, password });
+        console.log(user);
+        const { preferences } = await settingsService.loadPreferences(user._id);
+        console.log(preferences);
         res.json({
             _id: user._id,
             username: user.username,
+            preferences: preferences? preferences : {},
             email: user.email,
             emailVerified: user.emailVerified,
             roles: user.role,

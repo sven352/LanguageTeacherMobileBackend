@@ -6,6 +6,13 @@ const userSchema = new mongoose.Schema(
       type: String,
       unique: true,
     },
+    preferences: {
+      type: Object,
+      default: {
+        studyLanguage: "fr",
+        uiLanguage: "de",
+      },
+    },
     email: {
       type: String,
       unique: true,

@@ -2,6 +2,7 @@
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import settingsService from "../../services/settingsService.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const getPromptText = (req, res) => {
@@ -61,4 +62,30 @@ const savePromptText = (req, res) => {
   );
 };
 
-export default { getPromptText, savePromptText };
+const loadPreferences = async (req, res) => {
+  const userId = req.user._id;
+  try {
+    const user = await settingsService.loadPreferences(userId);
+    res.json(user.preferences);
+  }
+  catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+}
+
+const savePreferences = async (req, res) => {
+  console.log("saving preferences");
+  const userId = req.user._id;
+  const preferences = req.body.preferences;
+  try {
+    console.log("saving preferences :(", preferences, userId);
+    await settingsService.savePreferences(userId, preferences);
+    res.json({ message: 'Preferences saved successfully' });
+  }
+  catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+}
+
+
+export default { getPromptText, savePromptText, loadPreferences, savePreferences };
