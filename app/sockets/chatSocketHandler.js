@@ -41,10 +41,12 @@ const chatSocketHandler = (socket) => {
     } catch (error) {
       console.log(error);
     }
+    const audioBuffer = Buffer.from(audioData);
+    const base64 = audioBuffer.toString("base64");
     socket.emit("message", {
       messageId: messageId,
       sender: "user",
-      blobUrl: "",
+      blobUrl: `data:audio/wav;base64,${base64}`,
       text: transcript,
     });
     await botService.conversation(transcript, socket);

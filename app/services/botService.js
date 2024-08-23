@@ -197,37 +197,55 @@ class BotService {
           textBuffer += chunk;
 
           // check if buffer is full sentence by checking for punctuation
-          if (!["ru", "jp", "cn"].includes(this.studyLanguage))
-            if (textBuffer.match(/[\.\?\!]/g)) {
-              const arrayBuffer = await speechService.synthesizeSpeech(
-                textBuffer
-              );
-              const audioBuffer = Buffer.from(arrayBuffer);
-              console.log("response chunk", textBuffer);
-              socket.emit("message", {
-                messageId: messageId.toString(),
-                sender: "bot",
-                blobUrl: "",
-                text: textBuffer,
-                arrayBuffer: arrayBuffer,
-              });
-              textBuffer = "";
-            }
+          // if (!["ru", "jp", "cn"].includes(this.studyLanguage)) {
+          //   if (textBuffer.match(/[\.\?\!]/g)) {
+          //     const arrayBuffer = await speechService.synthesizeSpeech(
+          //       textBuffer
+          //     );
+          //     const audioBuffer = Buffer.from(arrayBuffer);
+          //     console.log("response chunk", textBuffer);
+          //     socket.emit("message", {
+          //       messageId: messageId.toString(),
+          //       sender: "bot",
+          //       blobUrl: "",
+          //       text: textBuffer,
+          //       arrayBuffer: arrayBuffer,
+          //     });
+          //     textBuffer = "";
+          //   }
+          // }
         }
       }
-      if (["ru", "jp", "cn"].includes(this.studyLanguage)) {
-        const arrayBuffer = await speechService.synthesizeSpeech(textBuffer);
-        const audioBuffer = Buffer.from(arrayBuffer);
-        console.log("response chunk", textBuffer);
-        socket.emit("message", {
-          messageId: messageId,
-          sender: "bot",
-          blobUrl: "",
-          text: textBuffer,
-          arrayBuffer: arrayBuffer,
-        });
-        textBuffer = "";
-      }
+      const arrayBuffer = await speechService.synthesizeSpeech(
+        textBuffer
+      );
+      // const audioBuffer = Buffer.from(arrayBuffer);
+      // arraybuffer to base64
+      const audioBuffer = Buffer.from(arrayBuffer);
+      const base64 = audioBuffer.toString("base64");
+
+      console.log("response chunk", textBuffer);
+      console.log("array buffer", arrayBuffer);
+      socket.emit("message", {
+        messageId: messageId.toString(),
+        sender: "bot",
+        blobUrl: `data:audio/wav;base64,${base64}`,
+        text: textBuffer,
+        arrayBuffer: base64,
+      });      
+      // if (["ru", "jp", "cn"].includes(this.studyLanguage)) {
+      //   const arrayBuffer = await speechService.synthesizeSpeech(textBuffer);
+      //   const audioBuffer = Buffer.from(arrayBuffer);
+      //   console.log("response chunk", textBuffer);
+      //   socket.emit("message", {
+      //     messageId: messageId,
+      //     sender: "bot",
+      //     blobUrl: "",
+      //     text: textBuffer,
+      //     arrayBuffer: arrayBuffer,
+      //   });
+      //   textBuffer = "";
+      // }
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
       this.chatHistroyString += `User: ${userMessage}\nAi: ${response}\n`

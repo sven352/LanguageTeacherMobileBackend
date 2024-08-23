@@ -21,7 +21,8 @@ const verifyToken = (req, res, next) => {
 const verifyTokenSocket = (socket) => (packet, next) => {
     const {token, uiLanguage, studyLanguage} = socket.handshake.auth; 
     if (!token) {
-        return next(new Error('Authentication error'));
+        socket.emit('unauthorized');
+        return next(new Error('Authentication error: missing token'));
     }
     try {
         console.log("Verify: studylanguage", studyLanguage, "uilanguage", uiLanguage)
@@ -31,7 +32,7 @@ const verifyTokenSocket = (socket) => (packet, next) => {
         socket.uiLanguage = uiLanguage;
         return next();
     } catch (err) {
-        console.log('Authentication error')
+        console.log('Authentication error', err)
         socket.emit('unauthorized');
         return next(new Error('Authentication error'));
     }
