@@ -9,26 +9,39 @@ import VocabularyService from "../services/vocabularyService.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
-const botService = new BotService();
 
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
+  socket.on("connect", () => {
+    console.log("connection, creating botService")
+    socket.botService = new BotService();
+  });
   socket.on("startSession", async (data) => {
+    console.log("startSession")
     const { roleplayActive } = data;
-    botService.uiLanguage = socket.uiLanguage;
-    botService.studyLanguage = socket.studyLanguage;   
-    botService.userName = socket.decoded.username;
-    botService.resetHistory()
-    botService.roleplay.active = roleplayActive
-    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage, botService.uiLanguage, botService.studyLanguage, botService.userName)
+    console.log("roleplayActive:", roleplayActive)
+    socket.botService.uiLanguage = socket.uiLanguage;
+    socket.botService.studyLanguage = socket.studyLanguage;   
+    socket.botService.userName = socket.decoded.username;
+    socket.botService.resetHistory()
+    socket.botService.roleplay.active = roleplayActive
+    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage, socket.botService.uiLanguage, socket.botService.studyLanguage, socket.botService.userName)
     console.log("roleplayActive", roleplayActive)
   });
   socket.on("resetChatHistory", async () => { 
-    botService.resetHistory()
-    if (botService.roleplay.active) {
+    console.log("resetChatHistory")
+    if (!socket.botService){
+      socket.botService = new BotService();
+      socket.botService.uiLanguage = socket.uiLanguage;
+      socket.botService.studyLanguage = socket.studyLanguage;
+      socket.botService.userName = socket.decoded.username;
+    }
+    socket.botService.resetHistory()
+    if (socket.botService.roleplay.active) {
       socket.emit("tasksReset")
     }
+    socket.emit("chatHistoryReset")
   });
 
   socket.on("audioMessage", async (data) => {
@@ -49,7 +62,7 @@ const chatSocketHandler = (socket) => {
       blobUrl: `data:audio/wav;base64,${base64}`,
       text: transcript,
     });
-    await botService.conversation(transcript, socket);
+    await socket.botService.conversation(transcript, socket);
 
     //SAVE TRSNSCRIPTED MESSAGES USER AND AUDIO MESSAGE
     const message = new Message({
@@ -81,7 +94,7 @@ const chatSocketHandler = (socket) => {
     const { text, messageId } = data;
     console.log("text", text);
     console.log(socket.uiLanguage, socket.studyLanguage);
-    await botService.conversation(text, socket);
+    await socket.botService.conversation(text, socket);
 
     ///SAVE TEXT MESSAGES USER
     const message = new Message({
@@ -109,9 +122,13 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("explainWord", async (data) => {
-    const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
+    // const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
+    // const { message, word, messageId } = data;
+    // const displayText = await botService.explainWord(message, word);
+    socket.botService.uiLanguage = socket.uiLanguage;
+    socket.botService.studyLanguage = socket.studyLanguage;
     const { message, word, messageId } = data;
-    const displayText = await botService.explainWord(message, word);
+    const displayText = await socket.botService.explainWord(message, word);
     socket.emit("wordExplained", {
       messageId: messageId,
       displayText: displayText,
@@ -120,7 +137,7 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("giveSuggestion", async () => {
-    const suggestions = await botService.generateSuggestions();
+    const suggestions = await socket.botService.generateSuggestions();
     socket.emit("suggestions", {
       suggestions: suggestions,
     });
@@ -128,22 +145,22 @@ const chatSocketHandler = (socket) => {
 
   socket.on("createTopics", async (data) => {
     const { category } = data;
-    const topicList = await botService.generateTopics(category);
+    const topicList = await socket.botService.generateTopics(category);
     socket.emit("topicsCreated", { topics: topicList });
   });
 
   socket.on("getRoleplayTasks", async (data) => {
     const { category, topic, subtopic } = data;
-    const {roleplayTasks} = await botService.generateRoleplayTasks(category, topic, subtopic);
-    botService.mode = "roleplay"; // TODO: does not exist yet
-    botService.roleplay.active = true
-    botService.roleplay.tasks = roleplayTasks.join(" | ")
-    botService.roleplay.remainingTasks = roleplayTasks.slice(1)
-    botService.roleplay.intro = `${subtopic} (${topic})` // roleplayIntro.replace('intro: ', '')
-    botService.roleplay.currentTask = roleplayTasks[0]
-    botService.roleplay.subtopic = subtopic
-    botService.roleplay.topic = topic
-    botService.roleplay.category = category
+    const {roleplayTasks} = await socket.botService.generateRoleplayTasks(category, topic, subtopic);
+    socket.botService.mode = "roleplay"; // TODO: does not exist yet
+    socket.botService.roleplay.active = true
+    socket.botService.roleplay.tasks = roleplayTasks.join(" | ")
+    socket.botService.roleplay.remainingTasks = roleplayTasks.slice(1)
+    socket.botService.roleplay.intro = `${subtopic} (${topic})` // roleplayIntro.replace('intro: ', '')
+    socket.botService.roleplay.currentTask = roleplayTasks[0]
+    socket.botService.roleplay.subtopic = subtopic
+    socket.botService.roleplay.topic = topic
+    socket.botService.roleplay.category = category
   //   const roleplayTasks = [
   //     "Greet the ticket agent politely.", 
   //     "Ask for a ticket to your destination",

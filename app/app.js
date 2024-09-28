@@ -8,6 +8,9 @@ import dotenv from "dotenv";
 import connectMongoDB from "./db/mongodbConnection.js";
 import { Server } from "socket.io";
 import { verifyTokenSocket } from "./utils/verifyToken.js";
+
+import BotService from "./services/botService.js";
+
 // Import routes
 import healthRoutes from "./api/routes/healthRoutes.js";
 import authRoutes from "./api/routes/authRoutes.js";
@@ -94,6 +97,7 @@ const server = app.listen(PORT, () => {
 
 // socket.io
 const io = new Server(server, {
+  connectionStateRecovery: {}, // TODO: use different approach to recover connection state as this is not alwys scalable
   cors: {
     origin: "*",
     methods: ["GET", "POST"],
@@ -105,6 +109,7 @@ const io = new Server(server, {
 // io.use(verifyTokenSocket);
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id);
+  socket.botService = new BotService();
   chatSocketHandler(socket);
 });
 
