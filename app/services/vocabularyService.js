@@ -1,19 +1,26 @@
+import pool from "../db/postgresConnection.js";
+
 class VocabularyService {
-  async readVocabularyFromFile(ui_language, study_language) {
+  async readVocabularyFromDB(ui_language, study_language) {
     try {
-      const vocabularyModule = await import(
-        `../data/vocabulary/${ui_language}/${study_language}/vocabulary.js`
-      );
-      // console.log(vocabularyModule.default[0]);
-      return vocabularyModule.default;
-    } catch (err) {
-      console.error("Error reading vocabulary file:", err.message);
+      const query = `
+        SELECT 
+          lecture, 
+          topic, 
+          vocabulary_${ui_language} AS ui_vocabulary,
+          vocabulary_${study_language} AS study_vocabulary,
+          audio_${ui_language} AS ui_audio,
+          audio_${study_language} AS study_audio
+        FROM vocabulary
+        WHERE word = true;`;
+
+      const { rows } = await pool.query(query);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching vocabulary:", error);
+      throw error;
     }
   }
 }
 
 export default VocabularyService;
-
-// uncommend the lines below and test code with node js with: node vocabularyService.js
-// const vocabularyService = new VocabularyService();
-// vocabularyService.readVocabularyFromFile("de", "fr");
