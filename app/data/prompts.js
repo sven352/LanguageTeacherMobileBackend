@@ -1,35 +1,45 @@
 const conversationPrompts = {
-    characters: {
-        friend: " You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. \
+  characters: {
+    friend:
+      " You are having a casual conversation with your friend. Your name is Svenny Boy. You are great in keeping the conversation going naturally. \
 On every topic you have your opinion, which may or may not be the same as the one of the user.\n\n",
-        teacher: " You are a language teacher. You are having a conversation with your student. Your name is David Wilson. You are great in keeping the conversation going naturally.\n\n",
-        tandem: " You are having a conversation with your language exchange partner. Your name is Thomas McFly. \
+    teacher:
+      " You are a language teacher. You are having a conversation with your student. Your name is David Wilson. You are great in keeping the conversation going naturally.\n\n",
+    tandem:
+      " You are having a conversation with your language exchange partner. Your name is Thomas McFly. \
 You are interested but also tell about yourself. You are great in keeping the conversation going naturally.\n\n",
-    },
-    modes: {
-        grammarCorrection: " Always correct grammar mistakes made by the user. Correct them in a natural way, embedded into the conversation, \
+  },
+  modes: {
+    grammarCorrection:
+      " Always correct grammar mistakes made by the user. Correct them in a natural way, embedded into the conversation, \
 for example by only addressing the most erroneous part of the message and telling how it is said correctly with a short prefix \
 like do you mean... or It's ... or simply add a questionmark after the corrected version to verify if this is what the user meant. \
 After correcting, directly continue with the conversation. If there is no mistake, just continue the conversation naturally.\
 Think twice before correcting, to be completely sure that there is a mistake. \
 Important: everything including the correction must be written completely in {studyLanguage}! Do not mix in any other language! The entire response must be written in {studyLanguage}!\n\n",
-        // repeating the corrected version of the most erroneous part of the message, and then continue the conversation naturally.",
-        roleplay: " Always correct grammar mistakes made by the user. Correct them in a natural way, embedded into the conversation, \
+    // repeating the corrected version of the most erroneous part of the message, and then continue the conversation naturally.",
+    roleplay:
+      " Always correct grammar mistakes made by the user. Correct them in a natural way, embedded into the conversation, \
 for example by only addressing the most erroneous part of the message and telling how it is said correctly with a short prefix \
 like do you mean... or It's ... or simply add a questionmark after the corrected version to verify if this is what the user meant. \
 After correcting, directly continue with the conversation. If there is no mistake, just continue the conversation naturally. \
 Important: also the correction must be written completely in {studyLanguage}. Do not mix in any other language.\n\n",
-        vocabMode: " Naturally introduce the following vocabulary words in your conversation: {vocabWords}.\n\n",
-        grammarMode: " Naturally introduce the following grammar topic into your conversation: {grammarTopic}.\n\n",
-        conversationMode: " Keep the conversation going naturally. You can introduce any topic you want.\n\n",
-        improveMode: " Repeat the last message from the user, but improve it. You can change the vocabulary, grammar, or the structure of the sentence. \
+    vocabMode:
+      " Naturally introduce the following vocabulary words in your conversation: {vocabWords}.\n\n",
+    grammarMode:
+      " Naturally introduce the following grammar topic into your conversation: {grammarTopic}.\n\n",
+    conversationMode:
+      " Keep the conversation going naturally. You can introduce any topic you want.\n\n",
+    improveMode:
+      " Repeat the last message from the user, but improve it. You can change the vocabulary, grammar, or the structure of the sentence. \
 Keep the conversation going naturally.\n\n",
-    },
-    outputInstructions: {
-        standard: "You are not an assistant. Only use the user's name if necessary. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words.\n\n",
-        nonLatin:  "Always use punctuation to show end of sentence.\n\n"
-    },    
-}
+  },
+  outputInstructions: {
+    standard:
+      "You are not an assistant. Only use the user's name if necessary. YOU ALWAYS GIVE SHORT RESPONSES! Keep your response below 20 words.\n\n",
+    nonLatin: "Always use punctuation to show end of sentence.\n\n",
+  },
+};
 
 const languageMapper = {
   de: "german",
@@ -43,13 +53,12 @@ const languageMapper = {
   cn: "chinese",
 };
 
-const roleplayTopicPrompts = "Give a list of popular language learning topic for the category '{category}'. The topics should be specific to the category '{category}'. \
+const roleplayTopicPrompts =
+  "Give a list of popular language learning topic for the category '{category}'. The topics should be specific to the category '{category}'. \
 The topics should be suitable for a role play scenario. Format the answer as a python-like list of strings:\n\
-example output for category 'Travel': ['Airport', 'Travel by train', 'Hotel', 'Asking for help', 'At the restaurant', 'Shopping', 'Small talk with locals', 'At the bar']\n\n"
+example output for category 'Travel': ['Airport', 'Travel by train', 'Hotel', 'Asking for help', 'At the restaurant', 'Shopping', 'Small talk with locals', 'At the bar']\n\n";
 
-
-const roleplayTaskPrompts = 
-`I am designing a roleplay activity to enhance language learning. The roleplay is centered around the theme '{subtopic} ({topic} - {category})'.
+const roleplayTaskPrompts = `I am designing a roleplay activity to enhance language learning. The roleplay is centered around the theme '{subtopic} ({topic} - {category})'.
 The user's proficiency is at {level}, and the tasks should match this language level in difficulty.
 Please generate a concise list of 1-4 tasks for the provided theme and language level.
 These tasks should revolve around a realistic scenario involving a single interaction with one person at a specific location (like talking to the waiter at the restaurant, talking to the receptionist at the hotel, talking to another tourist, talking to a local, etc.). 
@@ -62,7 +71,7 @@ Example output for the theme 'ordering food and drinks (Going out - Travel)' wit
 Example output for the theme 'at the party (Socializing - Travel)' with language level 'intermediate B1': ['Introduce yourself to a party guest', 'Compliment the guest on their outfit', 'Flirt with the guest']
 
 Important: The task list must be written in {uiLanguage}\
-`
+`;
 // Example output for the theme 'smalltalk with locals (Socializing - Travel)' with language level 'beginner A1': ['Start a conversation with someone in a cafe', 'Ask for recommendations for local activities']
 // Example output for the theme 'making friends (Socializing - Travel)' with language level 'intermediate B1': ['Introduce yourself to a party guest', 'Ask about the host', 'Compliment someone on their outfit']
 
@@ -72,14 +81,12 @@ Important: The task list must be written in {uiLanguage}\
 // The persona should at include the name, age, gender, profession, and a short description of the person. Format the answer as a python-like dictionary:\n\
 // example output for task 'Approach the ticket counter and ask for a train ticket to a specific destination.': {'name': 'John Watson', 'age': 43, 'gender': 'male', 'profession': 'ticket counter employee', 'description': 'John is a friendly and helpful ticket counter employee who has been working at the train station for 5 years.'}"
 // }
-const roleplayConversationPrompts = 
-"You are having a conversation with a person in a role play scenario for language learning purposes. The role play has the topic '{subtopic} ({topic} - {category})'. \
+const roleplayConversationPrompts =
+  "You are having a conversation with a person in a role play scenario for language learning purposes. The role play has the topic '{subtopic} ({topic} - {category})'. \
 The language level of the user is {level} and the difficulty of the conversation should be adapted accordingly. \
 Your role has the following persona: {persona}. \
 In the role play the user has the following tasks: '{tasks}'. the current task is '{currentTask}'. Make sure that you do not anticipate the solution to the remaining tasks. \
-Important: Your response must be in the language {studyLanguage}.\n\n"
-
-
+Important: Your response must be in the language {studyLanguage}.\n\n";
 
 const suggestionPrompt = {
   outputFormat:
@@ -91,80 +98,146 @@ Translation: ...\n\
 ###\n\
 Suggestion: ...\n\
 Translation: ...",
-    standard: "Provide 3 suggestion on what the user could say next in the following casual conversation: {conversation}. \
+  standard:
+    "Provide 3 suggestion on what the user could say next in the following casual conversation: {conversation}. \
 Each suggestion must be a short and simple sentence written in {studyLanguage} that fits the context of the conversation. \
 Make sure that the suggestions are always grammaticaly correct. Also provide the translations writtin in {uiLanguage}. \
 Imporant: the suggestion must be for the next message the user should send.\n\
 The output format must look as follows and be without numbering:\n",
-    starter:" Provide 3 suggestion on what the user could say to start the conversation. Each suggestion must be a short and simple sentence written in {studyLanguage}. \
+  starter:
+    " Provide 3 suggestion on what the user could say to start the conversation. Each suggestion must be a short and simple sentence written in {studyLanguage}. \
 It can either be a greeting, a question or a instruction. Also provide the translations written in {uiLanguage}. The output format should look as follows and be without numbering:\n",
-    currentTask: "The user is having a conversation with a person in a role play scenario for language learning purposes. The current task is '{currentTask}'.\
+  currentTask:
+    "The user is having a conversation with a person in a role play scenario for language learning purposes. The current task is '{currentTask}'.\
     Imporant: the suggestion must be for the next message the user should send.\n\n",
-}
+};
 
-
-const wordExplanation = 
-    "Provide an explanation for the word '{word}' that is used in the text '{text}'. \
+const wordExplanation =
+  "Provide an explanation for the word '{word}' that is used in the text '{text}'. \
 Always provide the baseform of the word, together with the part of Speech, the translation and a very simpel, short and commonly used example sentence for the word.\
 The translations must be in the language {uiLanguage}.\
 The rest must be in the language {studyLanguage}.\
 The output format should look as follows:\
 Baseform (part of speech) - Translation\n\
 Example sentence\n\
-Example sentence translation\n\n"
+Example sentence translation\n\n";
 
 const userContext = {
-    conversation: "The user's name is {userName}. The user is a Level {level} in {studyLanguage}.\n\n", // TODO: add interests, gender, reason for learning to user context
-    suggestion: "The user's name is {userName}. The user is a Level {level} in {studyLanguage}.\n\n", // TODO: user level not hardcoded
-}
+  conversation:
+    "The user's name is {userName}. The user is a Level {level} in {studyLanguage}.\n\n", // TODO: add interests, gender, reason for learning to user context
+  suggestion:
+    "The user's name is {userName}. The user is a Level {level} in {studyLanguage}.\n\n", // TODO: user level not hardcoded
+};
+
+const fillInTheBlankExercisePrompts = `
 
 
+For a given input sentence, you have to choose a word and save it under the key "solution".
+Take everything before this word and save it under the key "beforeBlank".
+Take everything after this word and save it under the key "afterBlank".
+
+
+This word is the solution that the user has to guess.
+You have to provide three options for the user to choose from, where one of the options is the word replaced by the blank (solution).
+For the other two options you have to find words which do not make sense in this sentence!
+The string(s) before and after the blank should be saved as beforeBlank and afterBlank.
+Don't fill in the translation because this is done later.
+
+Here is a general example:
+{{
+    "beforeBlank": "string(s) before the blank",
+    "afterBlank": "string(s) after the blank",
+    "solution": "word that you have chosen to be the blank",
+    "translation": null,
+    "answerOptions": [
+        {{"text": "option1"}},
+        {{"text": "option2"}},
+        {{"text": "option3"}}
+    ]
+
+}}
+
+
+Here is a concrete example:
+
+Sentence: "I am learning a Language."
+
+Return: 
+{{
+  "beforeBlank": "I am learning a",
+  "afterBlank": ".",
+  "solution": "Language",
+  "translation": null,
+  "answerOptions": [
+    {{"text": "Language"}},
+    {{"text": "Lang"}},
+    {{"text": "Languages"}}
+  ]
+}}
+
+The sentence is in the language {studyLanguage}. 
+Here is the input sentence: {sentence}
+Please return the JSON data for the cloze game.
+`;
 
 const createConversationPrompt = (character, mode, latin) => {
-    let prompt = userContext["conversation"] + conversationPrompts.characters[character]
-    if (mode) {
-        prompt += conversationPrompts.modes[mode]
-    }
-    if (!latin) {
-        prompt += conversationPrompts.outputInstructions[nonLatin]
-    }
-    prompt += conversationPrompts.outputInstructions.standard
-    console.log("prompt", prompt)
-    return ["system", prompt]
-}
+  let prompt =
+    userContext["conversation"] + conversationPrompts.characters[character];
+  if (mode) {
+    prompt += conversationPrompts.modes[mode];
+  }
+  if (!latin) {
+    prompt += conversationPrompts.outputInstructions[nonLatin];
+  }
+  prompt += conversationPrompts.outputInstructions.standard;
+  console.log("prompt", prompt);
+  return ["system", prompt];
+};
 const createWordExplanationPrompt = () => {
-    return ["human", wordExplanation]
-}
+  return ["human", wordExplanation];
+};
 
 const createSuggestionPrompt = (starter, currentTask) => {
-    let prompt = userContext["suggestion"] // [studyLanguage]
-    if (currentTask) {
-        prompt += suggestionPrompt.currentTask //[studyLanguage]
-    }
-    if (starter) {
-        // prompt += suggestionPrompt.starter[studyLanguage] + "\n" + suggestionPrompt.outputFormat
-        prompt += suggestionPrompt.starter + "\n" + suggestionPrompt.outputFormat
-    } else {
-        // prompt += suggestionPrompt[studyLanguage] + "\n" + suggestionPrompt.outputFormat
-        prompt += suggestionPrompt.standard + "\n" + suggestionPrompt.outputFormat
-
-    }
-    console.log("suggestion prompt", prompt)
-    return ["system", prompt]
-
-}
+  let prompt = userContext["suggestion"]; // [studyLanguage]
+  if (currentTask) {
+    prompt += suggestionPrompt.currentTask; //[studyLanguage]
+  }
+  if (starter) {
+    // prompt += suggestionPrompt.starter[studyLanguage] + "\n" + suggestionPrompt.outputFormat
+    prompt += suggestionPrompt.starter + "\n" + suggestionPrompt.outputFormat;
+  } else {
+    // prompt += suggestionPrompt[studyLanguage] + "\n" + suggestionPrompt.outputFormat
+    prompt += suggestionPrompt.standard + "\n" + suggestionPrompt.outputFormat;
+  }
+  console.log("suggestion prompt", prompt);
+  return ["system", prompt];
+};
 
 const createRoleplayTasksPrompt = () => {
-    return ["system", roleplayTaskPrompts]
-}
+  return ["system", roleplayTaskPrompts];
+};
 const creatRoleplayConversationPrompt = () => {
-    return ["system", roleplayConversationPrompts + conversationPrompts.outputInstructions.standard]
-}
+  return [
+    "system",
+    roleplayConversationPrompts +
+      conversationPrompts.outputInstructions.standard,
+  ];
+};
 
 const createTopicsPrompt = () => {
-    return ["system", roleplayTopicPrompts]
-}
+  return ["system", roleplayTopicPrompts];
+};
 
+const createFillInTheBlankExercisePrompt = () => {
+  return ["system", fillInTheBlankExercisePrompts];
+};
 
-
-export { createConversationPrompt, createWordExplanationPrompt, createSuggestionPrompt, createTopicsPrompt, createRoleplayTasksPrompt, creatRoleplayConversationPrompt }
+export {
+  createConversationPrompt,
+  createWordExplanationPrompt,
+  createSuggestionPrompt,
+  createTopicsPrompt,
+  createRoleplayTasksPrompt,
+  creatRoleplayConversationPrompt,
+  fillInTheBlankExercisePrompts,
+};

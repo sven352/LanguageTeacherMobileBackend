@@ -1,3 +1,6 @@
+//-----------------------------------
+// chatSocketHandler.js
+
 import spawn from "child_process";
 import { verifyTokenSocket } from "../utils/verifyToken.js";
 import TranscriptionService from "../services/transcriptionService.js";
@@ -6,10 +9,13 @@ import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
 import SpeechService from "../services/speechService.js";
 import VocabularyService from "../services/vocabularyService.js";
+import ExerciseGenerator from "../services/exerciseGenerator.js";
+
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
 
+// TODO Avoid Data Leakage Between Users: Ensure that user-specific data is properly isolated, especially in socket handlers!!!!!
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
@@ -214,6 +220,53 @@ const chatSocketHandler = (socket) => {
       console.error("Error handling requestVocabularyDB:", error);
       socket.emit("error", { message: "Failed to fetch vocabulary." });
     }
+  });
+
+  socket.on("requestExercises", async (data) => {
+    // Data can contain lectures, tasks, inputModalities, outputModalities
+    const { lectures, tasks, inputModalities, outputModalities } = data || {};
+
+    const vocabularyService = new VocabularyService();
+    let vocabularyList = await vocabularyService.readVocabularyFromDB(
+      socket.uiLanguage,
+      socket.studyLanguage
+    );
+
+    // console.log("vocabularyList from DB", vocabularyList);
+
+    // console.log("Vocabulary list:", vocabularyList);
+    const exerciseGenerator = new ExerciseGenerator(
+      socket.uiLanguage,
+      socket.studyLanguage,
+      {
+        lectures,
+        tasks,
+        inputModalities,
+        outputModalities,
+      }
+    );
+
+    const exercises = await exerciseGenerator.generateExercises(vocabularyList);
+    console.log("Generated exercises:", exercises);
+    // Generated exercises: [
+    //   {
+    //     task: 'fillTheBlank',
+    //     inputModality: 'text',
+    //     outputModality: 'choices',
+    //     question: {
+    //       beforeBlank: '',
+    //       afterBlank: " que tu m'as apportée.",
+    //       solution: "Merci beaucoup pour l'aide",
+    //       translation: 'Vielen Dank für die Hilfe, die du mir gegeben hast.',
+    //       answerOptions: [Array]
+    //     }
+    //   },
+
+    exercises.forEach((exercise) => {
+      console.log("answerOptions", exercise.question.answerOptions);
+    });
+
+    socket.emit("exercises", { exercises });
   });
 };
 

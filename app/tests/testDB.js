@@ -1,4 +1,4 @@
-import VocabularyServiceDB from "../services/vocabularyServiceDB.js";
+import VocabularyServiceDB from "../services/vocabularyService.js";
 
 const testDB = async () => {
   const service = new VocabularyServiceDB();
