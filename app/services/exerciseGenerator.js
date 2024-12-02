@@ -52,23 +52,20 @@ class ExerciseGenerator {
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["blocks"];
 
+    // First input field is filled with text. Keyboard hides the text!
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["keyboard"];
 
-    this.tasks = ["repeatSentence"];
-    this.inputModalities = ["audio"];
-    this.outputModalities = ["audio"];
+    // this.tasks = ["repeatSentence"];
+    // this.inputModalities = ["audio"];
+    // this.outputModalities = ["audio"];
 
-    // 6. audio does not work
-    // task: 'translateSentence',
-    // inputModality: 'text',
-    // outputModality: 'keyboard',
-
-    // 7. Übersetzung von study language in ui language
-    // task: 'translateSentence',
-    // inputModality: 'text',
-    // outputModality: 'audio',
+    // Two childrens with the same key??? zwei mal "sie" auf der linke seite des matchings einmal für "ils" und einmal für "elles",
+    // How much
+    this.tasks = ["wordMatching"];
+    this.inputModalities = ["matching"];
+    this.outputModalities = ["matching"];
 
     // this.tasks = options.tasks || [];
     // this.inputModalities = options.inputModalities || [];
@@ -140,10 +137,15 @@ class ExerciseGenerator {
     const tasks = [];
 
     if (vocab.is_word) {
-      tasks.push("translateWord", "repeatWord");
+      tasks.push("translateWord", "repeatWord", "wordMatching");
     }
     if (vocab.is_sentence) {
-      tasks.push("translateSentence", "repeatSentence", "fillTheBlank");
+      tasks.push(
+        "translateSentence",
+        "repeatSentence",
+        "fillTheBlank",
+        "sentenceMatching"
+      );
     }
     // console.log("Possible tasks for vocab:", vocab, tasks);
 
@@ -201,6 +203,18 @@ class ExerciseGenerator {
           inputModality,
           outputModality
         );
+      case "wordMatching": // Added this case
+        return this.createWordMatchingExercise(
+          vocabularyList,
+          inputModality,
+          outputModality
+        );
+      case "sentenceMatching": // Added this case
+        return this.createSentenceMatchingExercise(
+          vocabularyList,
+          inputModality,
+          outputModality
+        );
       // Add more tasks as needed
       default:
         return null;
@@ -230,6 +244,16 @@ class ExerciseGenerator {
       fillTheBlank: {
         input: ["cloze"],
         output: ["choices", "keyboard"],
+      },
+
+      wordMatching: {
+        input: ["matching"],
+        output: ["matching"],
+      },
+
+      sentenceMatching: {
+        input: ["matching"],
+        output: ["matching"],
       },
       // Add more tasks as needed
     };
@@ -482,38 +506,57 @@ class ExerciseGenerator {
     };
   }
 
-  // async createFillInTheBlankExerciseBOT(vocab, inputModality, outputModality) {
-  //   const sentence = vocab.study_vocabulary;
+  async createWordMatchingExercise(
+    vocabularyList,
+    inputModality,
+    outputModality
+  ) {
+    // Select a subset of words to include in the matching exercise
+    // You can adjust the number of words as needed
+    const words = vocabularyList.filter((vocab) => vocab.is_word);
+    const selectedWords = selectRandomItems(words, 3); // Adjust the number as needed
 
-  //   const response = await this.botService.generateFillInBlankSentence(
-  //     sentence
-  //   );
+    console.log("selectedWords: ", selectedWords);
 
-  //   if (!response) {
-  //     return null;
-  //   }
+    // Map the selected words to the desired format
+    const questionItems = selectedWords.map((vocab) => ({
+      text: vocab.study_vocabulary,
+      solution: vocab.ui_vocabulary,
+      translation: vocab.ui_vocabulary, // Assuming the translation is the same as the solution
+    }));
 
-  //   const { beforeBlank, afterBlank, solution, translation, answerOptions } =
-  //     response;
+    return {
+      task: "wordMatching",
+      inputModality,
+      outputModality,
+      question: questionItems,
+    };
+  }
 
-  //   // Ensure that answerOptions are in the correct format
-  //   const formattedAnswerOptions = answerOptions.map((option) => ({
-  //     text: option.text,
-  //   }));
+  async createSentenceMatchingExercise(
+    vocabularyList,
+    inputModality,
+    outputModality
+  ) {
+    // Select a subset of sentences to include in the matching exercise
+    // You can adjust the number of sentences as needed
+    const sentences = vocabularyList.filter((vocab) => vocab.is_sentence);
+    const selectedSentences = selectRandomItems(sentences, 3); // Adjust the number as needed
 
-  //   return {
-  //     task: "fillTheBlank",
-  //     inputModality: inputModality || "cloze",
-  //     outputModality: outputModality || "choices",
-  //     translation: translation || vocab.ui_vocabulary, // Use vocab translation if none provided
-  //     question: {
-  //       beforeBlank,
-  //       afterBlank,
-  //       solution,
-  //       answerOptions: formattedAnswerOptions,
-  //     },
-  //   };
-  // }
+    // Map the selected sentences to the desired format
+    const questionItems = selectedSentences.map((vocab) => ({
+      text: vocab.study_vocabulary,
+      solution: vocab.ui_vocabulary,
+      translation: vocab.ui_vocabulary, // Assuming the translation is the same as the solution
+    }));
+
+    return {
+      task: "sentenceMatching",
+      inputModality,
+      outputModality,
+      question: questionItems,
+    };
+  }
 
   generateAnswerOptions(
     correctVocab,
@@ -537,3 +580,36 @@ class ExerciseGenerator {
 }
 
 export default ExerciseGenerator;
+
+// async createFillInTheBlankExerciseBOT(vocab, inputModality, outputModality) {
+//   const sentence = vocab.study_vocabulary;
+
+//   const response = await this.botService.generateFillInBlankSentence(
+//     sentence
+//   );
+
+//   if (!response) {
+//     return null;
+//   }
+
+//   const { beforeBlank, afterBlank, solution, translation, answerOptions } =
+//     response;
+
+//   // Ensure that answerOptions are in the correct format
+//   const formattedAnswerOptions = answerOptions.map((option) => ({
+//     text: option.text,
+//   }));
+
+//   return {
+//     task: "fillTheBlank",
+//     inputModality: inputModality || "cloze",
+//     outputModality: outputModality || "choices",
+//     translation: translation || vocab.ui_vocabulary, // Use vocab translation if none provided
+//     question: {
+//       beforeBlank,
+//       afterBlank,
+//       solution,
+//       answerOptions: formattedAnswerOptions,
+//     },
+//   };
+// }
