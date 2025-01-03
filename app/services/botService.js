@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { PassThrough } from "stream";
 import { Buffer } from "buffer";
 import SpeechService from "./speechService.js";
-import systemPrompt from "../settings/settings.prompt.json" assert { type: "json" };
+import systemPrompt from "../settings/settings.prompt.json" with { type: "json" };
 import { ObjectId } from "mongodb";
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
