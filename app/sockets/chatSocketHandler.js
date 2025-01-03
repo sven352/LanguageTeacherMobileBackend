@@ -1,3 +1,6 @@
+//-----------------------------------
+// chatSocketHandler.js
+
 import spawn from "child_process";
 import { verifyTokenSocket } from "../utils/verifyToken.js";
 import TranscriptionService from "../services/transcriptionService.js";
@@ -6,42 +9,52 @@ import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
 import SpeechService from "../services/speechService.js";
 import VocabularyService from "../services/vocabularyService.js";
+import ExerciseGenerator from "../services/exerciseGenerator.js";
+
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
 
+// TODO Avoid Data Leakage Between Users: Ensure that user-specific data is properly isolated, especially in socket handlers!!!!!
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
   socket.on("connect", () => {
-    console.log("connection, creating botService")
+    console.log("connection, creating botService");
     socket.botService = new BotService();
   });
   socket.on("startSession", async (data) => {
-    console.log("startSession")
+    console.log("startSession");
     const { roleplayActive } = data;
-    console.log("roleplayActive:", roleplayActive)
+    console.log("roleplayActive:", roleplayActive);
     socket.botService.uiLanguage = socket.uiLanguage;
-    socket.botService.studyLanguage = socket.studyLanguage;   
+    socket.botService.studyLanguage = socket.studyLanguage;
     socket.botService.userName = socket.decoded.username;
-    socket.botService.resetHistory()
-    socket.botService.roleplay.active = roleplayActive
-    console.log("updated languges and rest history:", socket.uiLanguage, socket.studyLanguage, socket.botService.uiLanguage, socket.botService.studyLanguage, socket.botService.userName)
-    console.log("roleplayActive", roleplayActive)
+    socket.botService.resetHistory();
+    socket.botService.roleplay.active = roleplayActive;
+    console.log(
+      "updated languges and rest history:",
+      socket.uiLanguage,
+      socket.studyLanguage,
+      socket.botService.uiLanguage,
+      socket.botService.studyLanguage,
+      socket.botService.userName
+    );
+    console.log("roleplayActive", roleplayActive);
   });
-  socket.on("resetChatHistory", async () => { 
-    console.log("resetChatHistory")
-    if (!socket.botService){
+  socket.on("resetChatHistory", async () => {
+    console.log("resetChatHistory");
+    if (!socket.botService) {
       socket.botService = new BotService();
       socket.botService.uiLanguage = socket.uiLanguage;
       socket.botService.studyLanguage = socket.studyLanguage;
       socket.botService.userName = socket.decoded.username;
     }
-    socket.botService.resetHistory()
+    socket.botService.resetHistory();
     if (socket.botService.roleplay.active) {
-      socket.emit("tasksReset")
+      socket.emit("tasksReset");
     }
-    socket.emit("chatHistoryReset")
+    socket.emit("chatHistoryReset");
   });
 
   socket.on("audioMessage", async (data) => {
@@ -151,24 +164,31 @@ const chatSocketHandler = (socket) => {
 
   socket.on("getRoleplayTasks", async (data) => {
     const { category, topic, subtopic } = data;
-    const {roleplayTasks} = await socket.botService.generateRoleplayTasks(category, topic, subtopic);
+    const { roleplayTasks } = await socket.botService.generateRoleplayTasks(
+      category,
+      topic,
+      subtopic
+    );
     socket.botService.mode = "roleplay"; // TODO: does not exist yet
-    socket.botService.roleplay.active = true
-    socket.botService.roleplay.tasks = roleplayTasks.join(" | ")
-    socket.botService.roleplay.remainingTasks = roleplayTasks.slice(1)
-    socket.botService.roleplay.intro = `${subtopic} (${topic})` // roleplayIntro.replace('intro: ', '')
-    socket.botService.roleplay.currentTask = roleplayTasks[0]
-    socket.botService.roleplay.subtopic = subtopic
-    socket.botService.roleplay.topic = topic
-    socket.botService.roleplay.category = category
-  //   const roleplayTasks = [
-  //     "Greet the ticket agent politely.", 
-  //     "Ask for a ticket to your destination",
-  //     "Thank the agent and say goodbye."
-  // ]
-  // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
-    socket.emit("roleplayTasksCreated", { roleplayTasks: roleplayTasks, roleplayIntro: `${subtopic} (${topic})` });
-  })
+    socket.botService.roleplay.active = true;
+    socket.botService.roleplay.tasks = roleplayTasks.join(" | ");
+    socket.botService.roleplay.remainingTasks = roleplayTasks.slice(1);
+    socket.botService.roleplay.intro = `${subtopic} (${topic})`; // roleplayIntro.replace('intro: ', '')
+    socket.botService.roleplay.currentTask = roleplayTasks[0];
+    socket.botService.roleplay.subtopic = subtopic;
+    socket.botService.roleplay.topic = topic;
+    socket.botService.roleplay.category = category;
+    //   const roleplayTasks = [
+    //     "Greet the ticket agent politely.",
+    //     "Ask for a ticket to your destination",
+    //     "Thank the agent and say goodbye."
+    // ]
+    // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
+    socket.emit("roleplayTasksCreated", {
+      roleplayTasks: roleplayTasks,
+      roleplayIntro: `${subtopic} (${topic})`,
+    });
+  });
 
   socket.on("vocabularyAudio", async (data) => {
     const { vocAudioID, audioData } = data;
@@ -186,24 +206,67 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("requestVocabulary", async () => {
+    console.log("Received requestVocabularyDB event from client"); // Debug log
     const vocabularyService = new VocabularyService();
-    const vocabulary = await vocabularyService.readVocabularyFromFile(
+    try {
+      console.log("Fetching vocabulary from the database..."); // Debug log
+      const vocabulary = await vocabularyService.readVocabularyFromDB(
+        socket.uiLanguage,
+        socket.studyLanguage
+      );
+      console.log("Fetched vocabulary:", vocabulary); // Debug log
+      socket.emit("vocabulary", { vocabulary: vocabulary });
+    } catch (error) {
+      console.error("Error handling requestVocabularyDB:", error);
+      socket.emit("error", { message: "Failed to fetch vocabulary." });
+    }
+  });
+
+  socket.on("requestExercises", async (data) => {
+    // Data can contain lectures, tasks, inputModalities, outputModalities
+    const { lectures, tasks, inputModalities, outputModalities } = data || {};
+
+    const vocabularyService = new VocabularyService();
+    let vocabularyList = await vocabularyService.readVocabularyFromDB(
       socket.uiLanguage,
       socket.studyLanguage
     );
 
-    const speechService = new SpeechService(socket.studyLanguage);
-    const synthesizedVocabulary = await Promise.all(
-      vocabulary.A1.basic.map(async (entry) => {
-        const languageWord = entry[socket.studyLanguage].word; // Get the word in the study language
-        const audioData = await speechService.synthesizeSpeech(languageWord);
-        return {
-          ...entry,
-          audioData: Buffer.from(audioData).toString("base64"), // Convert audio data to base64 string
-        };
-      })
+    // console.log("vocabularyList from DB", vocabularyList);
+
+    // console.log("Vocabulary list:", vocabularyList);
+    const exerciseGenerator = new ExerciseGenerator(
+      socket.uiLanguage,
+      socket.studyLanguage,
+      {
+        lectures,
+        tasks,
+        inputModalities,
+        outputModalities,
+      }
     );
-    socket.emit("vocabulary", { vocabulary: synthesizedVocabulary });
+
+    const exercises = await exerciseGenerator.generateExercises(vocabularyList);
+    console.log("Generated exercises:", exercises);
+    // Generated exercises: [
+    //   {
+    //     task: 'fillTheBlank',
+    //     inputModality: 'text',
+    //     outputModality: 'choices',
+    //     question: {
+    //       beforeBlank: '',
+    //       afterBlank: " que tu m'as apportée.",
+    //       solution: "Merci beaucoup pour l'aide",
+    //       translation: 'Vielen Dank für die Hilfe, die du mir gegeben hast.',
+    //       answerOptions: [Array]
+    //     }
+    //   },
+
+    exercises.forEach((exercise) => {
+      console.log("answerOptions", exercise.question.answerOptions);
+    });
+
+    socket.emit("exercises", { exercises });
   });
 };
 
