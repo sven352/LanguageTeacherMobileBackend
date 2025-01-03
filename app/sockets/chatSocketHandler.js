@@ -8,7 +8,8 @@ import BotService from "../services/botService.js";
 import TranslationService from "../services/translationService.js";
 import { Message, AudioMessage } from "../models/messageModel.js"; // Adjust the path as necessary
 import SpeechService from "../services/speechService.js";
-import VocabularyService from "../services/vocabularyService.js";
+// import VocabularyService from "../services/vocabularyService.js";
+import dbService from "../services/dbService.js";
 import ExerciseGenerator from "../services/exerciseGenerator.js";
 
 // console.log("Initializing chatSocketHandler");
@@ -207,10 +208,10 @@ const chatSocketHandler = (socket) => {
 
   socket.on("requestVocabulary", async () => {
     console.log("Received requestVocabularyDB event from client"); // Debug log
-    const vocabularyService = new VocabularyService();
+    const dbService = new dbService();
     try {
       console.log("Fetching vocabulary from the database..."); // Debug log
-      const vocabulary = await vocabularyService.readVocabularyFromDB(
+      const vocabulary = await dbService.readVocabularyFromDB(
         socket.uiLanguage,
         socket.studyLanguage
       );
