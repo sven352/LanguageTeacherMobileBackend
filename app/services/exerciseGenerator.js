@@ -16,7 +16,7 @@ class ExerciseGenerator {
     this.botService = new BotService(uiLanguage, studyLanguage);
 
     // Default options if not provided
-    this.lectures = options.lectures || []; // Array of lecture numbers or names
+    this.vocab_topic_id = options.vocab_topic_id || []; // Array of lecture numbers or names
 
     // 1. Has bug: One block is allways per-selected
 
@@ -82,9 +82,9 @@ class ExerciseGenerator {
   async generateExercises(vocabularyList) {
     console.log("inside generateExercises");
     // Filter vocabulary based on lectures
-    if (this.lectures.length > 0) {
+    if (this.vocab_topic_id.length > 0) {
       vocabularyList = vocabularyList.filter((vocab) =>
-        this.lectures.includes(Number(vocab.lecture))
+        this.vocab_topic_id.includes(Number(vocab.topic))
       );
     }
 
@@ -136,7 +136,7 @@ class ExerciseGenerator {
   getPossibleTasksForVocab(vocab) {
     const tasks = [];
 
-    if (vocab.is_word) {
+    if (!vocab.is_sentence) {
       tasks.push("translateWord", "repeatWord", "wordMatching");
     }
     if (vocab.is_sentence) {
@@ -444,7 +444,7 @@ class ExerciseGenerator {
     const randomWordOptions = [];
 
     for (const voc of vocabularyList) {
-      if (voc.is_word) {
+      if (!voc.is_sentence) {
         randomWordOptions.push(voc.study_vocabulary);
       }
 
@@ -513,7 +513,7 @@ class ExerciseGenerator {
   ) {
     // Select a subset of words to include in the matching exercise
     // You can adjust the number of words as needed
-    const words = vocabularyList.filter((vocab) => vocab.is_word);
+    const words = vocabularyList.filter((vocab) => !vocab.is_sentence);
     const selectedWords = selectRandomItems(words, 3); // Adjust the number as needed
 
     console.log("selectedWords: ", selectedWords);
@@ -567,7 +567,7 @@ class ExerciseGenerator {
     // Exclude the correct answer
     const distractors = vocabularyList
       .filter((vocab) => vocab[vocabField] !== correctVocab[vocabField])
-      .filter((vocab) => (isSentence ? vocab.is_sentence : vocab.is_word))
+      .filter((vocab) => vocab.is_sentence === isSentence)
       .map((vocab) => vocab[vocabField]);
 
     // Select random distractors

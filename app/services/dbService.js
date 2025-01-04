@@ -4,11 +4,17 @@ import pool from "../db/postgresConnection.js";
 
 class dbService {
 
-  async getCorpus() {
+  async getCorpus(ui_language, study_language) {
     try {
       const query = 
-            `SELECT * FROM public.corpus
-            ORDER BY corpus_id ASC`;
+            `SELECT 
+            vocab_topic_id,
+            grammar_topic_id,
+            vocabulary_${ui_language} AS ui_vocabulary,
+            vocabulary_${study_language} AS study_vocabulary,
+            is_sentence
+            FROM public.corpus
+           `;
 
       const { rows } = await pool.query(query);
       return rows;
@@ -17,6 +23,8 @@ class dbService {
       throw error;
     }
   }
+
+
 
   async getGrammerTopics() {
     try {
@@ -31,6 +39,8 @@ class dbService {
       throw error;
     }
   }
+
+
 
   async getUserCorpus() {
     try {
@@ -75,6 +85,21 @@ class dbService {
     }
   }
 
+
+  async getUserGrammerTopicsInProgress() {
+    try {
+        const query = `
+        SELECT * FROM public.user_grammar_topics
+        WHERE status = 'in_progress'`;
+
+      const { rows } = await pool.query(query);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching user_grammar_topics:", error);
+      throw error;
+    }
+  }
+
   async getUserVocabularyTopics() {
     try {
         const query = `
@@ -88,6 +113,22 @@ class dbService {
       throw error;
     }
   }
+
+
+  async getUserVocabularyTopicsInProgress() {
+    try {
+        const query = `
+        SELECT * FROM public.user_vocabulary_topics
+        WHERE status = 'in_progress'`;
+
+      const { rows } = await pool.query(query);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching user_vocabulary_topics:", error);
+      throw error;
+    }
+  }
+
 
   async getVocabularyTopics() {
     try {

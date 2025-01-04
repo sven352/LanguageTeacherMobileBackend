@@ -14,7 +14,7 @@ import { MessagesPlaceholder } from "@langchain/core/prompts";
 import { HumanMessage, AIMessage } from "@langchain/core/messages";
 import { ConversationChain } from "langchain/chains";
 import { BufferMemory } from "langchain/memory";
-import { Messages } from "openai/resources/beta/threads/messages/messages.js";
+//import { Messages } from "openai/resources/beta/threads/messages/messages.js";
 import { ChatMessageHistory } from "langchain/memory";
 import { LLMChain } from "langchain/chains";
 import {

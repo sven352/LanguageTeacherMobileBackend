@@ -33,7 +33,7 @@ async function main() {
   const token = await getAuthToken(); // Get a valid token
   console.log("Fetched token:", token);
 
-  const uiLanguage = "de";
+  const uiLanguage = "en";
   const studyLanguage = "fr";
 
   // Initialize the socket with authentication data

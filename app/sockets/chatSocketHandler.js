@@ -208,10 +208,11 @@ const chatSocketHandler = (socket) => {
 
   socket.on("requestVocabulary", async () => {
     console.log("Received requestVocabularyDB event from client"); // Debug log
-    const dbService = new dbService();
+
+    const dbServiceInstance = new dbService();
     try {
       console.log("Fetching vocabulary from the database..."); // Debug log
-      const vocabulary = await dbService.readVocabularyFromDB(
+      const vocabulary = await dbServiceInstance.readVocabularyFromDB(
         socket.uiLanguage,
         socket.studyLanguage
       );
@@ -225,22 +226,27 @@ const chatSocketHandler = (socket) => {
 
   socket.on("requestExercises", async (data) => {
     // Data can contain lectures, tasks, inputModalities, outputModalities
-    const { lectures, tasks, inputModalities, outputModalities } = data || {};
+    const { topics, tasks, inputModalities, outputModalities } = data || {};
 
-    const vocabularyService = new VocabularyService();
-    let vocabularyList = await vocabularyService.readVocabularyFromDB(
+    const dbServiceInstance = new dbService();
+    // let vocabularyList = await dbServiceInstance.readVocabularyFromDB(
+    //   socket.uiLanguage,
+    //   socket.studyLanguage
+    // );
+    let vocabularyList = await dbServiceInstance.getCorpus(
       socket.uiLanguage,
       socket.studyLanguage
     );
 
-    // console.log("vocabularyList from DB", vocabularyList);
+
+    console.log("Corpus from DB", vocabularyList);
 
     // console.log("Vocabulary list:", vocabularyList);
     const exerciseGenerator = new ExerciseGenerator(
       socket.uiLanguage,
       socket.studyLanguage,
       {
-        lectures,
+        topics,
         tasks,
         inputModalities,
         outputModalities,
