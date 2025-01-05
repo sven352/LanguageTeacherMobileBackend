@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 // Specify the path to the .env file
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-console.log("Database Password:", process.env.DB_PASSWORD);
+// console.log("Database Password:", process.env.DB_PASSWORD);
 
 const pool = new Pool({
   user: process.env.DB_USER,
@@ -24,10 +24,10 @@ const pool = new Pool({
   },
 });
 
-console.log("Database Password:", `"${process.env.DB_PASSWORD}"`);
+// console.log("Database Password:", `"${process.env.DB_PASSWORD}"`);
 
 pool.on("connect", () => {
-  console.log("Database Password:", process.env.DB_PASSWORD);
+  // console.log("Database Password:", process.env.DB_PASSWORD);
   console.log("Connected to the PostgreSQL database");
 });
 

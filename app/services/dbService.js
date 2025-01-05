@@ -3,11 +3,14 @@
 import pool from "../db/postgresConnection.js";
 
 class dbService {
+  // TODO: filter by user_id
+  // TODO: add study_language to user_corpus table; filter by study_language
 
   async getCorpus(ui_language, study_language) {
     try {
       const query = 
             `SELECT 
+            corpus_id,
             vocab_topic_id,
             grammar_topic_id,
             vocabulary_${ui_language} AS ui_vocabulary,
@@ -24,6 +27,27 @@ class dbService {
     }
   }
 
+  async getTopicCorpus(ui_language, study_language, grammar_topic_id, vocab_topic_id) {
+    try {
+      const query =
+            `SELECT
+            corpus_id,
+            vocab_topic_id,
+            grammar_topic_id,
+            vocabulary_${ui_language} AS ui_vocabulary,
+            vocabulary_${study_language} AS study_vocabulary,
+            is_sentence
+            FROM public.corpus
+            WHERE grammar_topic_id = $1 OR vocab_topic_id = $2
+            `;
+      const { rows } = await pool.query(query, [grammar_topic_id, vocab_topic_id]);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching topic corpus:", error);
+      throw error;
+    }
+  }
+
   async getGrammerTopics() {
     try {
         const query = `
@@ -33,21 +57,62 @@ class dbService {
       const { rows } = await pool.query(query);
       return rows;
     } catch (error) {
+      console.error("Error fetching grammar topics:", error);
+      throw error;
+    }
+  }
+
+  async getGrammarTopic(grammar_topic_id) {
+    try {
+        const query = `
+            SELECT 
+              grammar_topics.grammar_topic,
+              grammar_topics.grammar_subtopic,
+              grammar_topics.cefr_level,
+              grammar_topics.cefr_sublevel
+            FROM public.grammar_topics
+            WHERE grammar_topic_id = $1`;
+        const { rows } = await pool.query(query, [grammar_topic_id]);
+        return rows;
+    } catch (error) {
+      console.error("Error fetching grammar topic:", error);
+      throw error;
+    }
+  }
+
+
+  async getUserCorpus(user_id, study_language) {
+    try {
+        const query = `
+            SELECT * FROM public.user_corpus
+            WHERE user_id = $1
+            AND study_language = $2
+            ORDER BY user_corpus_id ASC`;
+
+      const { rows } = await pool.query(query, [user_id, study_language]);
+      return rows;
+    } catch (error) {
       console.error("Error fetching vocabulary:", error);
       throw error;
     }
   }
 
-  async getUserCorpus() {
+  async getUserCorpusOverview(user_id, study_language) {
     try {
-        const query = `
-            SELECT * FROM public.user_corpus
+      const query = `
+            SELECT
+            vocabulary_${study_language} AS study_vocabulary,
+            status
+            FROM public.corpus
+            LEFT JOIN public.user_corpus
+            ON corpus.corpus_id = user_corpus.corpus_id
+            WHERE user_id = $1
+            AND study_language = $2
             ORDER BY user_corpus_id ASC`;
-
-      const { rows } = await pool.query(query);
+      const { rows } = await pool.query(query, [user_id, study_language]);
       return rows;
     } catch (error) {
-      console.error("Error fetching vocabulary:", error);
+      console.error("Error fetching user corpus overview:", error);
       throw error;
     }
   }
@@ -81,6 +146,37 @@ class dbService {
     }
   }
 
+  async getUserGrammarTopicsOverview(userId, sublevels) {
+    // join grammar topics and user grammar topics
+    try {
+        const query = `
+        SELECT 
+            grammar_topics.grammar_topic_id,
+            grammar_topics.cefr_level,
+            grammar_topics.cefr_sublevel,
+            grammar_topics.grammar_topic,
+            grammar_topics.grammar_subtopic,
+            user_grammar_topics.user_grammar_topic_id,
+            user_grammar_topics.user_id,
+            user_grammar_topics.status,
+            user_grammar_topics.report
+        FROM public.grammar_topics
+        LEFT JOIN public.user_grammar_topics
+        ON grammar_topics.grammar_topic_id = user_grammar_topics.grammar_topic_id
+        AND user_grammar_topics.user_id = $1
+        WHERE grammar_topics.cefr_sublevel = ANY($2)
+        ORDER BY grammar_topic_id ASC
+        `;
+
+      const { rows } = await pool.query(query, [userId, sublevels]);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching UserGrammarOverview:", error);
+      throw error;
+    }
+  }
+
+
   async getUserGrammerTopicsInProgress() {
     try {
         const query = `
@@ -105,6 +201,39 @@ class dbService {
       return rows;
     } catch (error) {
       console.error("Error fetching vocabulary:", error);
+      throw error;
+    }
+  }
+
+  async getUserVocabularyTopicsOverview(userId, sublevels) {
+    // join vocabulary topics and user vocabulary topics
+    try {
+        const query = `
+        SELECT 
+            vocab_topics.vocab_topic_id,
+            vocab_topics.vocab_topic,
+            vocab_topics.vocab_subtopic,
+            vocab_topics.cefr_level,
+            vocab_topics.cefr_sublevel,
+            user_vocabulary_topics.user_vocabulary_topic_id,
+            user_vocabulary_topics.user_id,
+            user_vocabulary_topics.status,
+            user_vocabulary_topics.report,
+            user_vocabulary_topics.not_started,
+            user_vocabulary_topics.in_progress,
+            user_vocabulary_topics.mastered
+        FROM public.vocab_topics
+        LEFT JOIN public.user_vocabulary_topics
+        ON vocab_topics.vocab_topic_id = user_vocabulary_topics.vocab_topic_id
+        AND user_vocabulary_topics.user_id = $1
+        WHERE vocab_topics.cefr_sublevel = ANY($2)
+        ORDER BY vocab_topic_id ASC
+        `;
+
+      const { rows } = await pool.query(query, [userId, sublevels]);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching UserVocabularyOverview:", error);
       throw error;
     }
   }
@@ -135,6 +264,25 @@ class dbService {
       return rows;
     } catch (error) {
       console.error("Error fetching vocabulary:", error);
+      throw error;
+    }
+  }
+
+  async getVocabularyTopic(vocab_topic_id) {
+    try {
+        const query = `
+        SELECT 
+          vocab_topics.vocab_topic,
+          vocab_topics.vocab_subtopic,
+          vocab_topics.cefr_level,
+          vocab_topics.cefr_sublevel
+        FROM public.vocab_topics
+        WHERE vocab_topic_id = $1`;
+
+      const { rows } = await pool.query(query, [vocab_topic_id]);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching vocabulary topic:", error);
       throw error;
     }
   }
