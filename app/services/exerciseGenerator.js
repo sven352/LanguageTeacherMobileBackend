@@ -17,42 +17,46 @@ class ExerciseGenerator {
 
     // Default options if not provided
     this.vocab_topic_id = options.vocab_topic_id || []; // Array of lecture numbers or names
+    this.tasks = options.tasks || []; // Initialize tasks to an empty array if not provided
 
     // 1. Has bug: One block is allways per-selected
 
-    // 2. works
-    // this.tasks = ["fillTheBlank"];
-    // this.inputModalities = ["cloze"];
-    // this.outputModalities = ["choices"];
+    // Difficult Level: Easy
+    this.tasks = ["fillTheBlank"];
+    this.inputModalities = ["cloze"];
+    this.outputModalities = ["choices"];
 
-    // 3. works
+    // Difficult Level: Hard
     // this.tasks = ["fillTheBlank"];
     // this.inputModalities = ["cloze"];
     // this.outputModalities = ["keyboard"];
 
+    //// Diffculty Level: easy-intermediate
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["text"];
     // this.outputModalities = ["blocks"];
 
+    //// Diffculty Level: intermediate
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["text"];
     // this.outputModalities = ["choices"];
 
+    //// Diffculty Level: hard
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["text"];
     // this.outputModalities = ["keyboard"];
 
-    // audio-choices:  works
+    //// Diffculty Level: Easy
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["choices"];
 
-    // audio-blocks:  block are pre selected
+    //// Diffculty Level: Easy
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["blocks"];
 
-    // First input field is filled with text. Keyboard hides the text!
+    //// Diffculty Level: hard
     // this.tasks = ["translateSentence"];
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["keyboard"];
@@ -61,11 +65,10 @@ class ExerciseGenerator {
     // this.inputModalities = ["audio"];
     // this.outputModalities = ["audio"];
 
-    // Two childrens with the same key??? zwei mal "sie" auf der linke seite des matchings einmal für "ils" und einmal für "elles",
-    // How much
-    this.tasks = ["wordMatching"];
-    this.inputModalities = ["matching"];
-    this.outputModalities = ["matching"];
+    //// Diffculty Level: easy-intermediate
+    // this.tasks = ["wordMatching"];
+    // this.inputModalities = ["matching"];
+    // this.outputModalities = ["matching"];
 
     // this.tasks = options.tasks || [];
     // this.inputModalities = options.inputModalities || [];
