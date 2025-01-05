@@ -24,8 +24,6 @@ class dbService {
     }
   }
 
-
-
   async getGrammerTopics() {
     try {
         const query = `
@@ -39,8 +37,6 @@ class dbService {
       throw error;
     }
   }
-
-
 
   async getUserCorpus() {
     try {
@@ -84,7 +80,6 @@ class dbService {
       throw error;
     }
   }
-
 
   async getUserGrammerTopicsInProgress() {
     try {
@@ -134,7 +129,7 @@ class dbService {
     try {
         const query = `
         SELECT * FROM public.vocab_topics
-        ORDER BY id ASC `;
+        ORDER BY vocab_topic_id ASC `;
 
       const { rows } = await pool.query(query);
       return rows;

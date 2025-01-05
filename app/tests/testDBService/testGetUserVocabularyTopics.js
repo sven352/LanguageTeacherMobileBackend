@@ -1,12 +1,10 @@
 
-
-
-import dbService from "../services/dbService.js";
+import dbService from "../../services/dbService.js";
 
 const testDB = async () => {
   const service = new dbService();
   try {
-    const rows = await service.getUserGrammerTopics();
+    const rows = await service.getUserVocabularyTopics();
     console.log("Test DB Result:", rows);
   } catch (error) {
     console.error("Error testing DB:", error);

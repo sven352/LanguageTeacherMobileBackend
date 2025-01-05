@@ -1,5 +1,5 @@
 
-import dbService from "../services/dbService.js";
+import dbService from "../../services/dbService.js";
 
 const testDB = async () => {
   const service = new dbService();

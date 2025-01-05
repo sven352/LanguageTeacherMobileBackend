@@ -1,9 +1,9 @@
-import dbService from "../services/dbService.js";
+import tutor from "../../services/tutor/tutorService.js";
 
 const testDB = async () => {
-  const service = new dbService();
+  const service = new tutor();
   try {
-    const rows = await service.getUserCorpus("en", "fr");
+    const rows = await service.selectNewTopics();
     console.log("Test DB Result:", rows);
   } catch (error) {
     console.error("Error testing DB:", error);
