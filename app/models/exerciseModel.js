@@ -31,6 +31,21 @@ const QuestionSchema = new mongoose.Schema({
  * Define the main Exercise schema
  */
 const ExerciseSchema = new mongoose.Schema({
+    user_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User", // if you have a User model
+    required: true,
+    },
+    username: {
+    type: String,
+    required: true,
+    },
+    // We can store session ID as a string or an ObjectId
+    exercise_session_id: {
+    type: String,
+    required: true,
+    unique: true,
+    },
 
   task: {
     type: String, // e.g. "translateSentence"
@@ -48,6 +63,16 @@ const ExerciseSchema = new mongoose.Schema({
     type: QuestionSchema,
     required: true,
   },
+
+  userAnswerText: {
+    type: String, // Optional initially
+    required: false,
+  },
+  userAnswerAudio: {
+    type: String, // Optional initially
+    required: false,
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,
@@ -57,3 +82,5 @@ const ExerciseSchema = new mongoose.Schema({
 const Exercise = mongoose.model("Exercise", ExerciseSchema);
 
 export default Exercise;
+
+

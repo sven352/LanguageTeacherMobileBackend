@@ -90,7 +90,7 @@ class BotService {
     // this.speechService = new SpeechService(studyLanguage);
 
     this.chatModel = new ChatOpenAI({
-      // modelName: "gpt-4o-mini",
+      model: "gpt-4o",
       openAIApiKey: process.env.OPEN_AI_KEY,
       temperature: 0.5,
     });

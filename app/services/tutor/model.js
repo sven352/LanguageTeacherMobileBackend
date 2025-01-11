@@ -3,6 +3,7 @@ import {ChatOpenAI} from "@langchain/openai";
 dotenv.config();
 console.log("OpenAI Key:", process.env.OPEN_AI_KEY);
 const llm = new ChatOpenAI({
+    model: "gpt-4o-mini",
     openAIApiKey: process.env.OPEN_AI_KEY,
     });
 
