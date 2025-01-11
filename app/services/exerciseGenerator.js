@@ -1,11 +1,13 @@
 // services/exerciseGenerator.js
-
 import SpeechService from "./speechService.js";
+import BotService from "./botService.js";
+// import ExerciseSession from "../models/exerciseSessionModel.js"; 
+// import Exercise from "../models/exerciseModel.js"; 
+
 import {
   shuffleArray,
   selectRandomItems,
 } from "../utils/exerciseGeneratorUtility.js";
-import BotService from "./botService.js";
 
 class ExerciseGenerator {
   constructor(uiLanguage, studyLanguage, options = {}) {
@@ -20,27 +22,56 @@ class ExerciseGenerator {
     //  ┌─────────────────────────────────────────────────────┐
     //  │  tasks, inputModalities, outputModalities as array │
     //  └─────────────────────────────────────────────────────┘
-    this.tasks = options.tasks || []; 
+    this.tasks = options.tasks || [];
     this.inputModalities = options.inputModalities || [];
     this.outputModalities = options.outputModalities || [];
   }
 
-  /**
-   * Main method to generate exercises for a list of vocabulary items.
-   * 
-   * @param {Array} vocabularyList - Array of vocabulary items. 
-   *        Each item can also include additional fields like:
-   *         { 
-   *            difficulty: 'easy' | 'intermediate' | 'hard', // or whatever logic
-   *            assignedTasks: ['fillTheBlank', 'translateSentence'], // or single string
-   *            ...
-   *         }
-   * @returns {Array} - An array of generated exercises.
-   */
-  async generateExercises(vocabularyList) {
-    console.log("inside generateExercises");
 
-    // If the user has provided specific topic filters, apply them
+
+    /**
+   * "High-level" method to create a full exercise session.
+   * This is new. 
+   *
+   * @param {String|ObjectId} user_id  - ID of the user
+   * @param {String} username          - username for reference
+   * @param {String} exercise_session_id - unique identifier for this session
+   * @param {Array} vocabularyList     - list of vocab items from DB or otherwise
+   */
+
+  /**
+   * Main method to generate exercises
+   */
+
+  // async generateExercisesSession({
+  //   user_id,
+  //   username,
+  //   exercise_session_id,
+  //   vocabularyList,
+  // }) {
+  //   // 1. Generate the array of exercises
+  //   const exercises = await this.generateExercises(vocabularyList);
+
+  //   // 2. Wrap them all in a single session
+  //   const sessionDoc = new ExerciseSession({
+  //     user_id,
+  //     username,
+  //     exercise_session_id,
+  //     exercises,
+  //     timestamp: new Date(),
+  //   });
+
+  //   // 3. Save to MongoDB
+  //   await sessionDoc.save();
+
+  //   // 4. Return the newly-created session doc
+  //   return sessionDoc;
+  // }
+
+
+  async generateExercises(vocabularyList) {
+
+    // Filter vocabulary if needed
     if (this.vocab_topic_id.length > 0) {
       vocabularyList = vocabularyList.filter((vocab) =>
         this.vocab_topic_id.includes(Number(vocab.topic))
@@ -50,62 +81,56 @@ class ExerciseGenerator {
     const exercises = [];
 
     for (const vocab of vocabularyList) {
-      // Step 1: Let the AI Tutor choose tasks for each vocab.
-      //         This can be stored in the vocab itself or done here with some function.
-      // Example: if your AI Tutor already sets "assignedTasks" on vocab, use that:
       const tasksForThisVocab = vocab.assignedTasks
         ? vocab.assignedTasks
-        : this.determineTasksForVocab(vocab); 
-        // fallback method if no tasks are specifically assigned
+        : this.determineTasksForVocab(vocab);
 
-      // Step 2: For each task, generate the exercise
+      // Generate exercises for each vocab
       const vocabExercises = await this.generateExercisesForVocab(
         vocab,
         vocabularyList,
         tasksForThisVocab
       );
 
+      // // Option 1: Save each exercise to DB here
+      // for (const exercise of vocabExercises) {
+      //   const newExercise = new Exercise(exercise);
+      //   await newExercise.save();
+      // }
+
+      // Option 2: Just push and save later
       exercises.push(...vocabExercises);
     }
 
-    return exercises;
+    // Option 2: If you prefer to save them all at once after generation, do so here:
+    // for (const exercise of exercises) {
+    //   const newExercise = new Exercise(exercise);
+    //   await newExercise.save();
+    // }
+
+    return exercises; // Still return them if needed
   }
 
   /**
-   * Example logic to determine tasks for a vocab item if not explicitly set by the AI Tutor.
-   * 
-   * @param {Object} vocab - single vocabulary item
-   * @returns {Array} - array of tasks
+   * Example logic to determine tasks for a vocab item if not explicitly set
    */
   determineTasksForVocab(vocab) {
-    // Example logic: choose tasks based on difficulty
-    // You can make this as advanced as you want, e.g. referencing user mistakes, etc.
-
     if (vocab.difficulty === "easy") {
-      // Maybe for easy items, we want to challenge them with more advanced tasks
       return ["fillTheBlank", "translateSentence"];
     } else if (vocab.difficulty === "hard") {
-      // For hard items, we might pick simpler tasks or tasks that are more guided
       return ["repeatSentence", "translateSentence"];
     } else {
-      // intermediate or unknown difficulty
       return ["translateSentence", "fillTheBlank"];
     }
   }
 
   /**
-   * Given a single vocab item and the entire vocabularyList, plus a list of tasks,
-   * generate the exercises.
+   * Generate exercises for a single vocab item
    */
   async generateExercisesForVocab(vocab, vocabularyList, tasksForThisVocab) {
     const exercises = [];
 
-    // Filter tasks to only those that are actually possible for this vocab 
-    // (e.g., word vs. sentence).
     const possibleTasks = this.getPossibleTasksForVocab(vocab);
-
-    // Ensure the tasks chosen by the AI tutor are valid 
-    // (or default to random if none are valid).
     const validTasks =
       tasksForThisVocab.length > 0
         ? tasksForThisVocab.filter((task) => possibleTasks.includes(task))
@@ -121,10 +146,6 @@ class ExerciseGenerator {
     return exercises;
   }
 
-  /**
-   * Returns tasks that are *theoretically* possible for a given vocab item.
-   * E.g., "translateWord" only makes sense if !vocab.is_sentence
-   */
   getPossibleTasksForVocab(vocab) {
     const tasks = [];
     if (!vocab.is_sentence) {
@@ -141,28 +162,17 @@ class ExerciseGenerator {
     return tasks;
   }
 
-  /**
-   * Creates an exercise for a single task & vocab item.
-   * This function also picks input/output modalities if they're not 
-   * explicitly set by the AI tutor.
-   */
   async createExercise(task, vocab, vocabularyList) {
     console.log("------- inisde createExercise -------");
 
-    // 1. Determine valid modalities for the task & vocab
     const validModalities = this.getValidModalitiesForTaskAndVocab(task, vocab);
-    console.log("validModalities: ", validModalities);
-
-    // 2. Select input/output modalities from what's valid and what's requested globally.
     const inputModality = this.selectModality("input", validModalities.input);
     const outputModality = this.selectModality("output", validModalities.output);
 
     if (!inputModality || !outputModality) {
-      // No valid modality found
       return null;
     }
 
-    // 3. Create the exercise based on the task
     switch (task) {
       case "translateWord":
         return this.createTranslateWordExercise(
@@ -214,13 +224,10 @@ class ExerciseGenerator {
     }
   }
 
-  /**
-   * Defines valid input/output modalities per task.
-   */
+  // -------------- continue your existing logic for each exercise type --------------
+
   getValidModalitiesForTaskAndVocab(task, vocab) {
-    // Define possible modalities from the table
     const modalityTable = {
-      // Task: { input: [modalities], output: [modalities] }
       translateWord: {
         input: ["audio", "text"],
         output: ["keyboard", "audio"],
@@ -231,7 +238,7 @@ class ExerciseGenerator {
       },
       repeatWord: {
         input: ["audio", "text"],
-        output: ["audio", "keyboard", ],
+        output: ["audio", "keyboard"],
       },
       repeatSentence: {
         input: ["audio", "text"],
@@ -251,11 +258,7 @@ class ExerciseGenerator {
       },
     };
 
-    const validModalities = modalityTable[task];
-    if (!validModalities) {
-      // If the task doesn't exist in the table, return empty arrays
-      return { input: [], output: [] };
-    }
+    const validModalities = modalityTable[task] || { input: [], output: [] };
 
     // Filter possible input modalities with what is requested (if any)
     const inputModalities =
@@ -276,27 +279,21 @@ class ExerciseGenerator {
     return { input: inputModalities, output: outputModalities };
   }
 
-  /**
-   * Select a random modality from the valid ones if multiple are available.
-   */
   selectModality(type, modalities) {
     if (modalities.length === 0) {
       return null;
     }
-    // For maximum flexibility, we randomly pick one
     return selectRandomItems(modalities, 1)[0];
   }
 
+  // Example: translateWord
   async createTranslateWordExercise(
     vocab,
     vocabularyList,
     inputModality,
     outputModality
   ) {
-    const questionText =
-      inputModality === "audio"
-        ? vocab.study_vocabulary
-        : vocab.study_vocabulary;
+    const questionText = vocab.study_vocabulary;
     const solution = vocab.ui_vocabulary;
 
     // Generate distractors
@@ -306,7 +303,7 @@ class ExerciseGenerator {
       "ui_vocabulary"
     );
 
-    // Optionally synthesize audio
+    // Synthesize speech if needed
     let audioData = null;
     if (inputModality === "audio") {
       audioData = await this.speechService.synthesizeSpeech(questionText);
@@ -328,6 +325,7 @@ class ExerciseGenerator {
     };
   }
 
+  // Example: translateSentence
   async createTranslateSentenceExercise(
     vocab,
     vocabularyList,
@@ -345,7 +343,7 @@ class ExerciseGenerator {
       true
     );
 
-    // Optionally synthesize audio
+    // Synthesize speech if needed
     let audioData = null;
     if (inputModality === "audio") {
       audioData = await this.speechService.synthesizeSpeech(questionText);
@@ -581,16 +579,13 @@ class ExerciseGenerator {
     vocabField,
     isSentence = false
   ) {
-    // Exclude the correct answer
+    // Example logic for distractors
     const distractors = vocabularyList
-      .filter((vocab) => vocab[vocabField] !== correctVocab[vocabField])
-      .filter((vocab) => vocab.is_sentence === isSentence)
-      .map((vocab) => vocab[vocabField]);
+      .filter((v) => v[vocabField] !== correctVocab[vocabField])
+      .filter((v) => v.is_sentence === isSentence)
+      .map((v) => v[vocabField]);
 
-    // Select random distractors
     const selectedDistractors = selectRandomItems(distractors, 3);
-
-    // Combine and shuffle
     const options = [correctVocab[vocabField], ...selectedDistractors];
     return shuffleArray(options);
   }

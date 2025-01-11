@@ -11,6 +11,7 @@ import SpeechService from "../services/speechService.js";
 // import VocabularyService from "../services/vocabularyService.js";
 import dbService from "../services/dbService.js";
 import ExerciseGenerator from "../services/exerciseGenerator.js";
+import Exercise from "../models/exerciseModel.js"; 
 
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -225,56 +226,64 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("requestExercises", async (data) => {
-    // Data can contain lectures, tasks, inputModalities, outputModalities
-    const { topics, tasks, inputModalities, outputModalities } = data || {};
+    try {
+      // Extract parameters from client request
+      const { topics, tasks, inputModalities, outputModalities, sessionId, user_id, username } = data || {};
+  
+      // Initialize your database service to fetch the vocabulary corpus
+      const dbServiceInstance = new dbService();
+      const vocabularyList = await dbServiceInstance.getCorpus(
+        socket.uiLanguage,
+        socket.studyLanguage
+      );
+      console.log("Corpus from DB:", vocabularyList);
+  
+      // Create an instance of the ExerciseGenerator
+      const exerciseGenerator = new ExerciseGenerator(
+        socket.uiLanguage,
+        socket.studyLanguage,
+        {
+          topics,
+          tasks,
+          inputModalities,
+          outputModalities,
+        }
+      );
 
-    const dbServiceInstance = new dbService();
-    // let vocabularyList = await dbServiceInstance.readVocabularyFromDB(
-    //   socket.uiLanguage,
-    //   socket.studyLanguage
-    // );
-    let vocabularyList = await dbServiceInstance.getCorpus(
-      socket.uiLanguage,
-      socket.studyLanguage
-    );
+      const exercises = await exerciseGenerator.generateExercises(vocabularyList);
 
-
-    console.log("Corpus from DB", vocabularyList);
-
-    // console.log("Vocabulary list:", vocabularyList);
-    const exerciseGenerator = new ExerciseGenerator(
-      socket.uiLanguage,
-      socket.studyLanguage,
-      {
-        topics,
-        tasks,
-        inputModalities,
-        outputModalities,
+      // Save each exercise to DB here
+      for (const exercise of exercises) {
+        const newExercise = new Exercise(exercise);
+        await newExercise.save();
       }
-    );
-
-    const exercises = await exerciseGenerator.generateExercises(vocabularyList);
-    console.log("Generated exercises:", exercises);
-    // Generated exercises: [
-    //   {
-    //     task: 'fillTheBlank',
-    //     inputModality: 'text',
-    //     outputModality: 'choices',
-    //     question: {
-    //       beforeBlank: '',
-    //       afterBlank: " que tu m'as apportée.",
-    //       solution: "Merci beaucoup pour l'aide",
-    //       translation: 'Vielen Dank für die Hilfe, die du mir gegeben hast.',
-    //       answerOptions: [Array]
-    //     }
-    //   },
-
-    exercises.forEach((exercise) => {
-      console.log("answerOptions", exercise.question.answerOptions);
-    });
-
-    socket.emit("exercises", { exercises });
+      
+      ///// Option 2: If you want to save the exercises wraped into a session instead of save them directly
+      // Generate exercises session using the new wrapper function
+      // const exerciseSession = await exerciseGenerator.generateExercisesSession({
+      //   user_id: socket.decoded._id,
+      //   username: socket.decoded.username,
+      //   exercise_session_id: sessionId || `session-${Date.now()}`, // Use provided sessionId or generate one
+      //   vocabularyList,
+      // });
+      // console.log("Generated exercise session:", exerciseSession);
+      // Send the exercises back to the client (if required)
+      // socket.emit("exercises", { exercises: exerciseSession.exercises });
+      socket.emit("exercises", { exercises });
+    } catch (error) {
+      console.error("Error generating exercises session:", error);
+      socket.emit("error", { message: "Error generating exercises session." });
+    }
   });
+  
+  socket.on("userAnswer", async (data) => {
+    const { exerciseId, answer } = data;
+    console.log("User answer:", data);
+  
+    // Add logic to validate/save user answers if needed
+  });
+  
+
 };
 
 export default chatSocketHandler;
