@@ -11,6 +11,7 @@ import SpeechService from "../services/speechService.js";
 // import VocabularyService from "../services/vocabularyService.js";
 import dbService from "../services/dbService.js";
 import ExerciseGenerator from "../services/exerciseGenerator.js";
+import Exercise from "../models/exerciseModel.js"; 
 
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -225,56 +226,102 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("requestExercises", async (data) => {
-    // Data can contain lectures, tasks, inputModalities, outputModalities
-    const { topics, tasks, inputModalities, outputModalities } = data || {};
+    try {
+      // Extract parameters from client request
+      const { topics, tasks, inputModalities, outputModalities, sessionId, user_id, username } = data || {};
+  
+      // Initialize your database service to fetch the vocabulary corpus
+      const dbServiceInstance = new dbService();
+      const vocabularyList = await dbServiceInstance.getCorpus(
+        socket.uiLanguage,
+        socket.studyLanguage
+      );
+      console.log("Corpus from DB:", vocabularyList);
+  
+      // Create an instance of the ExerciseGenerator
+      const exerciseGenerator = new ExerciseGenerator(
+        socket.uiLanguage,
+        socket.studyLanguage,
+        {
+          topics,
+          tasks,
+          inputModalities,
+          outputModalities,
+        }
+      );
 
-    const dbServiceInstance = new dbService();
-    // let vocabularyList = await dbServiceInstance.readVocabularyFromDB(
-    //   socket.uiLanguage,
-    //   socket.studyLanguage
-    // );
-    let vocabularyList = await dbServiceInstance.getCorpus(
-      socket.uiLanguage,
-      socket.studyLanguage
-    );
+      // 1) Generate the raw exercises in memory
+      const generatedExercises = await exerciseGenerator.generateExercises(vocabularyList);
 
+      // 2) For each generated exercise, create a DB doc and save
+      const savedExercises = [];
+     
+      for (const ex of generatedExercises) {
+        const newExercise = new Exercise({
+          user_id: socket.decoded._id,
+          username: socket.decoded.username,
+          exercise_session_id:  `session-${Date.now()}`,
+          task: ex.task,
+          inputModality: ex.inputModality,
+          outputModality: ex.outputModality,
+          question: ex.question,
+        });
 
-    console.log("Corpus from DB", vocabularyList);
-
-    // console.log("Vocabulary list:", vocabularyList);
-    const exerciseGenerator = new ExerciseGenerator(
-      socket.uiLanguage,
-      socket.studyLanguage,
-      {
-        topics,
-        tasks,
-        inputModalities,
-        outputModalities,
+        // The newly saved doc will have its `_id`
+        const savedDoc = await newExercise.save();
+        savedExercises.push(savedDoc);
       }
-    );
 
-    const exercises = await exerciseGenerator.generateExercises(vocabularyList);
-    console.log("Generated exercises:", exercises);
-    // Generated exercises: [
-    //   {
-    //     task: 'fillTheBlank',
-    //     inputModality: 'text',
-    //     outputModality: 'choices',
-    //     question: {
-    //       beforeBlank: '',
-    //       afterBlank: " que tu m'as apportée.",
-    //       solution: "Merci beaucoup pour l'aide",
-    //       translation: 'Vielen Dank für die Hilfe, die du mir gegeben hast.',
-    //       answerOptions: [Array]
-    //     }
-    //   },
-
-    exercises.forEach((exercise) => {
-      console.log("answerOptions", exercise.question.answerOptions);
-    });
-
-    socket.emit("exercises", { exercises });
+      // 3) Send the *saved* exercises (which include _id) to the frontend
+      socket.emit("exercises", { exercises: savedExercises });
+      
+      ///// Option 2: If you want to save the exercises wraped into a session instead of save them directly
+      // Generate exercises session using the new wrapper function
+      // const exerciseSession = await exerciseGenerator.generateExercisesSession({
+      //   user_id: socket.decoded._id,
+      //   username: socket.decoded.username,
+      //   exercise_session_id: sessionId || `session-${Date.now()}`, // Use provided sessionId or generate one
+      //   vocabularyList,
+      // });
+      // console.log("Generated exercise session:", exerciseSession);
+      // Send the exercises back to the client (if required)
+      // socket.emit("exercises", { exercises: exerciseSession.exercises });
+    } catch (error) {
+      console.error("Error generating exercises session:", error);
+      socket.emit("error", { message: "Error generating exercises session." });
+    }
   });
+
+
+
+  socket.on("userAnswer", async (data) => {
+    const { exerciseId, userAnswer } = data;
+    console.log("User answer received:", data);
+
+    console.log("exerciseId", exerciseId);
+  
+    try {
+      // Find the corresponding exercise in the database
+      const exercise = await Exercise.findById(exerciseId);
+  
+      if (!exercise) {
+        console.error("Exercise not found for ID:", exerciseId);
+        return socket.emit("error", { message: "Exercise not found" });
+      }
+  
+      // Update the exercise with the user's answer
+      exercise.userAnswerText = userAnswer;
+      await exercise.save();
+  
+      console.log("User answer saved successfully:", exercise);
+    } catch (error) {
+      console.error("Error saving user answer:", error);
+      socket.emit("error", { message: "Failed to save user answer" });
+    }
+    // Add logic to validate/save user answers if needed
+  });
+  
+
 };
 
 export default chatSocketHandler;
