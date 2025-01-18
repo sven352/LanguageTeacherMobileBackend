@@ -48,6 +48,53 @@ class dbService {
     }
   }
 
+  async uploadCorpus(corpus) {
+    const client = await pool.connect();
+    try {
+      // Start a transaction
+      await client.query('BEGIN');      
+      for (const entry of corpus) {
+        const vocab_topic_id = entry.topic_type === "vocabulary" ? entry.topic_id : null;
+        const grammar_topic_id = entry.topic_type === "grammar" ? entry.topic_id : null;
+
+        console.log("vocabulary_de", entry.vocabulary_de);
+        const query = `
+            INSERT INTO public.corpus (
+            vocab_topic_id, 
+            grammar_topic_id, 
+            vocabulary_de, 
+            vocabulary_en,
+             vocabulary_fr, 
+             is_sentence,
+             audio,
+             audio_translation )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
+
+        const values = [
+          vocab_topic_id,
+          grammar_topic_id,
+          entry.vocabulary_de,
+          entry.vocabulary_en,
+          entry.vocabulary_fr,
+          entry.is_sentence,
+          null,
+          null,
+        ];
+        await client.query(query, values);
+      }
+      await client.query('COMMIT');
+      console.log("Corpus uploaded successfully");
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error("Error uploading corpus:", error);
+      throw error;
+    } finally {
+      // Release the client back to the pool
+      client.release();
+    }
+  }
+
+
   async getGrammerTopics() {
     try {
         const query = `
