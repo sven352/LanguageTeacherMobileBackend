@@ -164,6 +164,48 @@ class dbService {
     }
   }
 
+  async joinUserCorpusWithCorpus(user_id, study_language, ui_language) {
+    try {
+      const query = `
+        SELECT uc.user_corpus_id,
+               uc.user_id,
+               uc.attempts_easy,
+               uc.attempts_medium,
+               uc.attempts_hard,
+               uc.score_easy,
+               uc.score_medium,
+               uc.score_hard,
+               uc.overall_score,
+               uc.report,
+               uc.status,
+               uc.last_review,
+               uc.study_language,
+               c.corpus_id,
+               c.vocab_topic_id,
+               c.grammar_topic_id,
+               c.vocabulary_${ui_language} AS ui_vocabulary,
+               c.vocabulary_${study_language} AS study_vocabulary,
+               c.audio,
+               c.audio_translation,
+               c.is_sentence,
+               c.vocabulary_de
+        FROM public.user_corpus uc
+        JOIN public.corpus c
+        ON uc.corpus_id = c.corpus_id
+        WHERE uc.study_language = $1 AND uc.user_id = $2
+        ORDER BY uc.user_corpus_id
+        LIMIT 10;
+      `;
+  
+      const { rows } = await pool.query(query, [study_language, user_id]);
+      return rows;
+    } catch (error) {
+      console.error("Error fetching user corpus overview:", error);
+      throw error;
+    }
+  }
+  
+
   async getUserExercises() {
     try {
         const query = `

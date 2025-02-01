@@ -31,6 +31,7 @@ const QuestionSchema = new mongoose.Schema({
  * Define the main Exercise schema
  */
 const ExerciseSchema = new mongoose.Schema({
+
     user_id: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User", // if you have a User model
@@ -44,39 +45,69 @@ const ExerciseSchema = new mongoose.Schema({
     exercise_session_id: {
     type: String,
     required: true,
-    unique: true,
+    unique: false,
     },
 
-  task: {
-    type: String, // e.g. "translateSentence"
-    required: true,
-  },
-  inputModality: {
-    type: String, // e.g. "text", "audio", "cloze"
-    required: true,
-  },
-  outputModality: {
-    type: String, // e.g. "keyboard", "choices"
-    required: true,
-  },
-  question: {
-    type: QuestionSchema,
-    required: true,
-  },
-
-  userAnswerText: {
-    type: String, // Optional initially
+    corpus_id: {
+    type: String,
     required: false,
-  },
-  userAnswerAudio: {
-    type: String, // Optional initially
-    required: false,
-  },
+    },
 
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
+    vocab_topic_id: {
+    type: String,
+    required: false,
+    },
+
+    grammar_topic_id: {
+    type: String,
+    required: false,
+    },
+
+    task: {
+        type: String, // e.g. "translateSentence"
+        required: true,
+    },
+    inputModality: {
+        type: String, // e.g. "text", "audio", "cloze"
+        required: true,
+    },
+    outputModality: {
+        type: String, // e.g. "keyboard", "choices"
+        required: true,
+    },
+    question: {
+        type: QuestionSchema,
+        required: true,
+    },
+
+    userAnswerText: {
+        type: String, // Optional initially
+        required: false,
+    },
+    userAnswerAudio: {
+        type: String, // Optional initially
+        required: false,
+    },
+
+    correct : {
+        type: Boolean,
+        required: false,
+    },
+
+    mistake : {
+        type: String,
+        required: false, 
+        },
+
+    lastAttemptAt: {
+        type: Date,
+        required: false,
+    },
+
+    createdAt: {
+        type: Date,
+        default: Date.now,
+    },
 });
 
 const Exercise = mongoose.model("Exercise", ExerciseSchema);

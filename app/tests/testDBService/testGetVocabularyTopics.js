@@ -1,7 +1,7 @@
-import vocabularyTopicService from "../services/vocabularyTopicService.js";
+import getVocabularyTopics from "../../services/dbService.js";
 
 const testDB = async () => {
-  const service = new vocabularyTopicService();
+  const service = new getVocabularyTopics();
   try {
     const vocabulary = await service.getVocabularyTopics("german", "french");
     console.log("Test DB Result:", vocabulary);
