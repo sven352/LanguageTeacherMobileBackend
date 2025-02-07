@@ -187,8 +187,7 @@ class dbService {
                c.vocabulary_${study_language} AS study_vocabulary,
                c.audio,
                c.audio_translation,
-               c.is_sentence,
-               c.vocabulary_de
+               c.is_sentence
         FROM public.user_corpus uc
         JOIN public.corpus c
         ON uc.corpus_id = c.corpus_id

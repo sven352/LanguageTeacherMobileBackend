@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
 dotenv.config();
+console.log('MONGODB_URI:', process.env.MONGODB_URI);
+console.log('MONGODB_NAME:', process.env.MONGODB_NAME);
 
 const connectMongoDB = async () => {
     try {

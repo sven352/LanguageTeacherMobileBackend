@@ -35,8 +35,8 @@ class ExerciseBuilder {
     const exercises = [];
     const exercise_session_id = `session-${Date.now()}`;
 
-    
     for (const vocab of vocabularyList) {
+
 
       const vocabExercises = await this.BuildExerciseForVocab(
         vocab,
@@ -47,10 +47,13 @@ class ExerciseBuilder {
         exercise_session_id
       );
 
-      console.log(vocabExercises.map(exercise => {
-        const { question: { audio, ...questionWithoutAudio }, ...rest } = exercise;
-        return { ...rest, question: questionWithoutAudio };
-      }));
+
+      // Log the entire vocabExercises array with nested structure
+      // console.log("vocabExercises (full structure): ", JSON.stringify(vocabExercises, null, 2));
+
+
+  
+      
   
       // log the exercies with audio removed
       if (!vocabExercises) {
@@ -250,9 +253,10 @@ class ExerciseBuilder {
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "native", output: "choices" },
       { from: "foreign", input: "text", to: "native", output: "choices" },
-      { from: "native", input: "text", to: "foreign", output: "choices" },
+      
       { from: "native", input: "text", to: "foreign", output: "blocks" },
-      { from: "native", input: "text", to: "foreign", output: "text" },
+      { from: "native", input: "text", to: "foreign", output: "choices" },
+      { from: "native", input: "text", to: "foreign", output: "keyboard" },
       { from: "native", input: "text", to: "foreign", output: "audio" },
     ];
 
@@ -301,12 +305,15 @@ class ExerciseBuilder {
     }
 
     // Generate distractors
-    const answerOptions = this.generateAnswerOptions(
+    // only generate AnswerOptions if outputModality is "choices" or "blocks"
+    let answerOptions = null;
+    if (outputModality === "choices" || outputModality === "blocks") {
+      answerOptions = this.generateAnswerOptions(
       vocab,
       vocabularyList,
-      currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
-
-    );
+      currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary"
+      );
+    }
 
     // Synthesize speech if needed
     let audioData = null;
@@ -503,9 +510,9 @@ class ExerciseBuilder {
   ) {
 
     const validConfigurations = [
-      { from: "foreign", input: "text", to: "foreign", output: "choices" },
-      { from: "foreign", input: "text", to: "foreign", output: "text" },
-      { from: "foreign", input: "text", to: "foreign", output: "text" },
+      { from: "foreign", input: "cloze", to: "foreign", output: "choices" },
+      { from: "foreign", input: "cloze", to: "foreign", output: "keyboard" },
+      { from: "foreign", input: "cloze", to: "foreign", output: "blocks" },
     ];
 
     const currentConfig = {

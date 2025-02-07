@@ -11,9 +11,13 @@ import SpeechService from "../services/speechService.js";
 // import VocabularyService from "../services/vocabularyService.js";
 import dbService from "../services/dbService.js";
 import ExerciseBuilder from "../services/exerciseBuilder.js";
-import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
-
+// import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
+import {chunkArray} from "../utils/helper.js";
+// import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
+import generateWordExercisesForChunk from "../services/tutor/nodes/wordExerciseChunkGenerator.js";
+import generateSentenceExercisesForChunk from "../services/tutor/nodes/sentenceExerciseChunkGenerator.js";
 import Exercise from "../models/exerciseModel.js"; 
+import { merge } from "openai/internal/qs/utils.mjs";
 
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -237,11 +241,6 @@ const chatSocketHandler = (socket) => {
       const outputModalities =  []; //["choices", "keyboard"],
       // Initialize your database service to fetch the vocabulary corpus
       const dbServiceInstance = new dbService();
-      // const vocabularyList = await dbServiceInstance.getCorpus(
-      //   socket.uiLanguage,
-      //   socket.studyLanguage
-      // );
-
   
       // Create an instance of the ExerciseGenerator
       const exerciseBuilder = new ExerciseBuilder(
@@ -249,18 +248,126 @@ const chatSocketHandler = (socket) => {
         socket.studyLanguage,
       );
 
-      // get every vocabulary list item wher item.vocab_topic_id = 1 or 2 or 3
-      //const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
-      console.log("user_id", socket.decoded._id);
-      console.log("studyLanguage", socket.studyLanguage);
-      console.log("uiLanguage", socket.uiLanguage);
+      // // get every vocabulary list item wher item.vocab_topic_id = 1 or 2 or 3
+      // //const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
+      // console.log("user_id", socket.decoded._id);
+      // console.log("studyLanguage", socket.studyLanguage);
+      // console.log("uiLanguage", socket.uiLanguage);
 
-      const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
+      // const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
+
+
+      // // 3) Separate word items from sentence items
+      // const wordItems = userVocabAndPerformanceData.filter(
+      //   (item) => item.is_sentence === false
+      // );
+      // const sentenceItems = userVocabAndPerformanceData.filter(
+      //   (item) => item.is_sentence === true
+      // );
+  
+      // // 4) Chunk both arrays
+      // const chunkSize = 2; // or 10, 20, etc.
+      // const wordDataChunks = chunkArray(wordItems, chunkSize);
+      // const sentenceDataChunks = chunkArray(sentenceItems, chunkSize);
+
+      // console.time("Exercise Generation Time");
+
+      // // 5) Prepare array of promises for WORDS
+      // const wordPromises = wordDataChunks.map((chunk) =>
+      //   generateWordExercisesForChunk(chunk, {
+      //     configurable: {
+      //       uiLanguage: socket.uiLanguage,
+      //       studyLanguage: socket.studyLanguage,
+      //       userId: socket.decoded._id,
+      //     },
+      //   })
+      // );
+
+      // // 6) Prepare array of promises for SENTENCES
+      // const sentencePromises = sentenceDataChunks.map((chunk) =>
+      //   generateSentenceExercisesForChunk(chunk, {
+      //     configurable: {
+      //       uiLanguage: socket.uiLanguage,
+      //       studyLanguage: socket.studyLanguage,
+      //       userId: socket.decoded._id,
+      //     },
+      //   })
+      // );
+
+
+      // // 7) Run them in parallel
+      // //    - wordPromises run in parallel among themselves
+      // //    - sentencePromises run in parallel among themselves
+      // // Then combine both arrays
+      // const [wordChunkResults, sentenceChunkResults] = await Promise.all([
+      //   Promise.all(wordPromises),       // array of arrays for words
+      //   Promise.all(sentencePromises),   // array of arrays for sentences
+      // ]);
+
+      // // 8) Flatten
+      // const allWordNewFields = wordChunkResults.flat();       // all word-level exercises
+      // const allSentenceNewFields = sentenceChunkResults.flat(); // all sentence-level exercises
+      // const allNewFields = [...allWordNewFields, ...allSentenceNewFields];
+
+      // console.timeEnd("Exercise Generation Time");
+
+      // // 9) Merge new fields back into original data
+      // const mergedItems = userVocabAndPerformanceData.map((originalItem) => {
+      //   const newFields = allNewFields.find(
+      //     (nf) => nf.user_corpus_id === originalItem.user_corpus_id
+      //   );
+      //   if (!newFields) {
+      //     // If no new fields found, return the original item
+      //     return originalItem;
+      //   }
+      //   // Merge new fields except user_corpus_id
+      //   const { user_corpus_id, ...rest } = newFields;
+      //   return { ...originalItem, ...rest };
+      // });
+
+      // console.log("mergedItems", mergedItems);
+
+      const testItem = [
+        {
+          user_corpus_id: 1,
+          user_id: 1,
+          attempts_easy: 0,
+          attempts_medium: 0,
+          attempts_hard: 0,
+          score_easy: 0,
+          score_medium: 0,
+          score_hard: 0,
+          overall_score: 0,
+          report: null,
+          status: 'not_started',
+          last_review: null,
+          study_language: 'fr',
+          corpus_id: 1,
+          vocab_topic_id: 1,
+          grammar_topic_id: null,
+          ui_vocabulary: 'Hallo/Guten Tag',
+          study_vocabulary: 'Bonjour',
+          audio: null,
+          audio_translation: null,
+          is_sentence: true,
+          difficulty: 'easy',
+          task: 'translateSentence',
+          from: 'foreign',
+          inputModality: 'audio',
+          to: 'native',
+          outputModality: 'choices'
+
+        }]
+
+
+      //const configuredVocabList = await exerciseGenerator(userVocabAndPerformanceData, {configurable: {uiLanguage: socket.uiLanguage, studyLanguage: socket.studyLanguage, userId: 1}});
       
+    
       
-      const configuredVocabList = await exerciseGenerator(userVocabAndPerformanceData, {configurable: {uiLanguage: socket.uiLanguage, studyLanguage: socket.studyLanguage, userId: 1}});
+      const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
+
+      // console.log("generatedExercises", JSON.stringify(generatedExercises));
       
-      const generatedExercises = await exerciseBuilder.BuildExercises(configuredVocabList);
       //console.log("generatedExercises", generatedExercises);
       // 2) For each generated exercise, create a DB doc and save
       const savedExercises = [];
@@ -279,10 +386,10 @@ const chatSocketHandler = (socket) => {
           question: ex.question,
         });
 
-        // The newly saved doc will have its `_id`
+      //   // The newly saved doc will have its `_id`
         const savedDoc = await newExercise.save();
 
-        // console.log("savedDoc", savedDoc);
+      //   // console.log("savedDoc", savedDoc);
         savedExercises.push(savedDoc);
       }
 
@@ -308,27 +415,21 @@ const chatSocketHandler = (socket) => {
     }
   });
 
-
   socket.on("userAnswer", async (data) => {
     const { exerciseId, userAnswer } = data;
     // console.log("User answer received:", data);
-
     // console.log("exerciseId", exerciseId);
-  
     try {
       // Find the corresponding exercise in the database
       const exercise = await Exercise.findById(exerciseId);
-  
       if (!exercise) {
         // console.error("Exercise not found for ID:", exerciseId);
         return socket.emit("error", { message: "Exercise not found" });
       }
-  
       // Update the exercise with the user's answer
       exercise.userAnswerText = userAnswer;
       exercise.lastAttemptAt = new Date();
       await exercise.save();
-  
       // console.log("User answer saved successfully:", exercise);
     } catch (error) {
       console.error("Error saving user answer:", error);
@@ -336,8 +437,6 @@ const chatSocketHandler = (socket) => {
     }
     // Add logic to validate/save user answers if needed
   });
-
-
 };
 
 export default chatSocketHandler;
