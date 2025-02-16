@@ -36,8 +36,6 @@ class ExerciseBuilder {
     const exercise_session_id = `session-${Date.now()}`;
 
     for (const vocab of vocabularyList) {
-
-
       const vocabExercises = await this.BuildExerciseForVocab(
         vocab,
         vocabularyList,
@@ -51,8 +49,6 @@ class ExerciseBuilder {
       // Log the entire vocabExercises array with nested structure
       // console.log("vocabExercises (full structure): ", JSON.stringify(vocabExercises, null, 2));
 
-
-  
       
   
       // log the exercies with audio removed
@@ -71,6 +67,21 @@ class ExerciseBuilder {
         exercise.grammar_topic_id = vocab.grammar_topic_id;
       }
     }
+    // Deep copy the exercises array into a new variable
+    // const exercisesCopy = JSON.parse(JSON.stringify(exercises));
+    // // only keep the first 20 characters of the base64 audio data
+    // exercisesCopy.forEach(exercise => {
+    //   if (exercise.question.audio) {
+    //     exercise.question.audio = exercise.question.audio.slice(0, 30);
+    //   }
+    // });
+
+    // console.log("exercisesCopy: ", JSON.stringify(exercisesCopy, null, 2));
+
+    
+
+
+
     return exercises; // Still return them if needed
   }
 
@@ -159,18 +170,16 @@ class ExerciseBuilder {
     ];
 
     const questionText =
-      inputModality === "audio" ? vocab.study_vocabulary : vocab.ui_vocabulary;
+    inputModality === "audio" ? vocab.study_vocabulary : vocab.ui_vocabulary;
     const solution =
-      inputModality === "audio" ? vocab.ui_vocabulary : vocab.study_vocabulary;
+    inputModality === "audio" ? vocab.ui_vocabulary : vocab.study_vocabulary;
 
-
-  
-      const currentConfig = {
-        from: questionText === this.studyLanguage ? "foreign" : "native",
-        input: inputModality,
-        to: questionText === this.studyLanguage ? "native" : "foreign",
-        output: outputModality,
-      };
+    const currentConfig = {
+      from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+      input: inputModality,
+      to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+      output: outputModality,
+    };
   
     const isValidConfiguration = validConfigurations.some(
       (config) =>
@@ -240,6 +249,7 @@ class ExerciseBuilder {
     session_id
   ) {
 
+
     
         ////Validate modality combinations based on the table
     // task	complexity	from	inputModality	to	outputModality	answer
@@ -253,14 +263,13 @@ class ExerciseBuilder {
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "native", output: "choices" },
       { from: "foreign", input: "text", to: "native", output: "choices" },
-      
       { from: "native", input: "text", to: "foreign", output: "blocks" },
       { from: "native", input: "text", to: "foreign", output: "choices" },
       { from: "native", input: "text", to: "foreign", output: "keyboard" },
       { from: "native", input: "text", to: "foreign", output: "audio" },
     ];
 
-
+    // The goal of this seems to be that to verify that the user never
     const questionText =
       inputModality === "audio" ? vocab.study_vocabulary : vocab.ui_vocabulary;
     const solution =
@@ -268,12 +277,11 @@ class ExerciseBuilder {
 
 
     const currentConfig = {
-      from: questionText === this.studyLanguage ? "foreign" : "native",
-      input: inputModality,
-      to: questionText === this.studyLanguage ? "native" : "foreign",
-      output: outputModality,
-    };
- 
+        from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+        input: inputModality,
+        to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+        output: outputModality,
+      };
 
     // Enforce specific restrictions for input/output modalities
     if (currentConfig.input === "audio" && currentConfig.from === "foreign" && currentConfig.output !== "choices") {
