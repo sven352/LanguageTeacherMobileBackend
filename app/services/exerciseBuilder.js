@@ -3,11 +3,13 @@ import SpeechService from "./speechService.js";
 import BotService from "./botService.js";
 // import ExerciseSession from "../models/exerciseSessionModel.js"; 
 // import Exercise from "../models/exerciseModel.js"; 
-
+import pLimit from 'p-limit';
 import {
   shuffleArray,
   selectRandomItems,
 } from "../utils/exerciseBuilderUtility.js";
+
+// import { json } from "sequelize";
 
 class ExerciseBuilder {
   constructor(uiLanguage, studyLanguage, options = {}) {
@@ -30,65 +32,46 @@ class ExerciseBuilder {
    */
 
 
-  async BuildExercises(vocabularyList) {
-
-    const exercises = [];
-    const exercise_session_id = `session-${Date.now()}`;
-
-    for (const vocab of vocabularyList) {
-      const vocabExercises = await this.BuildExerciseForVocab(
-        vocab,
-        vocabularyList,
-        vocab.task,
-        vocab.inputModality,
-        vocab.outputModality,
-        exercise_session_id
-      );
 
 
-      // Log the entire vocabExercises array with nested structure
-      // console.log("vocabExercises (full structure): ", JSON.stringify(vocabExercises, null, 2));
-
-      
-  
-      // log the exercies with audio removed
-      if (!vocabExercises) {
-        vocab.audio = null;
-        console.error(`No exercises generated for vocab: ${JSON.stringify(vocab)}`);
-        continue; // Skip if vocabExercises is null or invalid
-      }
-      
-
-      exercises.push(...vocabExercises);
-
-      for (const exercise of vocabExercises) {
-        exercise.corpus_id = vocab.corpus_id;
-        exercise.vocab_topic_id = vocab.vocab_topic_id;
-        exercise.grammar_topic_id = vocab.grammar_topic_id;
-      }
-    }
-    // Deep copy the exercises array into a new variable
-    // const exercisesCopy = JSON.parse(JSON.stringify(exercises));
-    // // only keep the first 20 characters of the base64 audio data
-    // exercisesCopy.forEach(exercise => {
-    //   if (exercise.question.audio) {
-    //     exercise.question.audio = exercise.question.audio.slice(0, 30);
-    //   }
-    // });
-
-    // console.log("exercisesCopy: ", JSON.stringify(exercisesCopy, null, 2));
-
+    async BuildExercises(vocabularyList) {
+      const exercise_session_id = `session-${Date.now()}`;
+      const limit = pLimit(5); // only allow 5 concurrent builds
     
-
-
-
-    return exercises; // Still return them if needed
-  }
+      // Wrap each build call in limit(...)
+      const exercisePromises = vocabularyList.map((vocab) =>
+        limit(async () => {
+          const vocabExercises = await this.BuildExerciseForVocab(
+            vocab,
+            vocabularyList,
+            vocab.task,
+            vocab.inputModality,
+            vocab.outputModality,
+            exercise_session_id
+          );
+    
+          if (!vocabExercises) return [];
+    
+          for (const exercise of vocabExercises) {
+            exercise.corpus_id = vocab.corpus_id;
+            exercise.vocab_topic_id = vocab.vocab_topic_id;
+            exercise.grammar_topic_id = vocab.grammar_topic_id;
+          }
+    
+          return vocabExercises;
+        })
+      );
+    
+      const exercisesArrays = await Promise.all(exercisePromises);
+      return exercisesArrays.flat();
+    }
 
   async BuildExerciseForVocab(vocab, vocabularyList, task, inputModality, outputModality, session_id) {
     if (!inputModality || !outputModality) {
       return null;
     }
+
+    console.log("vocab: ", vocab);
 
     switch (task) {
       case "translateWord":
@@ -249,17 +232,6 @@ class ExerciseBuilder {
     session_id
   ) {
 
-
-    
-        ////Validate modality combinations based on the table
-    // task	complexity	from	inputModality	to	outputModality	answer
-    // translate	sentence	foreign	audio	native	choices	choices
-    // translate	sentence	foreign	text	native	choices	choices
-    // translate	sentence	native	text	foreign	choices	choices
-    // translate	sentene	native	text	foreign	blocks	blocks
-    // translate	sentence	native	text	foreign	text	keyboard
-    // translate	sentence	native	text	foreign	audio	speaking
-
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "native", output: "choices" },
       { from: "foreign", input: "text", to: "native", output: "choices" },
@@ -329,7 +301,7 @@ class ExerciseBuilder {
       audioData = await this.speechService.synthesizeSpeech(questionText);
     }
 
-    return [{
+    const json = {
       task: "translateSentence",
       inputModality,
       outputModality,
@@ -345,7 +317,11 @@ class ExerciseBuilder {
         : [],
       },
       exercise_session_id: session_id,
-    }];
+    };
+
+    console.log("json: ", JSON.stringify(json, null, 2));
+
+    return [json];
   }
 
   async createRepeatWordExercise(vocab, vocabularyList, inputModality, outputModality, session_id) {
