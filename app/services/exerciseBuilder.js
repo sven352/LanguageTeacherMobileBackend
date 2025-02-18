@@ -8,7 +8,7 @@ import {
   shuffleArray,
   selectRandomItems,
 } from "../utils/exerciseBuilderUtility.js";
-
+import generateAnswerOptions from "./tutor/nodes/generateAnswerOptions.js";
 // import { json } from "sequelize";
 
 class ExerciseBuilder {
@@ -75,7 +75,7 @@ class ExerciseBuilder {
 
     switch (task) {
       case "translateWord":
-        return this.createTranslateWordExercise(
+        return this.TranslateWordExercise(
           vocab,
           vocabularyList,
           inputModality,
@@ -83,7 +83,7 @@ class ExerciseBuilder {
           session_id
         );
       case "translateSentence":
-        return this.createTranslateSentenceExercise(
+        return this.TranslateSentenceExercise(
           vocab,
           vocabularyList,
           inputModality,
@@ -91,7 +91,7 @@ class ExerciseBuilder {
           session_id
         );
       case "repeatWord":
-        return this.createRepeatWordExercise(
+        return this.RepeatWordExercise(
           vocab,
           vocabularyList,
           inputModality,
@@ -99,7 +99,7 @@ class ExerciseBuilder {
           session_id
         );
       case "repeatSentence":
-        return this.createRepeatSentenceExercise(
+        return this.RepeatSentenceExercise(
           vocab,
           vocabularyList,
           inputModality,
@@ -115,7 +115,7 @@ class ExerciseBuilder {
           session_id
         );
       case "wordMatching":
-        return this.createWordMatchingExercise(
+        return this.WordMatchingExercise(
           vocab,
           vocabularyList,
           inputModality,
@@ -123,7 +123,7 @@ class ExerciseBuilder {
           session_id
         );
       case "sentenceMatching":
-        return this.createSentenceMatchingExercise(
+        return this.SentenceMatchingExercise(
           vocab, 
           vocabularyList,
           inputModality,
@@ -136,7 +136,7 @@ class ExerciseBuilder {
     }
   }
 
-  async createTranslateWordExercise(
+  async TranslateWordExercise(
     vocab,
     vocabularyList,
     inputModality,
@@ -185,52 +185,80 @@ class ExerciseBuilder {
 
     }
   
-    // Generate distractors
-    const answerOptions = this.generateAnswerOptions(
-      vocab,
-      vocabularyList,
-      currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary"
-    );
-    console.log("answerOptions: ", answerOptions);
-  
-    // Synthesize speech if needed
     let audioData = null;
     if (inputModality === "audio") {
       audioData = await this.speechService.synthesizeSpeech(questionText);
     }
 
-
-  
-    return [{
+    const json = {
       task: "translateWord",
       inputModality,
       outputModality,
       question: {
         text: questionText,
-        audio: audioData
-          ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
-          : null,
+        audio: null,
         solution,
         translation: vocab.ui_vocabulary,
-        answerOptions: answerOptions
-        ? answerOptions.map((text) => ({ text }))
-        : [],
+        answerOptions: null,
       },
       exercise_session_id: session_id,
-    }];
+    };
+
+
+    
+    if (outputModality === "choices" || outputModality === "blocks") {
+      try {
+        const generatedOptions = await generateAnswerOptions(json, {
+          uiLanguage: this.uiLanguage,
+          studyLanguage: this.studyLanguage,
+        });
+  
+        // If the LLM returns nothing or is malformed, generateOptions might fail
+        // Check if we actually got an array
+        if (!generatedOptions || !Array.isArray(generatedOptions) || !generatedOptions.length) {
+          // fallback
+          console.warn("LLM answerOptions is empty, falling back to selectAnswerOptions...");
+          json.question.answerOptions = this.selectAnswerOptions(
+            vocab,          // or pass the "correct" vocab
+            vocabularyList, // or whichever list you want for distractors
+            currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+            /* isSentence= */ vocab.is_sentence
+          );
+        } else {
+          json.question.answerOptions = generatedOptions;
+        }
+      } catch (err) {
+        // If the LLM call fails, also do fallback
+        console.error("LLM generateAnswerOptions error:", err);
+        json.question.answerOptions = this.selectAnswerOptions(
+          vocab,
+          vocabularyList,
+          currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+          vocab.is_sentence
+        );
+      }
+    }
+
+    json.question.audio = audioData
+    ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
+    : null;
+    return [json];
   }
+
   
 
     // Example: translateSentence
   // services/exerciseGenerator.js
 
-  async createTranslateSentenceExercise(
+  async TranslateSentenceExercise(
     vocab,
     vocabularyList,
     inputModality,
     outputModality,
     session_id
   ) {
+
+
 
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "native", output: "choices" },
@@ -286,15 +314,6 @@ class ExerciseBuilder {
 
     // Generate distractors
     // only generate AnswerOptions if outputModality is "choices" or "blocks"
-    let answerOptions = null;
-    if (outputModality === "choices" || outputModality === "blocks") {
-      answerOptions = this.generateAnswerOptions(
-      vocab,
-      vocabularyList,
-      currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary"
-      );
-    }
-
     // Synthesize speech if needed
     let audioData = null;
     if (inputModality === "audio") {
@@ -307,25 +326,61 @@ class ExerciseBuilder {
       outputModality,
       question: {
         text: questionText,
-        audio: audioData
-          ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
-          : null,
+        audio: null,
         solution,
         translation: vocab.ui_vocabulary,
-        answerOptions: answerOptions
-        ? answerOptions.map((text) => ({ text }))
-        : [],
+        answerOptions: null,
       },
       exercise_session_id: session_id,
     };
 
-    console.log("json: ", JSON.stringify(json, null, 2));
 
+    
+    if (outputModality === "choices" || outputModality === "blocks") {
+      try {
+        const generatedOptions = await generateAnswerOptions(json, {
+          uiLanguage: this.uiLanguage,
+          studyLanguage: this.studyLanguage,
+        });
+  
+        // If the LLM returns nothing or is malformed, generateOptions might fail
+        // Check if we actually got an array
+        if (!generatedOptions || !Array.isArray(generatedOptions) || !generatedOptions.length) {
+          // fallback
+          console.warn("LLM answerOptions is empty, falling back to selectAnswerOptions...");
+          json.question.answerOptions = this.selectAnswerOptions(
+            vocab,          // or pass the "correct" vocab
+            vocabularyList, // or whichever list you want for distractors
+            currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+            /* isSentence= */ vocab.is_sentence
+          );
+        } else {
+          json.question.answerOptions = generatedOptions;
+        }
+      } catch (err) {
+        // If the LLM call fails, also do fallback
+        console.error("LLM generateAnswerOptions error:", err);
+        json.question.answerOptions = this.selectAnswerOptions(
+          vocab,
+          vocabularyList,
+          currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+          vocab.is_sentence
+        );
+      }
+    }
+
+    json.question.audio = audioData
+    ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
+    : null;
     return [json];
   }
 
-  async createRepeatWordExercise(vocab, vocabularyList, inputModality, outputModality, session_id) {
 
+
+
+
+
+  async RepeatWordExercise(vocab, vocabularyList, inputModality, outputModality, session_id) {
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "foreign", output: "choices" },
       { from: "foreign", input: "audio", to: "foreign", output: "text"    }, // 'text' can correspond to letters/keyboard in practice
@@ -334,6 +389,7 @@ class ExerciseBuilder {
       { from: "foreign", input: "text",  to: "foreign", output: "audio"  }, // speaking
     ];
 
+    const questionText = vocab.study_vocabulary;
 
     // For "repeat word," we generally assume the vocab is in the study language => from=foreign
     // but if you need to handle another scenario, adapt it accordingly.
@@ -362,18 +418,53 @@ class ExerciseBuilder {
       return [];
     }
 
-    // if outputModality is "choices", then generateAnswerOptions elif set answerOptions to null
-    let answerOptions = null;
+    const json = {
+      task: "repeatWord",
+      inputModality,
+      outputModality,
+      question: {
+        text: vocab.study_vocabulary,
+        audio: null,
+        solution: vocab.study_vocabulary,
+        translation: vocab.ui_vocabulary,
+        answerOptions: null,
+      },
+      exercise_session_id: session_id,
+    };
 
-    if (outputModality === "choices" || outputModality === "blocks")  {
-      answerOptions = this.generateAnswerOptions(
-        vocab,
-        vocabularyList,
-        "study_vocabulary",
-        false
-      );
+
+    if (outputModality === "choices" || outputModality === "blocks") {
+      try {
+        const generatedOptions = await generateAnswerOptions(json, {
+          uiLanguage: this.uiLanguage,
+          studyLanguage: this.studyLanguage,
+        });
+  
+        // If the LLM returns nothing or is malformed, generateOptions might fail
+        // Check if we actually got an array
+        if (!generatedOptions || !Array.isArray(generatedOptions) || !generatedOptions.length) {
+          // fallback
+          console.warn("LLM answerOptions is empty, falling back to selectAnswerOptions...");
+          json.question.answerOptions = this.selectAnswerOptions(
+            vocab,          // or pass the "correct" vocab
+            vocabularyList, // or whichever list you want for distractors
+            currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+            /* isSentence= */ vocab.is_sentence
+          );
+        } else {
+          json.question.answerOptions = generatedOptions;
+        }
+      } catch (err) {
+        // If the LLM call fails, also do fallback
+        console.error("LLM generateAnswerOptions error:", err);
+        json.question.answerOptions = this.selectAnswerOptions(
+          vocab,
+          vocabularyList,
+          currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+          vocab.is_sentence
+        );
+      }
     }
-    const questionText = vocab.study_vocabulary;
 
     // Optionally synthesize audio
     let audioData = null;
@@ -381,28 +472,14 @@ class ExerciseBuilder {
       audioData = await this.speechService.synthesizeSpeech(questionText);
     }
 
-    return [
-      {
-        task: "repeatWord",
-        inputModality,
-        outputModality,
-        question: {
-          text: questionText,
-          audio: audioData
-            ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
-            : null,
-          solution: vocab.study_vocabulary,
-          translation: vocab.ui_vocabulary,
-          answerOptions: answerOptions
-          ? answerOptions.map((text) => ({ text }))
-          : [],
-        },
-        exercise_session_id: session_id,
-      },
-    ];
+    json.question.audio = audioData
+    ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
+    : null;
+    return [json];
   }
 
-  async createRepeatSentenceExercise(
+  
+  async RepeatSentenceExercise(
     vocab,
     vocabularyList,
     inputModality,
@@ -417,6 +494,8 @@ class ExerciseBuilder {
       { from: "foreign", input: "audio", to: "foreign", output: "audio" },
       { from: "foreign", input: "text",  to: "foreign", output: "audio" },
     ];
+
+    const questionText = vocab.study_vocabulary;
 
     const currentConfig = {
       from: "foreign",
@@ -443,19 +522,52 @@ class ExerciseBuilder {
       return [];
     }
 
-    let answerOptions = null;
+    const json = {
+      task: "repeateSentence",
+      inputModality,
+      outputModality,
+      question: {
+        text: questionText,
+        audio: null,
+        solution: vocab.study_vocabulary,
+        translation: vocab.ui_vocabulary,
+        answerOptions: null,
+      },
+      exercise_session_id: session_id,
+    };
 
     if (outputModality === "choices" || outputModality === "blocks") {
-      answerOptions = this.generateAnswerOptions(
-        vocab,
-        vocabularyList,
-        "study_vocabulary",
-        false
-      );
+      try {
+        const generatedOptions = await generateAnswerOptions(json, {
+          uiLanguage: this.uiLanguage,
+          studyLanguage: this.studyLanguage,
+        });
+  
+        // If the LLM returns nothing or is malformed, generateOptions might fail
+        // Check if we actually got an array
+        if (!generatedOptions || !Array.isArray(generatedOptions) || !generatedOptions.length) {
+          // fallback
+          console.warn("LLM answerOptions is empty, falling back to selectAnswerOptions...");
+          json.question.answerOptions = this.selectAnswerOptions(
+            vocab,          // or pass the "correct" vocab
+            vocabularyList, // or whichever list you want for distractors
+            currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+            /* isSentence= */ vocab.is_sentence
+          );
+        } else {
+          json.question.answerOptions = generatedOptions;
+        }
+      } catch (err) {
+        // If the LLM call fails, also do fallback
+        console.error("LLM generateAnswerOptions error:", err);
+        json.question.answerOptions = this.selectAnswerOptions(
+          vocab,
+          vocabularyList,
+          currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary",
+          vocab.is_sentence
+        );
+      }
     }
-
-    const questionText = vocab.study_vocabulary;
-
 
     // Optionally synthesize audio
     let audioData = null;
@@ -463,28 +575,12 @@ class ExerciseBuilder {
       audioData = await this.speechService.synthesizeSpeech(questionText);
     }
 
-    return [
-      {
-        task: "repeatSentence",
-        inputModality,
-        outputModality,
-        question: {
-          text: questionText,
-          audio: audioData
-            ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
-            : null,
-          solution: vocab.study_vocabulary,
-          translation: vocab.ui_vocabulary,
-          answerOptions: answerOptions
-          ? answerOptions.map((text) => ({ text }))
-          : [],
-        },
-        exercise_session_id: session_id,
-      },
-    ];
+    json.question.audio = audioData
+    ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
+    : null;
+    return [json];
   }
   
-
   async createclozeExercise(
     vocab,
     vocabularyList,
@@ -523,7 +619,6 @@ class ExerciseBuilder {
       );
       return [];
     }
-
 
 
     // Basic cloze generation
@@ -581,7 +676,7 @@ class ExerciseBuilder {
     ];
   }
 
-  async createWordMatchingExercise(
+  async WordMatchingExercise(
     vocab, 
     vocabularyList,
     inputModality,
@@ -606,7 +701,7 @@ class ExerciseBuilder {
     }];
   }
 
-  async createSentenceMatchingExercise(
+  async SentenceMatchingExercise(
     vocab,
     vocabularyList,
     inputModality,
@@ -615,7 +710,6 @@ class ExerciseBuilder {
   ) {
     const sentences = vocabularyList.filter((vocab) => vocab.is_sentence);
     const selectedSentences = selectRandomItems(sentences, 3);
-
     const questionItems = selectedSentences.map((vocab) => ({
       text: vocab.study_vocabulary,
       solution: vocab.ui_vocabulary,
@@ -631,15 +725,7 @@ class ExerciseBuilder {
     }];
   }
 
-  /**
-   * Generates a set of answer options (distractors + correct answer).
-   */
-  generateAnswerOptions(
-    correctVocab,
-    vocabularyList,
-    vocabField,
-    isSentence = true
-  ) {
+  selectAnswerOptions(correctVocab, vocabularyList, vocabField, isSentence = true) {
     // Hardcoded fallback arrays
     const fallbackWords = ["apple", "banana", "carrot", "dog", "elephant"];
     const fallbackSentences = [
@@ -652,11 +738,14 @@ class ExerciseBuilder {
   
     // Filter distractors from the vocabularyList
     const distractors = vocabularyList
-      .filter((v) => v[vocabField] !== correctVocab[vocabField]) // Exclude the correct answer
-      .filter((v) => v.is_sentence === isSentence) // Match sentence/word type
-      .map((v) => v[vocabField]); // Extract the desired field
+      // Exclude the correct answer
+      .filter((v) => v[vocabField] !== correctVocab[vocabField])
+      // Match sentence/word type
+      .filter((v) => v.is_sentence === isSentence)
+      // Extract the desired field as a string
+      .map((v) => v[vocabField]);
   
-    // Ensure enough distractors
+    // We want 3 distractors + 1 correct = 4 total in the final array
     const requiredDistractors = 3;
     let selectedDistractors = selectRandomItems(distractors, requiredDistractors);
   
@@ -670,10 +759,70 @@ class ExerciseBuilder {
       selectedDistractors = [...selectedDistractors, ...additionalDistractors];
     }
   
-    // Combine correct answer with distractors and shuffle
+    // Combine correct answer with distractors
     const options = [correctVocab[vocabField], ...selectedDistractors];
-    return shuffleArray(options);
+  
+    // Shuffle them to randomize order
+    const shuffled = shuffleArray(options);
+  
+    // **Return array of objects**: [{ text: "string" }, { text: "string" }, ...]
+    return shuffled.map((textItem) => ({ text: textItem }));
   }
+
+
+}
+
+export default ExerciseBuilder;
+
+
+
+
+
+
+
+  /**
+   * Old code for generating answerOptions (distractors + correct answer).
+   */
+  // selectAnswerOptions(
+  //   correctVocab,
+  //   vocabularyList,
+  //   vocabField,
+  //   isSentence = true
+  // ) {
+  //   // Hardcoded fallback arrays
+  //   const fallbackWords = ["apple", "banana", "carrot", "dog", "elephant"];
+  //   const fallbackSentences = [
+  //     "The quick brown fox jumps over the lazy dog.",
+  //     "She sells sea shells by the sea shore.",
+  //     "How much wood would a woodchuck chuck?",
+  //     "To be or not to be, that is the question.",
+  //     "A journey of a thousand miles begins with a single step."
+  //   ];
+  
+  //   // Filter distractors from the vocabularyList
+  //   const distractors = vocabularyList
+  //     .filter((v) => v[vocabField] !== correctVocab[vocabField]) // Exclude the correct answer
+  //     .filter((v) => v.is_sentence === isSentence) // Match sentence/word type
+  //     .map((v) => v[vocabField]); // Extract the desired field
+  
+  //   // Ensure enough distractors
+  //   const requiredDistractors = 3;
+  //   let selectedDistractors = selectRandomItems(distractors, requiredDistractors);
+  
+  //   // If not enough distractors, fill with fallback items
+  //   if (selectedDistractors.length < requiredDistractors) {
+  //     const fallbackPool = isSentence ? fallbackSentences : fallbackWords;
+  //     const additionalDistractors = selectRandomItems(
+  //       fallbackPool,
+  //       requiredDistractors - selectedDistractors.length
+  //     );
+  //     selectedDistractors = [...selectedDistractors, ...additionalDistractors];
+  //   }
+  
+  //   // Combine correct answer with distractors and shuffle
+  //   const options = [correctVocab[vocabField], ...selectedDistractors];
+  //   return shuffleArray(options);
+  // }
   
 
   // generateAnswerOptions(
@@ -691,17 +840,98 @@ class ExerciseBuilder {
   //   return shuffleArray(options);
   // }
 
+  // Example of how to integrate the old generateAnswerOptions function into the TranslateWordExercise function
+  // async TranslateSentenceExercise(
+  //   vocab,
+  //   vocabularyList,
+  //   inputModality,
+  //   outputModality,
+  //   session_id
+  // ) {
 
-  selectModality(type, modalities) {
-    if (modalities.length === 0) {
-      return null;
-    }
-    return selectRandomItems(modalities, 1)[0];
-  }
-  
+  //   const validConfigurations = [
+  //     { from: "foreign", input: "audio", to: "native", output: "choices" },
+  //     { from: "foreign", input: "text", to: "native", output: "choices" },
+  //     { from: "native", input: "text", to: "foreign", output: "blocks" },
+  //     { from: "native", input: "text", to: "foreign", output: "choices" },
+  //     { from: "native", input: "text", to: "foreign", output: "keyboard" },
+  //     { from: "native", input: "text", to: "foreign", output: "audio" },
+  //   ];
 
-}
+  //   // The goal of this seems to be that to verify that the user never
+  //   const questionText =
+  //     inputModality === "audio" ? vocab.study_vocabulary : vocab.ui_vocabulary;
+  //   const solution =
+  //     inputModality === "audio" ? vocab.ui_vocabulary : vocab.study_vocabulary;
 
 
+  //   const currentConfig = {
+  //       from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+  //       input: inputModality,
+  //       to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+  //       output: outputModality,
+  //     };
 
-export default ExerciseBuilder;
+  //   // Enforce specific restrictions for input/output modalities
+  //   if (currentConfig.input === "audio" && currentConfig.from === "foreign" && currentConfig.output !== "choices") {
+  //     console.error("Invalid configuration: When input is foreign audio, output must be native choices.");
+  //     return [];
+  //   }
+
+  //   if (currentConfig.input === "text" && currentConfig.from === "foreign" && !["choices", "blocks", "keyboard", "audio"].includes(currentConfig.output)) {
+  //     console.error("Invalid configuration: When input is foreign text, output must be native choices, blocks, keyboard, or audio.");
+  //     return [];
+  //   }
+
+  //   const isValidConfiguration = validConfigurations.some(
+  //     (config) =>
+  //       config.from === currentConfig.from &&
+  //       config.input === currentConfig.input &&
+  //       config.to === currentConfig.to &&
+  //       config.output === currentConfig.output
+  //   );
+
+  //   if (!isValidConfiguration) {
+  //     console.error(
+  //       "Invalid modality configuration for translateSentence:",
+  //       currentConfig,
+  //       "Valid configurations are:",
+  //       validConfigurations
+  //     );
+  //     return [];
+  //   }
+
+  //   //  distractors
+  //   // only generate AnswerOptions if outputModality is "choices" or "blocks"
+  //   let answerOptions = null;
+  //   if (outputModality === "choices" || outputModality === "blocks") {
+  //     answerOptions = this.generateAnswerOptions(
+  //     vocab,
+  //     vocabularyList,
+  //     currentConfig.from === "foreign" ? "ui_vocabulary" : "study_vocabulary"
+  //     );
+  //   }
+
+  //   // Synthesize speech if needed
+  //   let audioData = null;
+  //   if (inputModality === "audio") {
+  //     audioData = await this.speechService.synthesizeSpeech(questionText);
+  //   }
+
+  //   const json = {
+  //     task: "translateSentence",
+  //     inputModality,
+  //     outputModality,
+  //     question: {
+  //       text: questionText,
+  //       audio: audioData
+  //         ? `data:audio/wav;base64,${Buffer.from(audioData).toString("base64")}`
+  //         : null,
+  //       solution,
+  //       translation: vocab.ui_vocabulary,
+  //       answerOptions: answerOptions
+  //       ? answerOptions.map((text) => ({ text }))
+  //       : [],
+  //     },
+  //     exercise_session_id: session_id,
+  //   };
