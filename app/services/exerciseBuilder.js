@@ -9,6 +9,8 @@ import {
   selectRandomItems,
 } from "../utils/exerciseBuilderUtility.js";
 import generateAnswerOptions from "./tutor/nodes/generateAnswerOptions.js";
+import generateClozeGame from "./tutor/nodes/clozeGameGenerator.js";
+
 // import { json } from "sequelize";
 
 class ExerciseBuilder {
@@ -71,7 +73,7 @@ class ExerciseBuilder {
       return null;
     }
 
-    console.log("vocab: ", vocab);
+
 
     switch (task) {
       case "translateWord":
@@ -148,6 +150,9 @@ class ExerciseBuilder {
       { from: "foreign", input: "audio", to: "native", output: "choices" },
       { from: "foreign", input: "text", to: "native", output: "choices" },
       { from: "native", input: "text", to: "foreign", output: "choices" },
+      { from: "foreign", input: "audio", to: "native", output: "blocks" },
+      { from: "foreign", input: "text", to: "native", output: "blocks" },
+      { from: "native", input: "text", to: "foreign", output: "blocks" },
       { from: "native", input: "text", to: "foreign", output: "text" },
       { from: "native", input: "text", to: "foreign", output: "audio" },
     ];
@@ -263,8 +268,11 @@ class ExerciseBuilder {
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "native", output: "choices" },
       { from: "foreign", input: "text", to: "native", output: "choices" },
-      { from: "native", input: "text", to: "foreign", output: "blocks" },
       { from: "native", input: "text", to: "foreign", output: "choices" },
+      { from: "native", input: "text", to: "foreign", output: "blocks" },
+      { from: "native", input: "text", to: "foreign", output: "blocks" },
+      { from: "native", input: "text", to: "foreign", output: "blocks" },
+      
       { from: "native", input: "text", to: "foreign", output: "keyboard" },
       { from: "native", input: "text", to: "foreign", output: "audio" },
     ];
@@ -383,6 +391,7 @@ class ExerciseBuilder {
   async RepeatWordExercise(vocab, vocabularyList, inputModality, outputModality, session_id) {
     const validConfigurations = [
       { from: "foreign", input: "audio", to: "foreign", output: "choices" },
+      { from: "foreign", input: "audio", to: "foreign", output: "blocks" },
       { from: "foreign", input: "audio", to: "foreign", output: "text"    }, // 'text' can correspond to letters/keyboard in practice
       { from: "foreign", input: "audio", to: "foreign", output: "keyboard" },
       { from: "foreign", input: "audio", to: "foreign", output: "audio"  }, // speaking
@@ -491,6 +500,7 @@ class ExerciseBuilder {
       { from: "foreign", input: "audio", to: "foreign", output: "choices" },
       { from: "foreign", input: "audio", to: "foreign", output: "blocks" },
       { from: "foreign", input: "audio", to: "foreign", output: "text" },
+      { from: "foreign", input: "audio", to: "foreign", output: "keyboard" },
       { from: "foreign", input: "audio", to: "foreign", output: "audio" },
       { from: "foreign", input: "text",  to: "foreign", output: "audio" },
     ];
@@ -588,20 +598,19 @@ class ExerciseBuilder {
     outputModality,
     session_id
   ) {
-
     const validConfigurations = [
       { from: "foreign", input: "cloze", to: "foreign", output: "choices" },
       { from: "foreign", input: "cloze", to: "foreign", output: "keyboard" },
       { from: "foreign", input: "cloze", to: "foreign", output: "blocks" },
     ];
-
+  
     const currentConfig = {
       from: "foreign",
       input: inputModality,
       to: "foreign",
       output: outputModality,
     };
-
+  
     const isValidConfiguration = validConfigurations.some(
       (config) =>
         config.from === currentConfig.from &&
@@ -609,57 +618,95 @@ class ExerciseBuilder {
         config.to === currentConfig.to &&
         config.output === currentConfig.output
     );
-
+  
     if (!isValidConfiguration) {
-      console.error(
-        "Invalid modality configuration (cloze):",
-        currentConfig,
-        "Valid configurations are:",
-        validConfigurations
-      );
+      console.error("Invalid modality configuration (cloze):", currentConfig);
       return [];
     }
 
+    console.log("cloze vocab: ", vocab);
+  
+    // ** 1) Try LLM approach first **
+    try {
+      const clozeResult = await generateClozeGame(vocab, {
+        uiLanguage: this.uiLanguage,
+        studyLanguage: this.studyLanguage,
+      });
 
-    // Basic cloze generation
-    const randomWordOptions = [];
-    for (const voc of vocabularyList) {
-      if (!voc.is_sentence) {
-        randomWordOptions.push(voc.study_vocabulary);
-      } else {
-        // If is_sentence, split into words
-        const words = voc.study_vocabulary.split(" ");
-        randomWordOptions.push(...words);
+      if (
+        !clozeResult ||
+        typeof clozeResult.beforeBlank !== "string" ||
+        typeof clozeResult.afterBlank !== "string" ||  // Ensure it's a string, even if empty
+        !Array.isArray(clozeResult.answerOptions) ||
+        !clozeResult.answerOptions.length ||
+        !clozeResult.solution
+      ) {
+        throw new Error("clozeResult is missing required fields");
       }
-    }
-
-    const sentence = vocab.study_vocabulary;
-    const words = sentence.split(" ");
-    const randomIndex = Math.floor(Math.random() * words.length);
-    const solution = words[randomIndex];
-
-    let beforeBlank = words.slice(0, randomIndex).join(" ");
-    let afterBlank = words.slice(randomIndex + 1).join(" ");
-
-    // Get 2 random distractors
-    const distractors = selectRandomItems(randomWordOptions, 2).filter(
-      (word) => word !== solution
-    );
-
-    const formattedAnswerOptions = [
-      ...distractors.map((d) => ({ text: d })),
-      { text: solution },
-    ];
-
-    if (beforeBlank !== "") {
-      beforeBlank += " ";
-    }
-    if (afterBlank !== "") {
-      afterBlank = " " + afterBlank;
-    }
-
-    return [
-      {
+      
+      
+  
+      // We have a successful LLM-based cloze
+      const json = {
+        task: "cloze",
+        inputModality: inputModality || "cloze",
+        outputModality: outputModality || "choices",
+        question: {
+          text: vocab.study_vocabulary,  // Full sentence for reference
+          beforeBlank: clozeResult.beforeBlank,
+          afterBlank: clozeResult.afterBlank,
+          solution: clozeResult.solution,
+          translation: vocab.ui_vocabulary,
+          answerOptions: clozeResult.answerOptions,
+        },
+        exercise_session_id: session_id,
+      };
+      console.log("generated cloze exercise: ", JSON.stringify(json, null, 2));
+  
+      return [json];
+  
+    } catch (err) {
+      console.error("LLM-based cloze generation failed, using fallback:", err);
+  
+      // ** 2) Fallback: Use your existing local logic **
+      // Basic fallback logic from your existing code:
+      const randomWordOptions = [];
+      for (const voc of vocabularyList) {
+        if (!voc.is_sentence) {
+          randomWordOptions.push(voc.study_vocabulary);
+        } else {
+          // If is_sentence, split into words
+          const words = voc.study_vocabulary.split(" ");
+          randomWordOptions.push(...words);
+        }
+      }
+  
+      const sentence = vocab.study_vocabulary;
+      const words = sentence.split(" ");
+      const randomIndex = Math.floor(Math.random() * words.length);
+      const solution = words[randomIndex];
+  
+      let beforeBlank = words.slice(0, randomIndex).join(" ");
+      let afterBlank = words.slice(randomIndex + 1).join(" ");
+  
+      // e.g. use your old local distractor approach
+      const distractors = selectRandomItems(randomWordOptions, 2).filter(
+        (word) => word !== solution
+      );
+  
+      const formattedAnswerOptions = [
+        ...distractors.map((d) => ({ text: d })),
+        { text: solution },
+      ];
+  
+      if (beforeBlank !== "") {
+        beforeBlank += " ";
+      }
+      if (afterBlank !== "") {
+        afterBlank = " " + afterBlank;
+      }
+  
+      const fallbackJson = {
         task: "cloze",
         inputModality: inputModality || "cloze",
         outputModality: outputModality || "choices",
@@ -672,8 +719,11 @@ class ExerciseBuilder {
           answerOptions: formattedAnswerOptions,
         },
         exercise_session_id: session_id,
-      },
-    ];
+      };
+      console.log("fallbackJson: ", JSON.stringify(fallbackJson, null, 2));
+  
+      return [fallbackJson];
+    }
   }
 
   async WordMatchingExercise(
