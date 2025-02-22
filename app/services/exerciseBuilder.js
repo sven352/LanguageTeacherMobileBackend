@@ -162,12 +162,19 @@ class ExerciseBuilder {
     const solution =
     inputModality === "audio" ? vocab.ui_vocabulary : vocab.study_vocabulary;
 
+    // const currentConfig = {
+    //   from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+    //   input: inputModality,
+    //   to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+    //   output: outputModality,
+    // };
+
     const currentConfig = {
-      from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+      from: vocab.from,
       input: inputModality,
-      to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+      to: vocab.to,
       output: outputModality,
-    };
+    }
   
     const isValidConfiguration = validConfigurations.some(
       (config) =>
@@ -284,12 +291,19 @@ class ExerciseBuilder {
       inputModality === "audio" ? vocab.ui_vocabulary : vocab.study_vocabulary;
 
 
+    // const currentConfig = {
+    //     from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
+    //     input: inputModality,
+    //     to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
+    //     output: outputModality,
+    //   };
+
     const currentConfig = {
-        from: vocab.study_language === this.studyLanguage ? "foreign" : "native",
-        input: inputModality,
-        to: vocab.study_language === this.studyLanguage ? "native" : "foreign",
-        output: outputModality,
-      };
+      from: vocab.from,
+      input: inputModality,
+      to: vocab.to,
+      output: outputModality,
+    }
 
     // Enforce specific restrictions for input/output modalities
     if (currentConfig.input === "audio" && currentConfig.from === "foreign" && currentConfig.output !== "choices") {
@@ -533,7 +547,7 @@ class ExerciseBuilder {
     }
 
     const json = {
-      task: "repeateSentence",
+      task: "repeatSentence",
       inputModality,
       outputModality,
       question: {

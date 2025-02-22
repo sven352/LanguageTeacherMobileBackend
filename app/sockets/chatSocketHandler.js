@@ -14,8 +14,8 @@ import ExerciseBuilder from "../services/exerciseBuilder.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
-import generateWordExercisesForChunk from "../services/tutor/nodes/wordExerciseChunkGenerator.js";
-import generateSentenceExercisesForChunk from "../services/tutor/nodes/sentenceExerciseChunkGenerator.js";
+import generateWordExercises from "../services/tutor/nodes/generateWordExercises.js";
+import generateSentenceExercises from "../services/tutor/nodes/generateSentenceExercises.js";
 import Exercise from "../models/exerciseModel.js"; 
 import { merge } from "openai/internal/qs/utils.mjs";
 
@@ -247,128 +247,154 @@ const chatSocketHandler = (socket) => {
         socket.uiLanguage,
         socket.studyLanguage,
       );
+      // //// --------------------------comment this for testing------------------------------------------
+      // get every vocabulary list item wher item.vocab_topic_id = 1 or 2 or 3
+      // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
 
-      // // get every vocabulary list item wher item.vocab_topic_id = 1 or 2 or 3
-      // //const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
-      // console.log("user_id", socket.decoded._id);
-      // console.log("studyLanguage", socket.studyLanguage);
-      // console.log("uiLanguage", socket.uiLanguage);
-
-      // const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
-
-
-      // // 3) Separate word items from sentence items
-      // const wordItems = userVocabAndPerformanceData.filter(
-      //   (item) => item.is_sentence === false
-      // );
-      // const sentenceItems = userVocabAndPerformanceData.filter(
-      //   (item) => item.is_sentence === true
-      // );
+      const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
+      // console.log("userVocabAndPerformanceData", userVocabAndPerformanceData);
+      // 3) Separate word items from sentence items
+      const wordItems = userVocabAndPerformanceData.filter(
+        (item) => item.is_sentence === false
+      );
+      const sentenceItems = userVocabAndPerformanceData.filter(
+        (item) => item.is_sentence === true
+      );
   
-      // // 4) Chunk both arrays
-      // const chunkSize = 2; // or 10, 20, etc.
-      // const wordDataChunks = chunkArray(wordItems, chunkSize);
-      // const sentenceDataChunks = chunkArray(sentenceItems, chunkSize);
+      // 4) Chunk both arrays
+      const chunkSize = 2; // or 10, 20, etc.
+      const wordDataChunks = chunkArray(wordItems, chunkSize);
+      const sentenceDataChunks = chunkArray(sentenceItems, chunkSize);
+      console.time("Exercise Generation Time");
 
-      // console.time("Exercise Generation Time");
+      // 5) Prepare array of promises for WORDS
+      const wordPromises = wordDataChunks.map((chunk) =>
+        generateWordExercises(chunk, {
+          configurable: {
+            uiLanguage: socket.uiLanguage,
+            studyLanguage: socket.studyLanguage,
+            userId: socket.decoded._id,
+          },
+        })
+      );
 
-      // // 5) Prepare array of promises for WORDS
-      // const wordPromises = wordDataChunks.map((chunk) =>
-      //   generateWordExercisesForChunk(chunk, {
-      //     configurable: {
-      //       uiLanguage: socket.uiLanguage,
-      //       studyLanguage: socket.studyLanguage,
-      //       userId: socket.decoded._id,
-      //     },
-      //   })
-      // );
-
-      // // 6) Prepare array of promises for SENTENCES
-      // const sentencePromises = sentenceDataChunks.map((chunk) =>
-      //   generateSentenceExercisesForChunk(chunk, {
-      //     configurable: {
-      //       uiLanguage: socket.uiLanguage,
-      //       studyLanguage: socket.studyLanguage,
-      //       userId: socket.decoded._id,
-      //     },
-      //   })
-      // );
-
-
-      // // 7) Run them in parallel
-      // //    - wordPromises run in parallel among themselves
-      // //    - sentencePromises run in parallel among themselves
-      // // Then combine both arrays
-      // const [wordChunkResults, sentenceChunkResults] = await Promise.all([
-      //   Promise.all(wordPromises),       // array of arrays for words
-      //   Promise.all(sentencePromises),   // array of arrays for sentences
-      // ]);
-
-      // // 8) Flatten
-      // const allWordNewFields = wordChunkResults.flat();       // all word-level exercises
-      // const allSentenceNewFields = sentenceChunkResults.flat(); // all sentence-level exercises
-      // const allNewFields = [...allWordNewFields, ...allSentenceNewFields];
-
-      // console.timeEnd("Exercise Generation Time");
-
-      // // 9) Merge new fields back into original data
-      // const mergedItems = userVocabAndPerformanceData.map((originalItem) => {
-      //   const newFields = allNewFields.find(
-      //     (nf) => nf.user_corpus_id === originalItem.user_corpus_id
-      //   );
-      //   if (!newFields) {
-      //     // If no new fields found, return the original item
-      //     return originalItem;
-      //   }
-      //   // Merge new fields except user_corpus_id
-      //   const { user_corpus_id, ...rest } = newFields;
-      //   return { ...originalItem, ...rest };
-      // });
-
-      // console.log("mergedItems", mergedItems);
-
-      const testItem = [
-        {
-          user_corpus_id: 1,
-          user_id: 1,
-          attempts_easy: 0,
-          attempts_medium: 0,
-          attempts_hard: 0,
-          score_easy: 0,
-          score_medium: 0,
-          score_hard: 0,
-          overall_score: 0,
-          report: null,
-          status: 'not_started',
-          last_review: null,
-          study_language: 'fr',
-          corpus_id: 1,
-          vocab_topic_id: 1,
-          grammar_topic_id: null,
-          ui_vocabulary: 'Hallo/Guten Tag',
-          study_vocabulary: 'Bonjour',
-          audio: null,
-          audio_translation: null,
-          is_sentence: true,
-          difficulty: 'easy',
-          task: 'translateSentence',
-          from: 'foreign',
-          inputModality: 'audio',
-          to: 'native',
-          outputModality: 'choices'
-
-        }]
+      // 6) Prepare array of promises for SENTENCES
+      const sentencePromises = sentenceDataChunks.map((chunk) =>
+        generateSentenceExercises(chunk, {
+          configurable: {
+            uiLanguage: socket.uiLanguage,
+            studyLanguage: socket.studyLanguage,
+            userId: socket.decoded._id,
+          },
+        })
+      );
 
 
-      //const configuredVocabList = await exerciseGenerator(userVocabAndPerformanceData, {configurable: {uiLanguage: socket.uiLanguage, studyLanguage: socket.studyLanguage, userId: 1}});
-      
+      // 7) Run them in parallel
+      //    - wordPromises run in parallel among themselves
+      //    - sentencePromises run in parallel among themselves
+      // Then combine both arrays
+      const [wordChunkResults, sentenceChunkResults] = await Promise.all([
+        Promise.all(wordPromises),       // array of arrays for words
+        Promise.all(sentencePromises),   // array of arrays for sentences
+      ]);
+
+      // 8) Flatten
+      const allWordNewFields = wordChunkResults.flat();       // all word-level exercises
+      const allSentenceNewFields = sentenceChunkResults.flat(); // all sentence-level exercises
+      const allNewFields = [...allWordNewFields, ...allSentenceNewFields];
+
+      console.timeEnd("Exercise Generation Time");
+
+      // 9) Merge new fields back into original data
+      const mergedItems = userVocabAndPerformanceData.map((originalItem) => {
+        const newFields = allNewFields.find(
+          (nf) => nf.user_corpus_id === originalItem.user_corpus_id
+        );
+        if (!newFields) {
+          // If no new fields found, return the original item
+          return originalItem;
+        }
+        // Merge new fields except user_corpus_id
+        const { user_corpus_id, ...rest } = newFields;
+        return { ...originalItem, ...rest };
+      });
+
+      const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
+
+      // // ------------------------------------------------------------------------------------------
+
+      //// ------------------------------------------------------------------------------------------
+      // const testItem = [
+      //   {
+      //     user_corpus_id: 1,
+      //     user_id: 1,
+      //     attempts_easy: 0,
+      //     attempts_medium: 0,
+      //     attempts_hard: 0,
+      //     score_easy: 0,
+      //     score_medium: 0,
+      //     score_hard: 0,
+      //     overall_score: 0,
+      //     report: null,
+      //     status: 'not_started',
+      //     last_review: null,
+      //     study_language: 'fr',
+      //     corpus_id: 1,
+      //     vocab_topic_id: 1,
+      //     grammar_topic_id: null,
+      //     ui_vocabulary: 'Ich esse eine Pizza',
+      //     study_vocabulary: 'Je mange une pizza',
+      //     // ui_vocabulary: 'essen',
+      //     // study_vocabulary: 'manger',
+      //     audio: null,
+      //     audio_translation: null,
+      //     is_sentence: true,
+      //     difficulty: 'easy',
+      //     task: 'translateSentence',
+      //     from: 'native',
+      //     inputModality: 'text',
+      //     to: 'foreign',
+      //     outputModality: 'keyboard',
+
+      //   }]
+
     
-      
-      const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
+      // const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
 
-      // console.log("generatedExercises", JSON.stringify(generatedExercises));
+      // // ------------------
+      // function mergeExercises(testItem, generatedExercises) {
+      //   return testItem.map((item) => {
+      //     // Find the matching generated exercise by `corpus_id`
+      //     const generated = generatedExercises.find((ex) => ex.corpus_id === item.corpus_id);
       
-      //console.log("generatedExercises", generatedExercises);
+      //     if (!generated) return item; // No match found, return original item
+      
+      //     // Merge generated exercise fields into testItem without duplicating primitive fields
+      //     return {
+      //       ...item,
+      //       task: item.task || generated.task,
+      //       inputModality: item.inputModality || generated.inputModality,
+      //       outputModality: item.outputModality || generated.outputModality,
+      //       question: generated.question, // Replace question entirely
+      //       exercise_session_id: generated.exercise_session_id, // Replace session ID
+      //     };
+      //   });
+      // }
+      
+      // const generatedExercisesMerged = mergeExercises(testItem, generatedExercises);
+
+      //     // Deep copy the exercises array into a new variable
+      // const FullExercisesCopy = JSON.parse(JSON.stringify(generatedExercisesMerged));
+      // // only keep the first 20 characters of the base64 audio data
+      // FullExercisesCopy.forEach(exercise => {
+      //   if (exercise.question.audio) {
+      //     exercise.question.audio = exercise.question.audio.slice(0, 30);
+      //   }
+      // });
+      // ------------------
+
+
       // 2) For each generated exercise, create a DB doc and save
       const savedExercises = [];
      
