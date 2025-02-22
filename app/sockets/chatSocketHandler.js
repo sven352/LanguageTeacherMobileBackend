@@ -231,29 +231,65 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+
   socket.on("requestExercises", async (data) => {
     try {
       // Extract parameters from client request
       // const { topics, tasks, inputModalities, outputModalities, sessionId, user_id, username } = data || {};
-      const lectures =  [1, 2]; // You can adjust this as needed
-      const tasks = []; //["translateWord", "fillTheBlank"], // Adjust as needed
-      const inputModalities = []; // ["text"],
-      const outputModalities =  []; //["choices", "keyboard"],
+
+      const {
+        // arrays
+        tasks = [],
+        inputModalities = [],
+        outputModalities = [],
+        // strings
+        from,
+        to,
+      } = data;
+
+
       // Initialize your database service to fetch the vocabulary corpus
       const dbServiceInstance = new dbService();
-  
       // Create an instance of the ExerciseGenerator
       const exerciseBuilder = new ExerciseBuilder(
         socket.uiLanguage,
         socket.studyLanguage,
       );
-      // //// --------------------------comment this for testing------------------------------------------
-      // get every vocabulary list item wher item.vocab_topic_id = 1 or 2 or 3
-      // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
 
+      // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
       const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
-      // console.log("userVocabAndPerformanceData", userVocabAndPerformanceData);
+
+      let mergedItems;
+
+      const hasExplicitConfig =
+      tasks.length > 0 &&
+      inputModalities.length > 0 &&
+      outputModalities.length > 0 &&
+      from &&
+      to;
+
+      if (hasExplicitConfig) {
+        //------------------------------------------------------
+        //   (A) Skip chunking & generation. 
+        //       Directly set the fields for each item.
+        //------------------------------------------------------
+  
+        mergedItems = userVocabAndPerformanceData.map((item) => ({
+          ...item,
+          task: tasks[0],                   // e.g. 'translateSentence'
+          inputModality: inputModalities[0],// e.g. 'text'
+          outputModality: outputModalities[0], // e.g. 'keyboard' or 'audio'
+          from,                             // e.g. 'native'
+          to,                               // e.g. 'foreign'
+        }));
+  
+      } else {
+      
+      //////// -------------------------- LET AI GENERATE EXERCISE CONFIGURATIONS ------------------------------------------
+      //// ****** Step 3 to 9 is used for generating exercise configs like taks, inputModality, from, to, outputModality and answerOptions for the exercises ******
       // 3) Separate word items from sentence items
+
+
       const wordItems = userVocabAndPerformanceData.filter(
         (item) => item.is_sentence === false
       );
@@ -307,7 +343,7 @@ const chatSocketHandler = (socket) => {
       console.timeEnd("Exercise Generation Time");
 
       // 9) Merge new fields back into original data
-      const mergedItems = userVocabAndPerformanceData.map((originalItem) => {
+      mergedItems = userVocabAndPerformanceData.map((originalItem) => {
         const newFields = allNewFields.find(
           (nf) => nf.user_corpus_id === originalItem.user_corpus_id
         );
@@ -319,12 +355,14 @@ const chatSocketHandler = (socket) => {
         const { user_corpus_id, ...rest } = newFields;
         return { ...originalItem, ...rest };
       });
+    }
 
       const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
 
-      // // ------------------------------------------------------------------------------------------
-
-      //// ------------------------------------------------------------------------------------------
+      //////// --------------------------------------------------------------------------------------------
+      
+      
+      // // ------------ TEST A SPECIFIC EXERCISE CONFIGURATION -------------------------
       // const testItem = [
       //   {
       //     user_corpus_id: 1,
@@ -362,7 +400,6 @@ const chatSocketHandler = (socket) => {
     
       // const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
 
-      // // ------------------
       // function mergeExercises(testItem, generatedExercises) {
       //   return testItem.map((item) => {
       //     // Find the matching generated exercise by `corpus_id`
@@ -392,7 +429,8 @@ const chatSocketHandler = (socket) => {
       //     exercise.question.audio = exercise.question.audio.slice(0, 30);
       //   }
       // });
-      // ------------------
+      // // ------------------------------------------------------------------------------------------
+
 
 
       // 2) For each generated exercise, create a DB doc and save
@@ -426,7 +464,6 @@ const chatSocketHandler = (socket) => {
       socket.emit("error", { message: "Error generating exercises session." });
     }
   });
-
 
   socket.on("ExerciseSessionFinished", async (data) => {
     const { exerciseId, exercise_session_id, userAnswer } = data;
