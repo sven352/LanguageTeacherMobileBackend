@@ -18,7 +18,7 @@ import generateWordExercises from "../services/tutor/nodes/generateWordExercises
 import generateSentenceExercises from "../services/tutor/nodes/generateSentenceExercises.js";
 import Exercise from "../models/exerciseModel.js"; 
 import { merge } from "openai/internal/qs/utils.mjs";
-
+import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
@@ -465,18 +465,39 @@ const chatSocketHandler = (socket) => {
     }
   });
 
-  socket.on("ExerciseSessionFinished", async (data) => {
-    const { exerciseId, exercise_session_id, userAnswer } = data;
-    console.log("Session finished signal received:", data);
+  socket.on("evaluateAnswer", async (data) => {
     try {
-      // Fetch all exercises for the session  
-      const evaluationResult = await triggerSessionEvaluator(sessionExercises);
-  
+      const { exercise, userAnswer } = data;
+      if (!exercise) {
+        return socket.emit("evaluation", {
+          exerciseId: null,
+          isCorrect: false,
+          feedback: "No exercise data provided.",
+          userAnswer
+        });
+      }
+      // Call our LLM-based function
+      const { isCorrect, feedback } = await evaluateUserAnswer(exercise, userAnswer);
+
+      // Emit the result back
+      socket.emit("evaluation", {
+        exerciseId: exercise._id,
+        isCorrect,
+        feedback,
+        userAnswer
+      });
     } catch (error) {
-      console.error("Error handling ExerciseSessionFinished:", error);
-      socket.emit("error", { message: "Failed to evaluate session" });
+      console.error("Error in evaluateAnswer:", error);
+      socket.emit("evaluation", {
+        exerciseId: data?.exercise?._id,
+        isCorrect: false,
+        feedback: "LLM error, please try again or go offline check.",
+        userAnswer: data?.userAnswer
+      });
     }
   });
+
+  
 
   socket.on("userAnswer", async (data) => {
     const { exerciseId, userAnswer } = data;
