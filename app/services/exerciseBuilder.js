@@ -517,6 +517,7 @@ class ExerciseBuilder {
       { from: "foreign", input: "audio", to: "foreign", output: "keyboard" },
       { from: "foreign", input: "audio", to: "foreign", output: "audio" },
       { from: "foreign", input: "text",  to: "foreign", output: "audio" },
+      { from: 'foreign', input: 'text', to: 'foreign', output: 'keyboard' }
     ];
 
     const questionText = vocab.study_vocabulary;

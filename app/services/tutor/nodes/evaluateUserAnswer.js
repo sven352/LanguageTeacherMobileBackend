@@ -19,13 +19,13 @@ const evaluateUserAnswer = async (exercise, userAnswer, config = {}) => {
 
   // 1) Construct a system prompt with placeholders
   const SYSTEM_TEMPLATE = `
-You are a language tutor. The user was asked to produce the following solution:
+You are a language tutor. You evaluate a translation exercise:
 SOLUTION: "{{solution}}"
-The user gave this answer: "{{userAnswer}}"
+Answer: "{{userAnswer}}"
 
 Check:
-1) Is the user's answer correct or acceptable, even if it's not identical to the solution?
-2) If not exactly correct, provide a short explanation or suggestion.
+1) Is answer correct or acceptable, even if it's not identical to the solution?
+2) If not exactly correct, provide a very short explanation or suggestion.
 
 Return JSON: { "isCorrect": boolean, "feedback": string }
   `;

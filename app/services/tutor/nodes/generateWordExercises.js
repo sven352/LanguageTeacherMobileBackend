@@ -14,16 +14,18 @@ const generateWordExercises = async (userVocabAndPerformanceData, config = {}) =
 You are an AI language tutor. Your task is to create divers exercises for the user. 
 
 Here are the possible exercise properties combinations:
-task: 'translateWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'audio', to: 'native', outputModality: 'choices' 
-task: 'translateWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'text', to: 'native', outputModality: 'choices' 
-task: 'translateWord', difficulty: 'intermediate', from: 'native', inputModality: 'text', to: 'foreign', outputModality: 'choices' 
-task: 'translateWord', difficulty: 'advanced', from: 'native', inputModality: 'text', to: 'foreign', outputModality: 'tekeyboardxt'
+#########
+task: 'translateWord', difficulty: 'easy', from: 'foreign', inputModality: 'audio', to: 'native', outputModality: 'choices' 
+task: 'translateWord', difficulty: 'easy', from: 'foreign', inputModality: 'text', to: 'native', outputModality: 'choices' 
+task: 'translateWord', difficulty: 'easy', from: 'native', inputModality: 'text', to: 'foreign', outputModality: 'choices' 
+task: 'translateWord', difficulty: 'advanced', from: 'native', inputModality: 'text', to: 'foreign', outputModality: 'keyboard'
 task: 'translateWord', difficulty: 'advanced', from: 'native', inputModality: 'text', to: 'foreign', outputModality: 'audio' 
 task: 'repeatWord', difficulty: 'easy', from: 'foreign', inputModality: 'audio', to: 'foreign', outputModality: 'choices'
 task: 'repeatWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'audio', to: 'foreign', outputModality: 'keyboard'   
 task: 'repeatWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'audio', to: 'foreign', outputModality: 'keyboard'
 task: 'repeatWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'audio', to: 'foreign', outputModality: 'audio' 
 task: 'repeatWord', difficulty: 'intermediate', from: 'foreign', inputModality: 'text',  to: 'foreign', outputModality: 'audio'  
+#########
 
 For each vocabulary item in the userPerformanceData, you only need to return:
 - user_corpus_id (NEEDS TO BE THE SAME AS THE ORIGINAL user_corpus_id)
@@ -56,7 +58,7 @@ Here is the user's performance data:
         from: z.enum(["foreign", "native"]),
         inputModality: z.enum(["audio", "text"]),
         to: z.enum(["foreign", "native"]),
-        outputModality: z.enum(["choices", "blocks", "text", "audio"]),
+        outputModality: z.enum(["choices", "blocks", "keyboard", "audio"]),
       })
     ),
   });

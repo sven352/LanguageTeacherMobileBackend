@@ -42,8 +42,8 @@ const generateClozeGame = async (vocab, config = {}) => {
   
   \`\`\`json
   {{
-    "beforeBlank": "some text",
-    "afterBlank": "some text",
+    "beforeBlank": "text before the blank",
+    "afterBlank": "text after the blank",
     "solution": "a correct answer word",
     "answerOptions": [
       {{ "text": "..." }},
