@@ -18,4 +18,14 @@ const connectMongoDB = async () => {
     }
 }
 
-export default connectMongoDB;
+export const disconnectMongoDB = async () => {
+    try {
+        await mongoose.connection.close();
+        console.log('MongoDB disconnected');
+    } catch (error) {
+        console.log('MongoDB disconnection failed');
+        console.log(error);
+    }
+}
+
+export default connectMongoDB

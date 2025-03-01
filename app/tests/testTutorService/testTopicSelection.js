@@ -1,12 +1,14 @@
 import topicSelection from "../../services/tutor/nodes/topicSelection.js"
+import connectMongoDB, { disconnectMongoDB } from "../../db/mongodbConnection.js";
+const mongoose = require('mongoose');
 
 const testDB = async () => {
-  try {
-    const result = await topicSelection({"state": {}}, {"configurable": {}});
-    console.log("Test DB Result:", result);
-  } catch (error) {
-    console.error("Error testing DB:", error);
-  }
+  await connectMongoDB();
+  const result = await topicSelection({"state": {}}, {"configurable": {}});
+
+  
+  await disconnectMongoDB();
+  process.exit(0);
 };
 
 testDB();

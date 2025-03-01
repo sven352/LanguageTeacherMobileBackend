@@ -1,41 +1,47 @@
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { MemorySaver } from "@langchain/langgraph";
+import GraphAnnotation from "./state.js";
+import topicSelection from "./nodes/topicSelection.js";
+import vocabularyGeneration from "./nodes/vocabularyGeneration.js";
+import topicUpload from "./nodes/topicUpload.js";
 
 import dbService from "../dbService.js";
 
 
 const retryPolicy = {maxAttempts: 5}
 
-const createAgentGaph = async () => {
+const createAgentGraph = async () => {
 
   // create graph
   let graph = new StateGraph(GraphAnnotation)
   .addNode("topicSelection", topicSelection, {retryPolicy: retryPolicy})
   .addNode("vocabularyGeneration", vocabularyGeneration, {retryPolicy: retryPolicy})
-  .addNode("grammarGeneration", grammarGeneration, {retryPolicy: retryPolicy})
-  .addNode("sessionGeneration", sessionGeneration, {retryPolicy: retryPolicy})
+  .addNode("topicUpload", topicUpload, {retryPolicy: retryPolicy})
+  // .addNode("sessionGeneration", sessionGeneration, {retryPolicy: retryPolicy})
   .addEdge(START, "topicSelection")
-  .addEdge("vocaburyGeneration", END)
-  .addEdge("grammarGeneration", END)
-//   .addEdge("vocabularyGeneration", "sessionGeneration")
-//   .addEdge("grammarGeneration", "sessionGeneration")
-//   .addEdge("sessionGeneration", END)
+  .addEdge("topicSelection", "vocabularyGeneration")
+  .addEdge("vocabularyGeneration", "topicUpload")
+//   .addEdge("vocaburyGeneration", END)
+//   .addEdge("grammarGeneration", END)
+// //   .addEdge("vocabularyGeneration", "sessionGeneration")
+// //   .addEdge("grammarGeneration", "sessionGeneration")
+// //   .addEdge("sessionGeneration", END)
 
 
-  // add contitional edges
-  // from topicSelection either to vocabularyGeneration or grammarGeneration
-  graph = graph.addConditionalEdges("topicSelection", async (state) => {
-    console.log("conditional edge:", state.nextNode)
-    if (state.nextNode === "grammar") {
-      return "grammarGeneration"
-    } else {
-      return "vocabularyGeneration"
-    }
-  },
-  {
-    "vocabularyGeneration": "vocabularyGeneration",
-    "grammarGeneration": "grammarGeneration"
-  })
+  // // add contitional edges
+  // // from topicSelection either to vocabularyGeneration or grammarGeneration
+  // graph = graph.addConditionalEdges("topicSelection", async (state) => {
+  //   console.log("conditional edge:", state.nextNode)
+  //   if (state.nextNode === "grammar") {
+  //     return "grammarGeneration"
+  //   } else {
+  //     return "vocabularyGeneration"
+  //   }
+  // },
+  // {
+  //   "vocabularyGeneration": "vocabularyGeneration",
+  //   "grammarGeneration": "grammarGeneration"
+  // })
 
 
   // persist state between graph runs
@@ -47,7 +53,7 @@ const createAgentGaph = async () => {
   return compiledGraph
 }
 
-export { createAgentGaph }
+export default createAgentGraph;
 
 
 // class Tutor {
@@ -111,4 +117,3 @@ export { createAgentGaph }
 //     }
 // }
 
-export default Tutor;

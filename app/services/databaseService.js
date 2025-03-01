@@ -1,0 +1,539 @@
+import GrammarTopic from "../models/GrammarTopic.js";
+import VocabularyTopic from "../models/VocabularyTopic.js";
+
+import Content from "../models/Content.js";
+import Corpus from "../models/Corpus.js";
+
+import UserGrammarTopic from "../models/UserGrammarTopic.js";
+import UserVocabularyTopic from "../models/UserVocabularyTopic.js";
+import UserCorpus from "../models/UserCorpus.js";
+import Module from "../models/Module.js";
+
+import User from "../models/User.js";
+
+import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
+import { ObjectId } from "mongodb";
+
+
+// Grammar
+const getGrammarTopics = async (study_language, grammar_category = null, grammar_topic = null, cefr_levels = []) => {
+    let query = { study_language: study_language }
+    if (grammar_category) {
+        query.grammar_category = grammar_category
+    }
+    if (grammar_topic) {
+        query.grammar_topic = grammar_topic
+    }
+    if (cefr_levels.length > 0) {
+        query.cefr_level = { $in: cefr_levels }
+    }
+    console.log("query", query)
+    return await GrammarTopic.find(query)
+}
+
+const getGrammarTopicById = async (grammar_topic_id) => {
+    return await GrammarTopic.findById(grammar_topic_id)
+}
+
+// Vocabulary
+const getVocabularyTopics = async (study_language, vocabulary_topic = null, vocabulary_subtopic = null, cefr_levels = []) => {
+    let query = { study_language: study_language }
+    if (vocabulary_topic) {
+        query.vocabulary_topic = vocabulary_topic
+    }
+    if (vocabulary_subtopic) {
+        query.vocabulary_subtopic = vocabulary_subtopic
+    }
+    if (cefr_levels.length > 0) {
+        query.cefr_level = { $in: cefr_levels }
+    }
+    console.log("query", query)
+    return await VocabularyTopic.find(query)
+}
+
+const getVocabularyTopicById = async (vocabulary_topic_id) => {
+    return await VocabularyTopic.findById(vocabulary_topic_id)
+}
+
+// User Grammar
+const getUserGrammarTopics = async (user_id, study_language, grammar_category = null, grammar_topic = null, cefr_levels = [], status = null) => {
+    let query = { user_id: user_id, study_language: study_language }
+    if (grammar_category) {
+        query.grammar_category = grammar_category
+    }
+    if (grammar_topic) {
+        query.grammar_topic = grammar_topic
+    }
+    if (cefr_levels.length > 0) {
+        query.cefr_level = { $in: cefr_levels }
+    }
+    if (status) {
+        query.status = status
+    }
+    console.log("query", query)
+    return await UserGrammarTopic.find(query)
+}
+
+const getUserGrammarTopicById = async (user_grammar_topic_id) => {
+    return await UserGrammarTopic.findById(user_grammar_topic_id)
+}
+
+const getUserGrammarTopicsByGrammarTopicId = async (user_id, study_language, grammar_topic_id, status = null) => {
+    let query = { user_id: user_id, study_language: study_language, grammar_topic_id: grammar_topic_id }
+    if (status) {
+        query.status = status
+    }
+    console.log("query", query)
+    return await UserGrammarTopic.find(query)
+}
+
+// User Vocabulary
+const getUserVocabularyTopics = async (user_id, study_language, vocabulary_topic = null, vocabulary_subtopic = null, cefr_levels = [], status = null) => {
+    let query = { user_id: user_id, study_language: study_language }
+    if (vocabulary_topic) {
+        query.vocabulary_topic = vocabulary_topic
+    }
+    if (vocabulary_subtopic) {
+        query.vocabulary_subtopic = vocabulary_subtopic
+    }
+    if (cefr_levels.length > 0) {
+        query.cefr_level = { $in: cefr_levels }
+    }
+    if (status) {
+        query.status = status
+    }
+    console.log("query", query)
+    return await UserVocabularyTopic.find(query).lean();
+}
+
+const getUserVocabularyTopicById = async (user_vocabulary_topic_id) => {
+    return await UserVocabularyTopic.findById(user_vocabulary_topic_id).lean();
+}
+
+const getUserVocabularyTopicsByVocabularyTopicId = async (user_id, study_language, vocabulary_topic_id, status = null) => {
+    let query = { user_id: user_id, study_language: study_language, vocabulary_topic_id: vocabulary_topic_id }
+    if (status) {
+        query.status = status
+    }
+    console.log("query", query)
+    return await UserVocabularyTopic.find(query).lean();
+}
+
+const getGrammarTopicsWithProgress = async (
+    user_id,
+    study_language,
+    cefr_sublevels = [],
+    grammar_category = null,
+    grammar_topic = null,
+    status = null
+) => {
+    // prepare filters
+    const grammarTopicMatch = {
+        study_language: study_language,
+        cefr_sublevel: { $in: cefr_sublevels },
+    };
+    if (grammar_category) grammarTopicMatch.grammar_category = grammar_category;
+    if (grammar_topic) grammarTopicMatch.grammar_topic = grammar_topic;
+
+    const userGrammarTopicMatch = {
+        study_language: study_language,
+        user_id: user_id,
+    };
+    if (status) userGrammarTopicMatch.status = status;
+
+    // build aggregation pipeline
+    const pipeline = [
+        { $match: grammarTopicMatch },
+        {
+            $lookup: {
+                from: "user_grammar_topics",
+                let: { grammarTopicId: "$_id" },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ["$grammar_topic_id", "$$grammarTopicId"] },
+                            ...userGrammarTopicMatch,
+                        },
+                    },
+                ],
+                as: "userGrammarData",
+            },
+        },
+        {
+            $unwind: {
+                path: '$userGrammarData',
+                preserveNullAndEmptyArrays: true,
+            },
+        },
+    ];
+
+
+    // run aggregation
+    const results = await GrammarTopic.aggregate(pipeline);
+    return results;
+
+};
+
+const getVocabularyTopicsWithProgress = async (
+    user_id,
+    study_language,
+    cefr_sublevels = [],
+    vocabulary_topic = null,
+    vocabulary_subtopic = null,
+    status = null
+) => {
+    // prepare filters
+    const vocabularyTopicMatch = {
+        study_language: study_language,
+        cefr_sublevel: { $in: cefr_sublevels },
+    };
+    if (vocabulary_topic) vocabularyTopicMatch.vocabulary_topic = vocabulary_topic;
+    if (vocabulary_subtopic) vocabularyTopicMatch.vocabulary_subtopic = vocabulary_subtopic;
+
+    const userVocabularyTopicMatch = {
+        study_language: study_language,
+        user_id: user_id,
+    };
+    if (status) userVocabularyTopicMatch.status = status;
+
+    // build aggregation pipeline
+    const pipeline = [
+        { $match: vocabularyTopicMatch },
+        {
+            $lookup: {
+                from: "user_vocabulary_topics",
+                let: { vocabularyTopicId: "$_id" },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ["$vocabulary_topic_id", "$$vocabularyTopicId"] },
+                            ...userVocabularyTopicMatch,
+                        },
+                    },
+                ],
+                as: "userVocabularyData",
+            },
+        },
+        {
+            $unwind: {
+                path: '$userVocabularyData',
+                preserveNullAndEmptyArrays: true,
+            },
+        },        
+    ];
+
+    // run aggregation
+    const results = await VocabularyTopic.aggregate(pipeline);
+    return results;
+
+}
+
+const createUserTopics = async (userId, studyLanguage, topic_id, topic_type) => {
+    // create if not exist in user_grammar_topic or user_vocabulary_topic
+    if (topic_type === "grammar") {
+        const existingUserGrammarTopic = await UserGrammarTopic.findOne({ user_id: userId, grammar_topic_id: topic_id });
+        if (!existingUserGrammarTopic) {
+            const newGrammarTopic = new UserGrammarTopic({
+                user_id: userId,
+                grammar_topic_id: topic_id,
+                study_language: studyLanguage,
+                status: "active",
+            });
+            return await newGrammarTopic.save();
+        }
+    } else if (topic_type === "vocabulary") {
+        const existingUserVocabularyTopic = await UserVocabulary
+        if (!existingUserVocabularyTopic) {
+            const newVocabularyTopic = new UserVocabularyTopic({
+                user_id: userId,
+                vocabulary_topic_id: topic_id,
+                study_language: studyLanguage,
+                status: "active",
+            });
+            return await newVocabularyTopic.save();
+        }
+    }
+}
+
+// const getCorpusWithProgress = async (user_id, study_language, grammar_topic_ids=[], vocabulary_topic_ids=[]) => {
+//     const corpusMatch = {
+//         study_language: study_language,
+//     };
+//     if (grammar_topic_ids.length > 0) corpusMatch["grammar_topics.grammar_topic_id"] = { $in: grammar_topic_ids };
+//     if (vocabulary_topic_ids.length > 0) corpusMatch["vocabulary_topics.vocabulary_topic_id"] = { $in: vocabulary_topic_ids };
+
+//     const userCorpusMatch = {
+//         study_language: study_language,
+//         user_id: user_id,
+//     };
+
+//     // build aggregation pipeline
+//     const pipeline = [
+//         { $match: corpusMatch },
+//         {
+//             $lookup: {
+//                 from: "user_corpus",
+//                 let: { corpusId: "$_id" },
+//                 pipeline: [
+//                     {
+//                         $match: {
+//                             $expr: { $eq: ["$corpus_id", "$$corpusId"] },
+//                             ...userCorpusMatch,
+//                         },
+//                     },
+//                 ],
+//                 as: "userCorpusData",
+//             },
+//         },
+//         {
+//             $unwind: {
+//                 path: '$userCorpusData',
+//                 preserveNullAndEmptyArrays: true,
+//             },
+//         },
+//     ];
+
+//     // run aggregation
+//     const results = await Content.aggregate(pipeline);
+//     return results;
+// }
+
+const getUserCorpusWithProgress = async (user_id, study_language, topic_type, topic_id) => {    
+    const userCorpusMatch = {
+        study_language: study_language,
+        user_id: user_id,
+    };
+    if (topic_type === "grammar") {
+        userCorpusMatch["grammar_topics"] = { $elemMatch: { grammar_topic_id: new ObjectId(topic_id) } };
+    } else if (topic_type === "vocabulary") {
+        userCorpusMatch["vocabulary_topics"] = { $elemMatch: { vocabulary_topic_id: new ObjectId(topic_id) } };
+    }
+       
+    // build aggregation pipeline
+    const pipeline = [
+        {
+            $match: userCorpusMatch,
+        },
+        {
+            $lookup: {
+                from: "corpus",
+                localField: "corpus_id",
+                foreignField: "_id",
+                as: "corpusData",
+            },
+        },
+        {
+            $unwind: {
+                path: '$corpusData',
+                preserveNullAndEmptyArrays: true,
+            },
+        },
+    ];
+
+    // run aggregation
+    const results = await UserCorpus.aggregate(pipeline);
+
+    return results;
+}
+
+const checkVocabularyInCorpus = async (study_language, vocabulary_item, context_translation) => {
+    const contextTranslationLanguage = study_language === "de" ? "us" : "de";
+    const query = { study_language: study_language, "content.text": vocabulary_item };
+    if (context_translation) {
+        query[`translations.${contextTranslationLanguage}.text`] = context_translation;
+    }
+    const corpusItem = await Corpus.findOne(query).lean();
+    return corpusItem
+}
+
+const addTranslationToCorpus = async (corpus_item, contentItem) => {
+    const query = { _id: corpus_item._id }
+    // translations: {ui_language: {content_id: content_id, text: text, audio_url: audio_url, image_url: image_url}}
+    const update = { 
+        $set: { 
+            [`translations.${contentItem.study_language}`]: { 
+                content_id: contentItem._id, 
+                text: contentItem.text, 
+                audio_url: contentItem.audio_url, 
+                image_url: contentItem.image_url
+            }
+        }
+    }
+    return await Corpus.findOneAndUpdate(query, update).lean();
+}
+const createCorpusItem = async (vocabulary_item, contentsItem, contentsTranslationItem) => {
+    const newCorpusItem = new Corpus({
+        study_language: contentsItem.study_language,
+        content: { 
+            content_id: contentsItem._id,
+            text: vocabulary_item, 
+            audio_url: contentsItem.audio_url,
+            image_url: contentsItem.image_url
+        },
+        translations: { [contentsTranslationItem.study_language]: {
+            content_id: contentsTranslationItem._id, 
+            text: contentsTranslationItem.text, 
+            audio_url: contentsTranslationItem.audio_url, 
+            image_url: contentsTranslationItem.image_url
+        } },
+    })
+    return await newCorpusItem.save();
+}
+
+const checkVocabularyInContents = async (study_language, vocabulary_item, context_translation) => {
+    const query = { study_language: study_language, text: vocabulary_item}
+    if (context_translation) {
+        query.translation_context = context_translation
+    }
+    return await Content.findOne(query).lean();
+}
+
+const uploadContent = async (study_language, text, translationContext, audio_url, image_url=null) => {
+    const newContent = new Content({
+        study_language: study_language,
+        text: text,
+        translation_context: translationContext,
+        audio_url: audio_url,
+        image_url: image_url
+    })
+
+    const result = await newContent.save();
+    // result is the saved document:
+    // {
+    //     study_language: 'fr',
+    //     text: 'Bonjour',
+    //     audio_url: 'https://audio.url',
+    //     image_url: 'https://image.url',
+    //     createdAt: 2021-10-01T00:00:00.000Z,
+    //     updatedAt: 2021-10-01T00:00:00.000Z,
+    //     _id: 6165e1f0b0f2a6c3b9e0f6d0
+    // }
+    return result
+}
+
+const createOrUpdateUserCorpusItem = async (userId, corpusItem, selectedTopic) => {
+    // if item exists, update it by appending the new topic
+    const existingUserCorpusItem = await UserCorpus.findOne({ user_id: userId, corpus_id: corpusItem._id })
+    if (existingUserCorpusItem) {
+        if (selectedTopic.topic_type === "grammar") {
+            // Check if the topic already exists
+            const topicExists = existingUserCorpusItem.grammar_topics.some(
+                topic => topic.grammar_topic_id.toString() === selectedTopic.topic_id
+            );
+            if (!topicExists) {
+                existingUserCorpusItem.grammar_topics.push({ 
+                    grammar_topic_id: selectedTopic.topic_id, 
+                    topic_name: selectedTopic.topic_name 
+                });
+                console.log("User Corpus: new translation", corpusItem._id, corpusItem.study_language);
+            } else { console.log("User Corpus: translation already exists", corpusItem._id, corpusItem.study_language); }
+        } else if (selectedTopic.topic_type === "vocabulary") {
+            // Check if the topic already exists
+            const topicExists = existingUserCorpusItem.vocabulary_topics.some(
+                topic => topic.vocabulary_topic_id.toString() === selectedTopic.topic_id
+            );
+        
+            if (!topicExists) {
+                existingUserCorpusItem.vocabulary_topics.push({ 
+                    vocabulary_topic_id: selectedTopic.topic_id, 
+                    topic_name: selectedTopic.topic_name 
+                });
+                console.log("User Corpus: new translation", corpusItem._id, corpusItem.study_language);
+            } else { console.log("User Corpus: translation already exists", corpusItem._id, corpusItem.study_language); }
+        }
+        
+        console.log("userCorpusItem updated", corpusItem._id, corpusItem.study_language);
+        return await existingUserCorpusItem.save();
+    } else {
+        const userCorpusItem = {
+            user_id: userId,
+            corpus_id: corpusItem._id,
+            study_language: corpusItem.study_language,
+            status: "active",
+          };
+    
+        if (selectedTopic.topic_type === "grammar") {
+            userCorpusItem.grammar_topics = [{ grammar_topic_id: selectedTopic.topic_id, topic_name: selectedTopic.topic_name }];
+        } else if (selectedTopic.topic_type === "vocabulary") {
+            userCorpusItem.vocabulary_topics = [{ vocabulary_topic_id: selectedTopic.topic_id, topic_name: selectedTopic.topic_name }];
+        }
+    
+        const newUserCorpusItem = new UserCorpus(userCorpusItem);
+        console.log("userCorpusItem created", corpusItem._id, corpusItem.study_language);
+        return await newUserCorpusItem.save();
+    }
+}
+
+const createModule = async (userId, studyLanguage, module, learningPath, userCorpusItems) => {
+    const grammar_topics = module.topics.filter(topic => topic.topic_type === "grammar")
+    const vocabulary_topics = module.topics.filter(topic => topic.topic_type === "vocabulary")
+    const moduleItem = {
+        user_id: userId,
+        study_language: studyLanguage,
+        module_name: module.module_name,
+        module_description: module.module_description,
+        module_grammar_section: module.module_grammar_section,
+        grammar_topics: grammar_topics.map(topic => { return { grammar_topic_id: topic.topic_id, topic_name: topic.topic_name } }),
+        vocabulary_topics: vocabulary_topics.map(topic => { return { vocabulary_topic_id: topic.topic_id, topic_name: topic.topic_name } }),
+        lesson_plan: learningPath.map(lesson => { return { lesson_name: lesson.lesson_name, lesson_description: lesson.lesson_description } }),
+        vocabulary: userCorpusItems.map(item => item._id),
+        status: "active",
+    }
+    const newModule = new Module(moduleItem);
+    return await newModule.save();
+}
+
+export default { 
+    getGrammarTopics, 
+    getGrammarTopicById,
+    getVocabularyTopics,
+    getVocabularyTopicById,
+    getUserGrammarTopics,
+    getUserGrammarTopicById,
+    getUserGrammarTopicsByGrammarTopicId,
+    getUserVocabularyTopics,
+    getUserVocabularyTopicById,
+    getUserVocabularyTopicsByVocabularyTopicId,
+    getGrammarTopicsWithProgress,
+    getVocabularyTopicsWithProgress,
+    getUserCorpusWithProgress,
+    addTranslationToCorpus,
+    createCorpusItem,
+    checkVocabularyInCorpus,
+    checkVocabularyInContents,
+    uploadContent,
+    createOrUpdateUserCorpusItem,
+    createModule,
+    createUserTopics
+
+};
+
+
+// const test = async () => {
+//     await connectMongoDB();
+//     // const grammarTopics = await getGrammarTopics("fr", ["A0"])
+//     // console.log(grammarTopics)
+
+//     // const vocabularyTopics = await getVocabularyTopics("fr", ["A0"])
+//     // console.log(vocabularyTopics)
+
+//     // const userGrammarTopics = await getUserGrammarTopics(1, "fr", ["A0"],)
+//     // console.log(userGrammarTopics)
+
+//     // const userVocabularyTopics = await getUserVocabularyTopics(1, "fr", ["A0"])
+//     // console.log(userVocabularyTopics)
+
+//     // const availableGrammarTopics = await getGrammarTopicsWithProgress(1, "fr", ["A0"])
+//     // console.log(availableGrammarTopics)
+
+//     // const availableVocabularyTopics = await getVocabularyTopicsWithProgress(1, "fr", ["A0"])
+//     // console.log(availableVocabularyTopics)
+
+//     const availableCorpus = await getCorpusWithProgress(1, "fr", ["A0"])
+//     console.log(availableCorpus)
+
+//     await disconnectMongoDB();
+//     process.exit(0) // exit the script
+// }
+
+// await test()

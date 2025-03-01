@@ -1,97 +1,52 @@
 async function formatUserGrammarTopicsOverview(queryResult) {
-    // Group topics and their subtopics
-    const topics = queryResult.reduce((acc, entry) => {
-      const { grammar_topic, grammar_subtopic, cefr_level, cefr_sublevel, status, report, grammar_topic_id } = entry;
-      if (!acc[grammar_topic]) {
-        acc[grammar_topic] = {
-          cefrLevel: cefr_level,
-          cefrSublevel: cefr_sublevel,
-          subtopics: [],
-        };
-      }
-  
-      acc[grammar_topic].subtopics.push({
-        grammarSubtopic: grammar_subtopic,
-        status: status || "not started",
-        report: report || "No user progress yet.",
-        grammar_topic_id: grammar_topic_id
-      });
-  
-      return acc;
-    }, {});
-  
-    // Build the formatted text
-    let formattedText = "";
-    for (const [topic, details] of Object.entries(topics)) {
-      formattedText += `**${topic}** (CEFR Level: ${details.cefrLevel}, Sublevel: ${details.cefrSublevel}):\n`;
-  
-      details.subtopics.forEach(({ grammarSubtopic, status, report, grammar_topic_id}, index) => {
-        formattedText += `  ${grammar_topic_id}. Subtopic (subtopic_id: ${grammar_topic_id}): ${grammarSubtopic}`;
-        if (status !== 'not started') {
-            formattedText += "\n";
-            formattedText += `     - Status: ${status}\n`;
-            formattedText += `     - Report: ${report}\n`;
-        }  else {
-            formattedText += ` (not started)\n`;
-        }
-      });
-  
-      formattedText += "\n";
-    }
-  
-    return formattedText;
-  }
+  const currentDate = new Date();
+  const formattedText = queryResult.map((entry) => {
+    const lastAttemptDate = new Date(entry.last_attempt);
+    const timeDifference = currentDate - lastAttemptDate;
+    const daysSinceLastAttempt = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
+
+    const userProgress = entry.userVocabularyData
+
+    const userProgressText = userProgress===undefined || userProgress===null || userProgress.status === "not started" ?
+    " - status: not started" :
+    ` - status: ${userProgress.status}
+      - report: ${userProgress.report?? "N/A"}
+      - number of attempts: ${userProgress.attempts_easy??0} (easy), ${userProgress.attempts_medium??0} (medium), ${userProgress.attempts_hard??0} (hard)
+      - last practice: ${daysSinceLastAttempt} days ago`
+
+    return (
+      `**Topic (topic_id: ${entry._id}): ${entry.grammar_topic} - ${entry.grammar_subtopic}** (CEFR Level: ${entry.cefr_level}, Sublevel: ${entry.cefr_sublevel})
+      ${userProgressText}
+      `
+    )
+  }).join("\n");
+  return formattedText;
+}
   
 async function formatUserVocabularyTopicsOverview(queryResult) {
-    // Group topics and their subtopics
-    const topics = queryResult.reduce((acc, entry) => {
-      const { vocab_topic, vocab_subtopic, cefr_level, cefr_sublevel, status, report, not_started, in_progress, mastered, vocab_topic_id } = entry;
-  
-      if (!acc[vocab_topic]) {
-        acc[vocab_topic] = {
-          cefrLevel: cefr_level,
-          cefrSublevel: cefr_sublevel,
-          subtopics: [],
-        };
-      }
-  
-      acc[vocab_topic].subtopics.push({
-        vocabSubtopic: vocab_subtopic,
-        status: status || "not started",
-        report: report || "No user progress yet.",
-        not_started: not_started,
-        in_progress: in_progress,
-        mastered: mastered,
-        vocab_topic_id: vocab_topic_id
-      });
-  
-      return acc;
-    }, {});
-  
-    // Build the formatted text
-    let formattedText = "";
+  const currentDate = new Date();
+  const formattedText = queryResult.map((entry) => {
+    const lastAttemptDate = new Date(entry.last_attempt);
+    const timeDifference = currentDate - lastAttemptDate;
+    const daysSinceLastAttempt = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
 
-    console.log("topicssss", topics)
-  
-    for (const [topic, details] of Object.entries(topics)) {
-      formattedText += `**${topic}** (CEFR Level: ${details.cefrLevel}, Sublevel: ${details.cefrSublevel}):\n`;
-  
-      details.subtopics.forEach(({ vocabSubtopic, status, report, vocab_topic_id, not_started, in_progress, mastered }, index) => {
-        formattedText += `  ${vocab_topic_id}. Subtopic (subtopic_id: ${vocab_topic_id}): ${vocabSubtopic}`;
-        if (status !== 'not started') {
-            formattedText += "\n";
-            formattedText += `     - Status: ${status}\n`;
-            formattedText += `     - Report: ${report}\n`;
-            formattedText += `     - Number of not started words: ${not_started}, in progress: ${in_progress}, mastered: ${mastered}\n`;
-        } else {
-            formattedText += ` (not started)\n`;
-        }
-      });
-  
-      formattedText += "\n";
-    }
-  
-    return formattedText;
-  }
+    const userProgress = entry.userVocabularyData
+
+    const userProgressText = userProgress===undefined || userProgress===null || userProgress.status === "not started" ?
+    " - status: not started" :
+    ` - status: ${userProgress.status}
+      - report: ${userProgress.report?? "N/A"}
+      - number of not started words: ${userProgress.not_started??0}, in progress: ${userProgress.in_progress??0}, mastered: ${userProgress.mastered??0}
+      - last practice: ${daysSinceLastAttempt} days ago`
+
+    return (
+      `**Topic (topic_id: ${entry._id}): ${entry.vocabulary_topic} - ${entry.vocabulary_subtopic}** (CEFR Level: ${entry.cefr_level}, Sublevel: ${entry.cefr_sublevel})
+      ${userProgressText}
+      `
+    )
+  }).join("\n\n");
+  return formattedText;
+}
+
   
     export { formatUserGrammarTopicsOverview, formatUserVocabularyTopicsOverview };

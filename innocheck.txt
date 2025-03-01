@@ -1,0 +1,57 @@
+Innoavation Idea: ai language tutor
+
+features:
+- ai language tutor 
+    - users goals are fully customizable
+    - agent creates personalized learning plan
+    - agent generates personalized learning contents 
+        - modules and lessons
+            - custom grammar section
+            - personalized vocabulary
+            - exercises adapted to user's level
+    - agent evaluates exercises
+    - agent tracks progress
+    --> fully customizable and personalized, not rigid like traditional language learning apps
+    --> wide range of use cases (personal learning, schools & universities, career & companies, refugees & migrants)
+- focus on speaking
+    - conversation practice with real-time chatbot
+        - roleplays (real-life situations such as job-interview practice or ordering food)
+        - ai tandem
+        - direct feedback
+        - supported chat (answer suggestions, translations withing the chat)
+    --> speaking is the most important part of language learning for most people, 
+        however in school and in traditional language learning apps it is often neglected
+- motivating progress and proficiency tracking
+    - progress visualization
+    --> proficiency profile allows users to see their progress and areas of improvement
+- Initial level test via chatbot
+    --> more flexible and less time-consuming than traditional tests
+- Teacher and Classroom features
+    - teacher can create and manage classes
+    - teacher can easily create lessons / courses by providing topic-, lesson- or vocab lists
+    - oral exam preparation
+        - students can discuss book passages or articles
+        - teachers can upload texts and questions
+    - teacher can track progress of class/students
+    - Easily create variations of exams
+    --> self-organized learning; personalized learning at school or university (shortage of teachers)
+- Course marketplace and community
+    - users can share their lessons and courses
+    --> community-driven learning
+    --> community-curated content
+
+Funding application:
+What innovative idea would you like to implement?
+We aim to develop an AI language tutor that provides fully customizable and personalized learning experiences for users. 
+The AI tutor will create personalized learning plans, generate customized learning content, evaluate exercises, track progress, 
+and provide speaking practice through real-time chatbot conversations. 
+For most learners, speaking is the most important skill to acquire, yet it is often neglected in traditional language learning apps or only implemented in a limited way.
+
+Through its flexibility the platform is also suited for teachers and classrooms, allowing for self-organized learning and personalized education.
+
+This innovative idea aims to revolutionize language learning by providing a flexible, engaging, 
+and effective learning experience for users of all levels and backgrounds.
+It addresses the need for personalized and adaptive learning solutions in the education sector, and has the potential to significantly improve language learning outcomes.
+    
+
+

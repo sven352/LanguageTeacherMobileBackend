@@ -4,8 +4,9 @@ const settings = {
             "AZURE_SPEECH_REGION": "switzerlandnorth",
             "AZURE_SPEECH_VOICE": {
                 "us": "en-Us-DavisNeural",
+                "gb": "en-GB-SoniaNeural",
                 "de": "de-DE-BerndNeural", // "fr-FR-AlainNeural", // "de-DE-FlorianNeural", // TODO: why app fails, if invalid voice is set?
-                "fr": "fr-FR-RemyMultilingualNeural",
+                "fr": "fr-CH-ArianeNeural", //"fr-FR-RemyMultilingualNeural",
                 "it": "it-IT-GiuseppeNeural",
                 "es": "es-ES-ArnauNeural",
                 "pt": "pt-PT-RaquelNeural",
@@ -24,8 +25,9 @@ const settings = {
             "AZURE_SPEECH_REGION": "switzerlandnorth",
             "AZURE_SPEECH_VOICE": {
                 "us": "en-Us-DavisNeural",
+                "gb": "en-GB-SoniaNeural",
                 "de": "de-DE-ConradNeural", // "fr-FR-AlainNeural", // "de-DE-FlorianNeural",
-                "fr": "fr-FR-RemyMultilingualNeural",
+                "fr": "fr-CH-FabriceNeural",
                 "it": "it-IT-GiuseppeNeural",
                 "es": "es-ES-ArnauNeural",
                 "pt": "pt-PT-RaquelNeural",
