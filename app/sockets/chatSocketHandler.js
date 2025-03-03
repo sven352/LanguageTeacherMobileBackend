@@ -19,6 +19,8 @@ import generateSentenceExercises from "../services/tutor/nodes/generateSentenceE
 import Exercise from "../models/exerciseModel.js"; 
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
+import databaseService from '../services/databaseService.js'; // default export
+import { ObjectId } from "mongodb";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
@@ -247,6 +249,8 @@ const chatSocketHandler = (socket) => {
         to,
       } = data;
 
+      console.log("data", data);
+
 
       // Initialize your database service to fetch the vocabulary corpus
       const dbServiceInstance = new dbService();
@@ -258,15 +262,16 @@ const chatSocketHandler = (socket) => {
 
       // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
       const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
-
+      console.log("userVocabAndPerformanceData", userVocabAndPerformanceData);
       let mergedItems;
 
       const hasExplicitConfig =
       tasks.length > 0 &&
       inputModalities.length > 0 &&
       outputModalities.length > 0 &&
-      from &&
-      to;
+      (from === "foreign" || from === "native") &&
+      (to === "foreign" || to === "native");
+      
 
       if (hasExplicitConfig) {
         //------------------------------------------------------
@@ -284,6 +289,11 @@ const chatSocketHandler = (socket) => {
         }));
   
       } else {
+        //------------------------------------------------------
+        //   (B) Generate exercises with AI
+        //      
+        //------------------------------------------------------
+  
       
       //////// -------------------------- LET AI GENERATE EXERCISE CONFIGURATIONS ------------------------------------------
       //// ****** Step 3 to 9 is used for generating exercise configs like taks, inputModality, from, to, outputModality and answerOptions for the exercises ******
@@ -521,6 +531,185 @@ const chatSocketHandler = (socket) => {
     }
     // Add logic to validate/save user answers if needed
   });
+
+
+    // Example: GET /api/grammar?studyLanguage=fr
+  // 1. Grammar Topics
+  socket.on("requestGrammarTopics", async (data) => {
+    const { studyLanguage = "fr" } = data;
+    console.log("requestGrammarTopics for:", studyLanguage);
+    try {
+      const grammarTopics = await databaseService.getGrammarTopics(studyLanguage);
+      console.log("grammarTopics", grammarTopics);
+      // Send them back to the client
+      socket.emit("grammarTopics", { grammarTopics });
+    } catch (error) {
+      console.error("Error fetching grammar topics:", error);
+      socket.emit("error", { message: "Failed to fetch grammar topics." });
+    }
+  });
+
+  // 2. Vocabulary Topics
+  socket.on("requestVocabularyTopics", async (data) => {
+    const { studyLanguage = "fr" } = data;
+    console.log("requestVocabularyTopics for:", studyLanguage);
+    try {
+      const vocabularyTopics = await databaseService.getVocabularyTopics(studyLanguage);
+      console.log("vocabularyTopics", vocabularyTopics);
+      // Send them back to the client
+      socket.emit("vocabularyTopics", { vocabularyTopics });
+    } catch (error) {
+      console.error("Error fetching vocabulary topics:", error);
+      socket.emit("error", { message: "Failed to fetch vocabulary topics." });
+    }
+  });
+
+    // 2. Vocabulary Topics
+    socket.on("requestCorpus", async (data) => {
+      const { studyLanguage = "fr" } = data;
+      console.log("requestCorpus for:", studyLanguage);
+      try {
+        const corups = await databaseService.getCorpus(studyLanguage);
+        console.log("Corpus", corups);
+        // Send them back to the client
+        socket.emit("Corpus", { corups });
+      } catch (error) {
+        console.error("Error fetching Corpus:", error);
+        socket.emit("error", { message: "Failed to fetch Corpus." });
+      }
+    });
+
+    socket.on("getUserCorpusWithProgress", async (data) => {
+
+      const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO FIX ID ISSUE !!!!!!
+      const studyLanguage = "fr"; // matching study_language
+
+      try {
+        const UserCorpusWithProgress = await databaseService.getUserCorpusWithProgress(userId, studyLanguage);
+        console.log("getUserCorpusWithProgress", UserCorpusWithProgress);
+        socket.emit("UserCorpusWithProgress", { UserCorpusWithProgress });
+      } catch (error) {
+        console.error("Error fetching UserCorpusWithProgress :", error);
+        socket.emit("error", { message: "Failed to fetch UserCorpusWithProgress." });
+      }
+    });
+
+
+    socket.on("requestUserGrammerTopics", async (data) => {
+      const { studyLanguage = "fr" } = data;
+      console.log("requestUserGrammerTopics for:", studyLanguage);
+      try {
+        // in test code:  const results = await databaseService.getUserCorpusWithProgress(userId, studyLanguage, topicType, topicId);
+        const grammarTopics = await databaseService.getUserGrammarTopics(userId, studyLanguage);
+        console.log("grammarTopics", grammarTopics);
+        // Send them back to the client
+        socket.emit("userGrammarTopics", { grammarTopics });
+      } catch (error) {
+        console.error("Error fetching grammar topics:", error);
+        socket.emit("error", { message: "Failed to fetch grammar topics." });
+      }
+    });
+
+    socket.on("requestUserVocabularyTopics", async (data) => {
+      const { studyLanguage = "fr" } = data;
+      console.log("requestUserVocabularyTopics for:", studyLanguage);
+      try {
+        const vocabularyTopics = await databaseService.getUserVocabularyTopics(studyLanguage);
+        console.log("vocabularyTopics", vocabularyTopics);
+        // Send them back to the client
+        socket.emit("userVocabularyTopics", { vocabularyTopics });
+      } catch (error) {
+        console.error("Error fetching vocabulary topics:", error);
+        socket.emit("error", { message: "Failed to fetch vocabulary topics." });
+      }
+    });
+
+
+
+  //   user_corpus example items:
+ 
+ 
+//  [
+//  ...
+  
+//   {
+//     _id: new ObjectId('67c3042aff3ef9382dde7f7c'),
+//     user_id: new ObjectId('67c18da57d302b546db8be69'),
+//     corpus_id: new ObjectId('67c3042aff3ef9382dde7f6e'),
+//     study_language: 'fr',
+//     grammar_topics: [ [Object] ],
+//     status: 'active',
+//     vocabulary_topics: [],
+//     createdAt: 2025-03-01T12:57:14.285Z,
+//     updatedAt: 2025-03-01T12:57:14.285Z,
+//     __v: 0
+//   },
+//   {
+//     _id: new ObjectId('67c3042aff3ef9382dde7f7f'),
+//     user_id: new ObjectId('67c18da57d302b546db8be69'),
+//     corpus_id: new ObjectId('67c3042aff3ef9382dde7f72'),
+//     study_language: 'fr',
+//     grammar_topics: [ [Object] ],
+//     status: 'active',
+//     vocabulary_topics: [],
+//     createdAt: 2025-03-01T12:57:14.298Z,
+//     updatedAt: 2025-03-01T12:57:14.298Z,
+//     __v: 0
+//   }
+// ]
+
+
+
+// corpus_example items:
+// [
+// ...
+// ...
+//   {
+//     _id: new ObjectId('67c3042aff3ef9382dde7f6e'),
+//     study_language: 'fr',
+//     content: {
+//       content_id: new ObjectId('67c30429ff3ef9382dde7f5f'),
+//       text: 'je',
+//       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je-1740833833304-fr.wav',
+//       image_url: null,
+//       _id: new ObjectId('67c3042aff3ef9382dde7f6f')
+//     },
+//     translations: { de: [Object] },
+//     grammar_topics: [],
+//     vocabulary_topics: [],
+//     createdAt: 2025-03-01T12:57:14.222Z,
+//     updatedAt: 2025-03-01T12:57:14.222Z,
+//     __v: 0
+//   },
+//   {
+//     _id: new ObjectId('67c3042aff3ef9382dde7f72'),
+//     study_language: 'fr',
+//     content: {
+//       content_id: new ObjectId('67c30429ff3ef9382dde7f5b'),
+//       text: 'je mange',
+//       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je_mange-1740833833286-fr.wav',
+//       image_url: null,
+//       _id: new ObjectId('67c3042aff3ef9382dde7f73')
+//     },
+//     translations: { de: [Object] },
+//     grammar_topics: [],
+//     vocabulary_topics: [],
+//     createdAt: 2025-03-01T12:57:14.228Z,
+//     updatedAt: 2025-03-01T12:57:14.228Z,
+//     __v: 0
+//   }
+// ]
+
+  
+
+  // A request to get the user's vocabulary items 
+  socket.on
+    
+    
+
+
+
+
 };
 
 export default chatSocketHandler;
