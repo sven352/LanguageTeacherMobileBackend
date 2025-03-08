@@ -242,7 +242,7 @@ const createUserTopics = async (userId, studyLanguage, topic_id, topic_type) => 
             return await newGrammarTopic.save();
         }
     } else if (topic_type === "vocabulary") {
-        const existingUserVocabularyTopic = await UserVocabulary
+        const existingUserVocabularyTopic = await UserVocabularyTopic.findOne({ user_id: userId, vocabulary_topic_id: topic_id });
         if (!existingUserVocabularyTopic) {
             const newVocabularyTopic = new UserVocabularyTopic({
                 user_id: userId,
@@ -298,43 +298,101 @@ const createUserTopics = async (userId, studyLanguage, topic_id, topic_type) => 
 //     return results;
 // }
 
-const getUserCorpusWithProgress = async (user_id, study_language, topic_type, topic_id) => {    
+const getUserCorpusWithProgress = async (user_id, study_language, contentType) => {
     const userCorpusMatch = {
-        study_language: study_language,
-        user_id: user_id,
+      study_language: study_language,
+      user_id: user_id,
     };
-    if (topic_type === "grammar") {
-        userCorpusMatch["grammar_topics"] = { $elemMatch: { grammar_topic_id: new ObjectId(topic_id) } };
-    } else if (topic_type === "vocabulary") {
-        userCorpusMatch["vocabulary_topics"] = { $elemMatch: { vocabulary_topic_id: new ObjectId(topic_id) } };
+  
+    if (contentType === "grammar") {
+      userCorpusMatch["grammar_topics.0"] = { $exists: true }; // Ensure grammar_topics array is not empty
+    } else if (contentType === "vocabulary") {
+      userCorpusMatch["vocabulary_topics.0"] = { $exists: true }; // Ensure vocabulary_topics array is not empty
     }
-       
-    // build aggregation pipeline
+  
     const pipeline = [
+        { $match: userCorpusMatch },
+      
         {
-            $match: userCorpusMatch,
+          $lookup: {
+            from: "corpus",
+            localField: "corpus_id",
+            foreignField: "_id",
+            as: "corpusData",
+          },
         },
         {
-            $lookup: {
-                from: "corpus",
-                localField: "corpus_id",
-                foreignField: "_id",
-                as: "corpusData",
-            },
+          $unwind: {
+            path: "$corpusData",
+            preserveNullAndEmptyArrays: true,
+          },
         },
-        {
-            $unwind: {
-                path: '$corpusData',
-                preserveNullAndEmptyArrays: true,
-            },
-        },
-    ];
-
-    // run aggregation
-    const results = await UserCorpus.aggregate(pipeline);
-
-    return results;
-}
+      
+        ...(contentType === "grammar"
+          ? [
+              {
+                $lookup: {
+                  from: "grammar_topics",
+                  let: { gTopics: "$grammar_topics" },
+                  pipeline: [
+                    {
+                      $match: {
+                        $expr: {
+                          $in: [
+                            "$_id",
+                            {
+                              $map: {
+                                input: "$$gTopics",
+                                as: "g",
+                                in: "$$g.grammar_topic_id",
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  ],
+                  as: "grammarTopicDocs",
+                },
+              },
+            ]
+          : []),
+      
+        ...(contentType === "vocabulary"
+          ? [
+              {
+                $lookup: {
+                  from: "vocabulary_topics",
+                  let: { vTopics: "$vocabulary_topics" },
+                  pipeline: [
+                    {
+                      $match: {
+                        $expr: {
+                          $in: [
+                            "$_id",
+                            {
+                              $map: {
+                                input: "$$vTopics",
+                                as: "v",
+                                in: "$$v.vocabulary_topic_id",
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  ],
+                  as: "vocabularyTopicDocs",
+                },
+              },
+            ]
+          : []),
+      ];
+      
+    // Execute pipeline and return results
+    const result = await UserCorpus.aggregate(pipeline);
+    return result;
+  };
 
 const checkVocabularyInCorpus = async (study_language, vocabulary_item, context_translation) => {
     const contextTranslationLanguage = study_language === "de" ? "us" : "de";
@@ -497,6 +555,9 @@ export default {
     getGrammarTopicsWithProgress,
     getVocabularyTopicsWithProgress,
     getUserCorpusWithProgress,
+    getUserCorpus,
+    getCorpus,
+    getUserCorpusVocabularyData,
     addTranslationToCorpus,
     createCorpusItem,
     checkVocabularyInCorpus,
@@ -507,6 +568,8 @@ export default {
     createUserTopics
 
 };
+
+
 
 
 // const test = async () => {
