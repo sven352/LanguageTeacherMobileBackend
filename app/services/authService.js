@@ -19,9 +19,11 @@ const registerUser = async ({ username, email, password}) => {
             role: 'user', // default role, adjust as necessary
             emailVerificationToken: emailVerificationToken
         });
-        const isSent = await sendEmail(email, "Verify Email", `Please verify your email by clicking here: ${config.FRONTEND_URL}verify-email/${emailVerificationToken}`)
+        const isSent = await sendEmail(email, "Verify Email", `Please verify your email by clicking here: ${config.FRONTEND_URL}verifyEmail/${emailVerificationToken}`)
         if (!isSent) {
-            throw new Error('Error sending email');
+            const error = new Error('Error sending email');
+            error.code = 500;
+            throw error;
         }
         // return { _id: newUser._id, username: newUser.username, email: newUser.email, role: newUser.role };
         return newUser;
@@ -29,13 +31,19 @@ const registerUser = async ({ username, email, password}) => {
         // check if mongodb error is due to duplicate username or email
         if (error.code === 11000) {
             if (error.keyPattern.username) {
-                throw new Error('Username already exists');
+                const error = new Error('Username already exists');
+                error.code = 409;
+                throw error;
+
             } else if (error.keyPattern.email) {
-                throw new Error('Email already exists');
+                const error = new Error('Email already exists');
+                error.code = 409;
+                throw error;
             }
         }
-        console.log(error);
-        throw new Error('Error creating user');
+        error = new Error('Error creating user');
+        error.code = 500;
+        throw error;
     }
 };
 
@@ -45,6 +53,11 @@ const loginUser = async ({ username, password }) => {
         const user = await User.findOne({ username: username });
         if (!user) {
             const error =  new Error('User not found');
+            error.status = 401;
+            throw error;
+        }
+        if (user.provider === "email" && !user.emailVerified) {
+            const error = new Error('Email not verified');
             error.status = 401;
             throw error;
         }
@@ -71,6 +84,16 @@ const verifyUserEmail = async (token) => {
     const user = await User.findOne({ emailVerificationToken: token, emailVerified: false });
     return user
 };
+
+const sendUserVerificationEmail = async (email, token) => {
+    const isSent = await sendEmail(email, "Verify Email", `Please verify your email by clicking here: ${config.FRONTEND_URL}verifyEmail/${token}`)
+    if (!isSent) {
+        const error = new Error('Error sending email');
+        error.code = 500;
+        throw error;
+    }
+    return isSent;
+}
 
 const forgotUserPassword = async (email) => {
     try {
@@ -131,5 +154,12 @@ const verifyPreLoginUser = async (token) => {
     return session;
 }
 
-export { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword, preLoginUser, verifyPreLoginUser };
+export { registerUser, 
+    loginUser,
+    verifyUserEmail,
+    sendUserVerificationEmail,
+    forgotUserPassword,
+    resetUserPassword,
+    preLoginUser,
+    verifyPreLoginUser };
 

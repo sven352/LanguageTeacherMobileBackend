@@ -10,9 +10,11 @@ import UserCorpus from "../models/UserCorpus.js";
 import Module from "../models/Module.js";
 
 import User from "../models/User.js";
+import Classes from "../models/classRoomManagement/Classes.js";
 
 import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
 import { ObjectId } from "mongodb";
+import { get } from "http";
 
 
 // Grammar
@@ -541,6 +543,33 @@ const createModule = async (userId, studyLanguage, module, learningPath, userCor
     return await newModule.save();
 }
 
+// class management
+const getClasses = async (userId) => {
+    console.log("getClasses userId", userId)
+    return await Classes.find({ createdBy: userId })
+}
+
+const addClass = async (userId, title, subject) => {
+    const invitationCode = Math.random().toString(36).substring(2, 19).toUpperCase();
+    const newClass = new Classes({
+        createdBy: userId,
+        teacherIds: [userId],
+        title: title,
+        subject: subject,
+        inviteCode: invitationCode
+    })
+    return await newClass.save();
+}
+
+const getStudents = async (classId) => {
+    // get list of student id from class and then retrieve student details
+    const classDetails = await Classes.findById(classId);
+    if (!classDetails) return [];
+    const studentIds = classDetails.studentIds; 
+    const students = await User.find({ _id: { $in: studentIds } });
+    return students;
+}
+
 export default { 
     getGrammarTopics, 
     getGrammarTopicById,
@@ -562,7 +591,10 @@ export default {
     uploadContent,
     createOrUpdateUserCorpusItem,
     createModule,
-    createUserTopics
+    createUserTopics,
+    getClasses,
+    addClass,
+    getStudents
 
 };
 

@@ -16,7 +16,7 @@ const settings = {
             }
 
         },
-        "FRONTEND_URL": "http://localhost:5173/",
+        "FRONTEND_URL": "http://localhost:8081/",
         "BACKEND_URL": "http://localhost:8000/"
         // "BACKEND_URL": "http://192.168.1.112:8000/"
     },

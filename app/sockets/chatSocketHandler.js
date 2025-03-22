@@ -625,6 +625,38 @@ const chatSocketHandler = (socket) => {
     });
 
 
+  // class management
+  socket.on("getClasses", async () => {
+    // load all classes from classes collection for the user
+    const userId = socket.decoded._id;
+    const classes = await databaseService.getClasses(userId);
+    socket.emit("classes", { classes });
+  })
+
+  socket.on("addClass", async (data) => {
+    const userId = socket.decoded._id;
+    const { title, subject } = data;
+    try {
+      const newClass = await databaseService.addClass(userId, title, subject);
+      socket.emit("classAdded", { newClass });
+    } catch (error) {
+      // if error is due to duplicate key error, send a different message
+      if (error.code === 11000) {
+        socket.emit("addClassError", { message: "Class with the same title and subject already exists" });
+      } else {
+        socket.emit("addClassError", { message: "Failed to add class" });
+      }
+    }
+  })
+
+  socket.on("getStudents", async (data) => {
+    const { classId } = data;
+    const students = await databaseService.getStudents(classId);
+    console.log("students", students);
+    socket.emit("students", students );
+  })
+
+
 
   //   user_corpus example items:
  
