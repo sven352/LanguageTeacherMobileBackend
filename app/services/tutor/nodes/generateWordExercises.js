@@ -52,7 +52,7 @@ Here is the user's performance data:
   const exerciseSchema = z.object({
     exercises: z.array(
       z.object({
-        user_corpus_id: z.number(),
+        user_corpus_id: z.string(),
         difficulty: z.enum(["easy", "intermediate", "advanced"]),
         task: z.string(),
         from: z.enum(["foreign", "native"]),

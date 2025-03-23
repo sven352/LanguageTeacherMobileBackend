@@ -11,6 +11,7 @@ import SpeechService from "../services/speechService.js";
 // import VocabularyService from "../services/vocabularyService.js";
 import dbService from "../services/dbService.js";
 import ExerciseBuilder from "../services/exerciseBuilder.js";
+import ExerciseBuilderNew from "../services/exerciseBuilderNew.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
@@ -234,6 +235,78 @@ const chatSocketHandler = (socket) => {
   });
 
 
+
+
+socket.on("requestExercisesNew", async (data) => {
+  try {
+    const {
+      array, // Array of full UserCorpusItem objects with selectedTranslations
+      topics,
+      cefr_levels,
+      studyLanguage,
+      contentType,
+      user_id,
+      tasks = [],
+      inputModalities = [],
+      outputModalities = [],
+      sessionId,
+      username,
+    } = data || {};
+
+    // Validate required fields
+    if (!array || !studyLanguage || !contentType || !user_id) {
+      throw new Error("Missing required fields: array, studyLanguage, contentType, or user_id");
+    }
+
+    console.log("Selected items comming from Frontend:", JSON.stringify(array, null, 2));
+
+    // Initialize ExerciseBuilderNew
+    const exerciseBuilder = new ExerciseBuilderNew(socket.uiLanguage || "en", studyLanguage, {user_id});
+
+    // Build exercises
+    const generatedExercises = await exerciseBuilder.buildExercises(array, {
+      tasks,
+      inputModalities,
+      outputModalities,
+      user_id
+    });
+
+    console.log("Generated exercises:", generatedExercises);
+
+    // Save exercises to database
+    const savedExercises = [];
+    for (const ex of generatedExercises) {
+      const newExercise = new Exercise({
+        user_id,
+        username: username || socket.decoded?.username,
+        exercise_session_id: ex.exercise_session_id,
+        corpus_id: array.find((item) => item.content.text === ex.question.text)?.corpus_id,
+        vocab_topic_id: contentType === "vocabulary" ? array[0].topic_ids[0] : null, // Use topic_ids instead
+        grammar_topic_id: contentType === "grammar" ? array[0].topic_ids[0] : null, // Use topic_ids instead
+        task: ex.task,
+        inputModality: ex.inputModality,
+        outputModality: ex.outputModality,
+        question: ex.question,
+      });
+      const savedDoc = await newExercise.save();
+      savedExercises.push(savedDoc);
+      console.log("newExercise:", newExercise);
+    }
+   
+
+    // Send response
+    socket.emit("exercisesNew", {
+      message: "Exercises created successfully",
+      exercises: savedExercises,
+    });
+  } catch (error) {
+    console.error("Error generating exercises session:", error);
+    socket.emit("error", { message: `Error generating exercises: ${error.message}` });
+  }
+});
+
+
+
   socket.on("requestExercises", async (data) => {
     try {
       // Extract parameters from client request
@@ -367,7 +440,7 @@ const chatSocketHandler = (socket) => {
       });
     }
 
-      const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
+    const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
 
       //////// --------------------------------------------------------------------------------------------
       
@@ -580,13 +653,13 @@ const chatSocketHandler = (socket) => {
     });
 
     socket.on("getUserCorpusWithProgress", async (data) => {
-
       const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO FIX ID ISSUE !!!!!!
-      const studyLanguage = "fr"; // matching study_language
+      const studyLanguage = data.studyLanguage || "fr";
+      const contentType = data.contentType; // "grammar" or "vocabulary"
 
       try {
-        const UserCorpusWithProgress = await databaseService.getUserCorpusWithProgress(userId, studyLanguage);
-        console.log("getUserCorpusWithProgress", UserCorpusWithProgress);
+        const UserCorpusWithProgress = await databaseService.getUserCorpusWithProgress(userId, studyLanguage, contentType);
+        console.log("getUserCorpusWithProgress", JSON.stringify(UserCorpusWithProgress, null, 2));
         socket.emit("UserCorpusWithProgress", { UserCorpusWithProgress });
       } catch (error) {
         console.error("Error fetching UserCorpusWithProgress :", error);
@@ -595,35 +668,31 @@ const chatSocketHandler = (socket) => {
     });
 
 
-    socket.on("requestUserGrammerTopics", async (data) => {
-      const { studyLanguage = "fr" } = data;
-      console.log("requestUserGrammerTopics for:", studyLanguage);
-      try {
-        // in test code:  const results = await databaseService.getUserCorpusWithProgress(userId, studyLanguage, topicType, topicId);
-        const grammarTopics = await databaseService.getUserGrammarTopics(userId, studyLanguage);
-        console.log("grammarTopics", grammarTopics);
-        // Send them back to the client
-        socket.emit("userGrammarTopics", { grammarTopics });
-      } catch (error) {
-        console.error("Error fetching grammar topics:", error);
-        socket.emit("error", { message: "Failed to fetch grammar topics." });
-      }
-    });
+  socket.on("requestGrammarTopicsWithCorpus", async (data) => {
+    const { studyLanguage = "fr" } = data;
+    const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
+    try {
+      const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(userId, studyLanguage);
+      console.log("grammarTopicsWithCorpus", grammarTopics);
+      socket.emit("grammarTopicsWithCorpus", { grammarTopics });
+    } catch (error) {
+      console.error("Error fetching grammarTopicsWithCorpus: ", error);
+      socket.emit("error", { message: "Failed to fetch grammarTopicsWithCorpus." });
+    }
+  });
 
-    socket.on("requestUserVocabularyTopics", async (data) => {
-      const { studyLanguage = "fr" } = data;
-      console.log("requestUserVocabularyTopics for:", studyLanguage);
-      try {
-        const vocabularyTopics = await databaseService.getUserVocabularyTopics(studyLanguage);
-        console.log("vocabularyTopics", vocabularyTopics);
-        // Send them back to the client
-        socket.emit("userVocabularyTopics", { vocabularyTopics });
-      } catch (error) {
-        console.error("Error fetching vocabulary topics:", error);
-        socket.emit("error", { message: "Failed to fetch vocabulary topics." });
-      }
-    });
-
+  socket.on("requestVocabularyTopicsWithCorpus", async (data) => {
+    const { studyLanguage = "fr" } = data;
+    const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
+    try {
+      const vocabularyTopics = await databaseService.getVocabularyTopicsWithUserCorpus(userId, studyLanguage);
+      console.log("vocabularyTopicsWithCorpus", vocabularyTopics);
+      socket.emit("vocabularyTopicsWithCorpus", { vocabularyTopics });
+    } catch (error) {
+      console.error("Error fetching vocabularyTopicsWithCorpus: ", error);
+      socket.emit("error", { message: "Failed to fetch vocabularyTopicsWithCorpus." });
+    }
+  });
 
 
   //   user_corpus example items:

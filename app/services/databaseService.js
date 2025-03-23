@@ -302,215 +302,253 @@ const createUserTopics = async (userId, studyLanguage, topic_id, topic_type) => 
 //     return results;
 // }
 
+const getGrammarTopicsWithUserCorpus = async (
+  user_id,
+  study_language,
+  { cefr_level, grammar_topic_id, grammar_subtopic, corpus_id } = {}
+) => {
+  console.log("getGrammarTopicsWithUserCorpus", user_id, study_language, {
+    cefr_level,
+    grammar_topic_id,
+    grammar_subtopic,
+    corpus_id,
+  });
 
-  const getGrammarTopicsWithUserCorpus = async (user_id, study_language) => {
-    console.log("getGrammarTopicsWithUserCorpus", user_id, study_language);
-    const pipeline = [
-      { $match: { study_language } },
-      {
-        $lookup: {
-          from: "user_grammar_topics",
-          let: { grammarTopicId: "$_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: ["$grammar_topic_id", "$$grammarTopicId"] },
-                user_id: new ObjectId(user_id),
-                study_language,
-              },
+  // Base match for study_language (always required)
+  const initialMatch = { study_language };
+
+  // Add optional filters to initial match
+  if (cefr_level) initialMatch.cefr_level = cefr_level;
+  if (grammar_topic_id) initialMatch._id = new ObjectId(grammar_topic_id);
+  if (grammar_subtopic) initialMatch.grammar_subtopic = grammar_subtopic;
+
+  const pipeline = [
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "user_grammar_topics",
+        let: { grammarTopicId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ["$grammar_topic_id", "$$grammarTopicId"] },
+              user_id: new ObjectId(user_id),
+              study_language,
             },
-          ],
-          as: "userGrammarData",
-        },
+          },
+        ],
+        as: "userGrammarData",
       },
-      { $unwind: { path: "$userGrammarData", preserveNullAndEmptyArrays: true } },
-      {
-        $lookup: {
-          from: "user_corpus",
-          let: { grammarTopicId: "$_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $in: [
-                    "$$grammarTopicId",
-                    {
-                      $map: {
-                        input: "$grammar_topics",
-                        as: "g",
-                        in: "$$g.grammar_topic_id",
-                      },
+    },
+    { $unwind: { path: "$userGrammarData", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "user_corpus",
+        let: { grammarTopicId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $in: [
+                  "$$grammarTopicId",
+                  {
+                    $map: {
+                      input: "$grammar_topics",
+                      as: "g",
+                      in: "$$g.grammar_topic_id",
                     },
-                  ],
-                },
-                user_id: new ObjectId(user_id),
-                study_language,
+                  },
+                ],
               },
+              user_id: new ObjectId(user_id),
+              study_language,
+              ...(corpus_id ? { corpus_id: new ObjectId(corpus_id) } : {}), // Filter by corpus_id if provided
             },
-            {
-              $lookup: {
-                from: "corpus",
-                localField: "corpus_id",
-                foreignField: "_id",
-                as: "corpusData",
-              },
+          },
+          {
+            $lookup: {
+              from: "corpus",
+              localField: "corpus_id",
+              foreignField: "_id",
+              as: "corpusData",
             },
-            { $unwind: { path: "$corpusData", preserveNullAndEmptyArrays: true } },
-          ],
-          as: "userCorpusData",
-        },
+          },
+          { $unwind: { path: "$corpusData", preserveNullAndEmptyArrays: true } },
+        ],
+        as: "userCorpusData",
       },
-      {
-        $project: {
-          _id: 1,
-          study_language: 1,
-          cefr_level: 1,
-          cefr_sublevel: 1,
-          grammar_topic: 1,
-          grammar_subtopic: 1,
-          userCorpusData: {
-            $map: {
-              input: "$userCorpusData",
-              as: "uc",
-              in: {
-                corpus_id: "$$uc.corpus_id",
-                topic_name: {
-                  $arrayElemAt: [
-                    "$$uc.grammar_topics.topic_name",
-                    {
-                      $indexOfArray: [
-                        "$$uc.grammar_topics.grammar_topic_id",
-                        "$$uc._id",
-                      ],
-                    },
-                  ],
-                },
-                content: "$$uc.corpusData.content",
-                translations: "$$uc.corpusData.translations",
+    },
+    {
+      $project: {
+        _id: 1,
+        study_language: 1,
+        cefr_level: 1,
+        cefr_sublevel: 1,
+        grammar_topic: 1,
+        grammar_subtopic: 1,
+        userCorpusData: {
+          $map: {
+            input: "$userCorpusData",
+            as: "uc",
+            in: {
+              corpus_id: "$$uc.corpus_id",
+              topic_name: {
+                $arrayElemAt: [
+                  "$$uc.grammar_topics.topic_name",
+                  {
+                    $indexOfArray: [
+                      "$$uc.grammar_topics.grammar_topic_id",
+                      "$$uc._id",
+                    ],
+                  },
+                ],
               },
+              content: "$$uc.corpusData.content",
+              translations: "$$uc.corpusData.translations",
             },
           },
         },
       },
-    ];
-  
-    const results = await GrammarTopic.aggregate(pipeline);
-    console.log(results);
-    return results.map((item) => ({
-      ...item,
-      corpusData: item.userCorpusData.map((uc) => ({
-        _id: uc.corpus_id,
-        study_language,
-        content: uc.content,
-        translations: uc.translations,
-        topic_name: uc.topic_name, // Keep topic_name for subtopic parsing
-      })),
-    }));
-  };
-  
-  // Fetch vocabulary topics with user-specific corpus data
-  const getVocabularyTopicsWithUserCorpus = async (user_id, study_language) => {
-    const pipeline = [
-      { $match: { study_language } },
-      {
-        $lookup: {
-          from: "user_vocabulary_topics",
-          let: { vocabularyTopicId: "$_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: ["$vocabulary_topic_id", "$$vocabularyTopicId"] },
-                user_id: new ObjectId(user_id),
-                study_language,
-              },
+    },
+  ];
+
+  const results = await GrammarTopic.aggregate(pipeline);
+  console.log("Grammar results:", JSON.stringify(results, null, 2));
+  return results.map((item) => ({
+    ...item,
+    corpusData: item.userCorpusData.map((uc) => ({
+      _id: uc.corpus_id,
+      study_language,
+      content: uc.content,
+      translations: uc.translations,
+      topic_name: uc.topic_name,
+    })),
+  }));
+};
+
+const getVocabularyTopicsWithUserCorpus = async (
+  user_id,
+  study_language,
+  { cefr_level, vocabulary_topic_id, vocabulary_subtopic, corpus_id } = {}
+) => {
+  console.log("getVocabularyTopicsWithUserCorpus", user_id, study_language, {
+    cefr_level,
+    vocabulary_topic_id,
+    vocabulary_subtopic,
+    corpus_id,
+  });
+
+  // Base match for study_language (always required)
+  const initialMatch = { study_language };
+
+  // Add optional filters to initial match
+  if (cefr_level) initialMatch.cefr_level = cefr_level;
+  if (vocabulary_topic_id) initialMatch._id = new ObjectId(vocabulary_topic_id);
+  if (vocabulary_subtopic) initialMatch.vocabulary_subtopic = vocabulary_subtopic;
+
+  const pipeline = [
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "user_vocabulary_topics",
+        let: { vocabularyTopicId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ["$vocabulary_topic_id", "$$vocabularyTopicId"] },
+              user_id: new ObjectId(user_id),
+              study_language,
             },
-          ],
-          as: "userVocabularyData",
-        },
+          },
+        ],
+        as: "userVocabularyData",
       },
-      { $unwind: { path: "$userVocabularyData", preserveNullAndEmptyArrays: true } },
-      {
-        $lookup: {
-          from: "user_corpus",
-          let: { vocabularyTopicId: "$_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $in: [
-                    "$$vocabularyTopicId",
-                    {
-                      $map: {
-                        input: "$vocabulary_topics",
-                        as: "v",
-                        in: "$$v.vocabulary_topic_id",
-                      },
+    },
+    { $unwind: { path: "$userVocabularyData", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "user_corpus",
+        let: { vocabularyTopicId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $in: [
+                  "$$vocabularyTopicId",
+                  {
+                    $map: {
+                      input: "$vocabulary_topics",
+                      as: "v",
+                      in: "$$v.vocabulary_topic_id",
                     },
-                  ],
-                },
-                user_id: new ObjectId(user_id),
-                study_language,
+                  },
+                ],
               },
+              user_id: new ObjectId(user_id),
+              study_language,
+              ...(corpus_id ? { corpus_id: new ObjectId(corpus_id) } : {}), // Filter by corpus_id if provided
             },
-            {
-              $lookup: {
-                from: "corpus",
-                localField: "corpus_id",
-                foreignField: "_id",
-                as: "corpusData",
-              },
+          },
+          {
+            $lookup: {
+              from: "corpus",
+              localField: "corpus_id",
+              foreignField: "_id",
+              as: "corpusData",
             },
-            { $unwind: { path: "$corpusData", preserveNullAndEmptyArrays: true } },
-          ],
-          as: "userCorpusData",
-        },
+          },
+          { $unwind: { path: "$corpusData", preserveNullAndEmptyArrays: true } },
+        ],
+        as: "userCorpusData",
       },
-      {
-        $project: {
-          _id: 1,
-          study_language: 1,
-          cefr_level: 1,
-          cefr_sublevel: 1,
-          vocabulary_topic: 1,
-          vocabulary_subtopic: 1,
-          userCorpusData: {
-            $map: {
-              input: "$userCorpusData",
-              as: "uc",
-              in: {
-                corpus_id: "$$uc.corpus_id",
-                topic_name: {
-                  $arrayElemAt: [
-                    "$$uc.vocabulary_topics.topic_name",
-                    {
-                      $indexOfArray: [
-                        "$$uc.vocabulary_topics.vocabulary_topic_id",
-                        "$$uc._id",
-                      ],
-                    },
-                  ],
-                },
-                content: "$$uc.corpusData.content",
-                translations: "$$uc.corpusData.translations",
+    },
+    {
+      $project: {
+        _id: 1,
+        study_language: 1,
+        cefr_level: 1,
+        cefr_sublevel: 1,
+        vocabulary_topic: 1,
+        vocabulary_subtopic: 1,
+        userCorpusData: {
+          $map: {
+            input: "$userCorpusData",
+            as: "uc",
+            in: {
+              corpus_id: "$$uc.corpus_id",
+              topic_name: {
+                $arrayElemAt: [
+                  "$$uc.vocabulary_topics.topic_name",
+                  {
+                    $indexOfArray: [
+                      "$$uc.vocabulary_topics.vocabulary_topic_id",
+                      "$$uc._id",
+                    ],
+                  },
+                ],
               },
+              content: "$$uc.corpusData.content",
+              translations: "$$uc.corpusData.translations",
             },
           },
         },
       },
-    ];
-  
-    const results = await VocabularyTopic.aggregate(pipeline);
-    return results.map((item) => ({
-      ...item,
-      corpusData: item.userCorpusData.map((uc) => ({
-        _id: uc.corpus_id,
-        study_language,
-        content: uc.content,
-        translations: uc.translations,
-        topic_name: uc.topic_name, // Keep topic_name for subtopic parsing
-      })),
-    }));
-  };
+    },
+  ];
+
+  const results = await VocabularyTopic.aggregate(pipeline);
+  console.log("Vocabulary results:", JSON.stringify(results, null, 2));
+  return results.map((item) => ({
+    ...item,
+    corpusData: item.userCorpusData.map((uc) => ({
+      _id: uc.corpus_id,
+      study_language,
+      content: uc.content,
+      translations: uc.translations,
+      topic_name: uc.topic_name,
+    })),
+  }));
+};
 
 const getUserCorpusWithProgress = async (user_id, study_language, contentType) => {
     const userCorpusMatch = {
@@ -619,38 +657,43 @@ const checkVocabularyInCorpus = async (study_language, vocabulary_item, context_
 }
 
 const addTranslationToCorpus = async (corpus_item, contentItem) => {
-    const query = { _id: corpus_item._id }
-    // translations: {ui_language: {content_id: content_id, text: text, audio_url: audio_url, image_url: image_url}}
-    const update = { 
-        $set: { 
-            [`translations.${contentItem.study_language}`]: { 
-                content_id: contentItem._id, 
-                text: contentItem.text, 
-                audio_url: contentItem.audio_url, 
-                image_url: contentItem.image_url
-            }
-        }
-    }
-    return await Corpus.findOneAndUpdate(query, update).lean();
-}
-const createCorpusItem = async (vocabulary_item, contentsItem, contentsTranslationItem) => {
-    const newCorpusItem = new Corpus({
-        study_language: contentsItem.study_language,
-        content: { 
-            content_id: contentsItem._id,
-            text: vocabulary_item, 
-            audio_url: contentsItem.audio_url,
-            image_url: contentsItem.image_url
-        },
-        translations: { [contentsTranslationItem.study_language]: {
-            content_id: contentsTranslationItem._id, 
-            text: contentsTranslationItem.text, 
-            audio_url: contentsTranslationItem.audio_url, 
-            image_url: contentsTranslationItem.image_url
-        } },
-    })
-    return await newCorpusItem.save();
-}
+  const query = { _id: corpus_item._id };
+  const update = {
+    $set: {
+      [`translations.${contentItem.study_language}`]: {
+        content_id: contentItem._id,
+        text: contentItem.text,
+        audio_url: contentItem.audio_url,
+        image_url: contentItem.image_url,
+      },
+    },
+  };
+  return await Corpus.findOneAndUpdate(query, update).lean();
+};
+
+const createCorpusItem = async (vocabulary_item, contentsItem, contentsTranslationItem, type) => {
+  const newCorpusItem = new Corpus({
+    study_language: contentsItem.study_language,
+    content: {
+      content_id: contentsItem._id,
+      text: vocabulary_item,
+      audio_url: contentsItem.audio_url,
+      image_url: contentsItem.image_url,
+    },
+    translations: {
+      [contentsTranslationItem.study_language]: {
+        content_id: contentsTranslationItem._id,
+        text: contentsTranslationItem.text,
+        audio_url: contentsTranslationItem.audio_url,
+        image_url: contentsTranslationItem.image_url,
+      },
+    },
+    context: {
+      type: type, // Set the type ("word", "conjugation", "sentence")
+    },
+  });
+  return await newCorpusItem.save();
+};
 
 const checkVocabularyInContents = async (study_language, vocabulary_item, context_translation) => {
     const query = { study_language: study_language, text: vocabulary_item}
