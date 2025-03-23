@@ -61,7 +61,7 @@ Here is the user's performance data:
   const exerciseSchema = z.object({
     exercises: z.array(
       z.object({
-        user_corpus_id: z.string(),
+        user_corpus_id: z.number(),
         difficulty: z.enum(["easy", "intermediate", "advanced"]),
         task: z.string(),
         from: z.enum(["foreign", "native"]),
@@ -86,3 +86,4 @@ Here is the user's performance data:
 };
 
 export default generateSentenceExercises;
+

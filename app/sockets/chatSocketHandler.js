@@ -271,7 +271,7 @@ socket.on("requestExercisesNew", async (data) => {
       user_id
     });
 
-    console.log("Generated exercises:", generatedExercises);
+    console.log("Generated exercises:", JSON.stringify(generatedExercises, null, 2));
 
     // Save exercises to database
     const savedExercises = [];
@@ -290,7 +290,7 @@ socket.on("requestExercisesNew", async (data) => {
       });
       const savedDoc = await newExercise.save();
       savedExercises.push(savedDoc);
-      console.log("newExercise:", newExercise);
+      console.log("newExercise:", JSON.stringify(newExercise, null, 2));
     }
    
 
@@ -653,16 +653,38 @@ socket.on("requestExercisesNew", async (data) => {
     });
 
     socket.on("getUserCorpusWithProgress", async (data) => {
-      const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO FIX ID ISSUE !!!!!!
+      const userId = new ObjectId("67c18da57d302b546db8be69");
       const studyLanguage = data.studyLanguage || "fr";
-      const contentType = data.contentType; // "grammar" or "vocabulary"
-
+      const contentType = data.contentType;
+    
       try {
         const UserCorpusWithProgress = await databaseService.getUserCorpusWithProgress(userId, studyLanguage, contentType);
+        
+        // Add base64 audio to each item
+        const exerciseBuilder = new ExerciseBuilderNew("en", studyLanguage, { user_id: userId });
+        for (const item of UserCorpusWithProgress) {
+          if (item.corpusData?.content?.audio_url) {
+
+            // item.corpusData.content.audio_base64 = "dummy"; 
+            item.corpusData.content.audio_base64 = await exerciseBuilder.fetchAudioAsBase64(item.corpusData.content.audio_url);
+          }
+          if (item.corpusData?.translations) {
+            for (const langCode in item.corpusData.translations) {
+              if (item.corpusData.translations[langCode].audio_url) {
+
+                // item.corpusData.translations[langCode].audio_base64 = "dummy";
+                item.corpusData.translations[langCode].audio_base64 = await exerciseBuilder.fetchAudioAsBase64(
+                item.corpusData.translations[langCode].audio_url
+                );
+              }
+            }
+          }
+        }
+    
         console.log("getUserCorpusWithProgress", JSON.stringify(UserCorpusWithProgress, null, 2));
         socket.emit("UserCorpusWithProgress", { UserCorpusWithProgress });
       } catch (error) {
-        console.error("Error fetching UserCorpusWithProgress :", error);
+        console.error("Error fetching UserCorpusWithProgress:", error);
         socket.emit("error", { message: "Failed to fetch UserCorpusWithProgress." });
       }
     });

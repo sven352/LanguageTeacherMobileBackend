@@ -762,7 +762,7 @@ class ExerciseBuilder {
       inputModality,
       outputModality,
       question: questionItems,
-      session
+      exercise_session_id: session_id,
     }];
   }
 
