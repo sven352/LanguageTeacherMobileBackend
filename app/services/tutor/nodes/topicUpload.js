@@ -67,69 +67,99 @@ const generateTranslation = async (studyLanguage, uiLanguage, vocabularyItem, id
 }
 
 const checkContents = async (studyLanguage, vocabularyItem, identifierTranslation) => {
-  // check if vocabulary item is in contents
-  const contentItem = await databaseService.checkVocabularyInContents(studyLanguage, vocabularyItem, identifierTranslation)
+  const contentItem = await databaseService.checkVocabularyInContents(
+    studyLanguage,
+    vocabularyItem,
+    identifierTranslation
+  );
   if (contentItem) {
-    console.log("contentItem found", contentItem.text, studyLanguage)
-    return contentItem
+    console.log("contentItem found", contentItem.text, studyLanguage);
+    return contentItem;
   } else {
-    // TODO heteronyms
-    // generate audio (https://arxiv.org/pdf/2409.08554)
-    // https://github.com/open-dict-data/ipa-dict
-    // https://github.com/Kyubyong/pron_dictionaries
-    const audio_url = await synthesizeAndStoreAudio(studyLanguage, vocabularyItem)
-    // write to content collection
-    const contentItem = await databaseService.uploadContent(studyLanguage, vocabularyItem, identifierTranslation, audio_url)
-    console.log("contentItem created with audio", contentItem.text, studyLanguage)
-    return contentItem
+    const audio_url = await synthesizeAndStoreAudio(studyLanguage, vocabularyItem);
+    const contentItem = await databaseService.uploadContent(
+      studyLanguage,
+      vocabularyItem,
+      identifierTranslation,
+      audio_url
+    );
+    console.log("contentItem created with audio", contentItem.text, studyLanguage);
+    return contentItem;
   }
-}
+};
 
-const generateTranslationAndCheckContents = async (studyLanguage, uiLanguage, vocabularyItem, identifierTranslation, isSentence) => {
-  if (isSentence) { // for sentences directly check contents (no identifier translation needed/available)
-    const newTranslation = await generateTranslation(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation) // generate translation
-    const contentItem = await checkContents(uiLanguage, newTranslation, identifierTranslation) // add to contents if not already there
-    return contentItem
+const generateTranslationAndCheckContents = async (
+  studyLanguage,
+  uiLanguage,
+  vocabularyItem,
+  identifierTranslation,
+  isSentence
+) => {
+  if (isSentence) {
+    const newTranslation = await generateTranslation(
+      studyLanguage,
+      uiLanguage,
+      vocabularyItem,
+      identifierTranslation
+    );
+    const contentItem = await checkContents(uiLanguage, newTranslation, identifierTranslation);
+    return contentItem;
   }
-  // words and conjugations
-  const englishAccents = ["us", "gb"]
-  let newTranslation
-  if (uiLanguage === "de") { // if ui language is German, an english identifier translation must be used
-    newTranslation = identifierTranslation
-    identifierTranslation = englishAccents.includes(studyLanguage) ? vocabularyItem : await generateTranslation(studyLanguage, "us", vocabularyItem, identifierTranslation)
-  } else if (studyLanguage === "de") { // if study language is german, the vocabularyItem itself can be used as identifier translation
-    newTranslation = englishAccents.includes(uiLanguage) ? identifierTranslation : await generateTranslation(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation)
-    identifierTranslation = vocabularyItem
+  const englishAccents = ["us", "gb"];
+  let newTranslation;
+  if (uiLanguage === "de") {
+    newTranslation = identifierTranslation;
+    identifierTranslation = englishAccents.includes(studyLanguage)
+      ? vocabularyItem
+      : await generateTranslation(studyLanguage, "us", vocabularyItem, identifierTranslation);
+  } else if (studyLanguage === "de") {
+    newTranslation = englishAccents.includes(uiLanguage)
+      ? identifierTranslation
+      : await generateTranslation(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation);
+    identifierTranslation = vocabularyItem;
   } else {
-    newTranslation = await generateTranslation(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation)
-  }      
-  const contentItem = await checkContents(uiLanguage, newTranslation, identifierTranslation)
-  return contentItem
-}  
+    newTranslation = await generateTranslation(
+      studyLanguage,
+      uiLanguage,
+      vocabularyItem,
+      identifierTranslation
+    );
+  }
+  const contentItem = await checkContents(uiLanguage, newTranslation, identifierTranslation);
+  return contentItem;
+};
 
 
-const checkCorpus = async (studyLanguage,  uiLanguage, vocabularyObj) => {
-  // checks if vocabulary item is in corpus. If not, checks if it is in contents and adds it to corpus
+const checkCorpus = async (studyLanguage, uiLanguage, vocabularyObj) => {
+  const isSentence = vocabularyObj.type === "sentence";
+  const type = vocabularyObj.type; // "word", "conjugation", or "sentence"
+  console.log("checkCorpus type:", type);
+  let identifierTranslation = vocabularyObj.identifierTranslation;
+  let vocabularyItem = vocabularyObj.vocabularyItem;
 
-  const isSentence = vocabularyObj.type === "sentence"
-  let identifierTranslation = vocabularyObj.identifierTranslation // translation is used to uniquely identify the vocabulary item (avoid homonyms, heteronyms, etc.)
-  let vocabularyItem = vocabularyObj.vocabularyItem
-
-  // check if vocabulary item is in corpus
-  let corpusItem = await databaseService.checkVocabularyInCorpus(studyLanguage, vocabularyItem, identifierTranslation)
+  let corpusItem = await databaseService.checkVocabularyInCorpus(
+    studyLanguage,
+    vocabularyItem,
+    identifierTranslation
+  );
   if (corpusItem) {
-    console.log("corpusItem found", corpusItem.content.text, studyLanguage)
-    // TODO check if topic is set for corpus item (not needed/feasable ?)
-    // check if required translation is available
-    const hasTranslation = corpusItem.translations[uiLanguage] !== undefined
+    console.log("corpusItem found", corpusItem.content.text, studyLanguage);
+    const hasTranslation = corpusItem.translations[uiLanguage] !== undefined;
     if (hasTranslation) {
-      return corpusItem // --> corpus is up to date
-    } else { // translation is missing
-      // generate translation and check contents
-    const contentItem = await generateTranslationAndCheckContents(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation, isSentence)
-    corpusItem = await databaseService.addTranslationToCorpus(corpusItem, contentItem)
-    return corpusItem
-      // if study language is German, and ui language is English  
+      return corpusItem;
+    } else {
+      const contentItem = await generateTranslationAndCheckContents(
+        studyLanguage,
+        uiLanguage,
+        vocabularyItem,
+        identifierTranslation,
+        isSentence
+      );
+      corpusItem = await databaseService.addTranslationToCorpus(corpusItem, contentItem);
+      return corpusItem;
+    }
+
+          // if study language is German, and ui language is English  
       //      --> use identifierTranslation as translation
       //      --> use vocabularyItem as identifier when looking for translation in contents
 
@@ -157,27 +187,37 @@ const checkCorpus = async (studyLanguage,  uiLanguage, vocabularyObj) => {
       // if study language is Other, and ui language is Other
       //      --> translate identifierTranslation & vocabularyItem into Other
       //      --> use identifierTranslation as identifier when looking for translation in contents
-    }
-  } else { // vocabulary item is not in corpus
-    // check if vocabulary item is in content
-    const ContentsPromise = checkContents(studyLanguage, vocabularyItem, identifierTranslation)
-    const contentsTranslationItem = await generateTranslationAndCheckContents(studyLanguage, uiLanguage, vocabularyItem, identifierTranslation, isSentence)
-    const contentItem = await ContentsPromise
-    corpusItem = await databaseService.createCorpusItem(vocabularyItem, contentItem, contentsTranslationItem)
-    console.log("corpusItem created", corpusItem.content.text, studyLanguage)
-    return corpusItem
+
+  } else {
+    const ContentsPromise = checkContents(studyLanguage, vocabularyItem, identifierTranslation);
+    const contentsTranslationItem = await generateTranslationAndCheckContents(
+      studyLanguage,
+      uiLanguage,
+      vocabularyItem,
+      identifierTranslation,
+      isSentence
+    );
+    const contentItem = await ContentsPromise;
+    corpusItem = await databaseService.createCorpusItem(
+      vocabularyItem,
+      contentItem,
+      contentsTranslationItem,
+      type // Pass the type to save in context
+    );
+    console.log("corpusItem created", corpusItem.content.text, studyLanguage);
+    return corpusItem;
   }
-}
+};
+
+
 
 const topicUpload = async (state, config) => {
-   
-    const { selectedTopic, vocabulary } = state;
-    // mongodb id object
-    const userId = config.configurable.userId ??  new ObjectId() // TODO get from config
-    const uiLanguage = config.configurable.uiLanguage ?? 'de' // TODO get from config
-    const studyLanguage = config.configurable.studyLanguage ?? 'fr' // TODO get from config
-    const userGrammarLevel = config.configurable.userGrammarLevel ?? 'A0' // TODO get from config
-    const userVocabularyLevel = config.configurable.userVocabularyLevel ?? 'A0' // TODO get from config
+  const { selectedTopic, vocabulary } = state;
+  const userId = config.configurable.userId ?? new ObjectId(); // TODO get from config
+  const uiLanguage = config.configurable.uiLanguage ?? "de"; // TODO get from config
+  const studyLanguage = config.configurable.studyLanguage ?? "fr"; // TODO get from config
+  const userGrammarLevel = config.configurable.userGrammarLevel ?? "A0"; // TODO get from config
+  const userVocabularyLevel = config.configurable.userVocabularyLevel ?? "A0"; // TODO get from config
 
     // let allUiLanguages = ['de', 'fr', 'en', 'es', 'it', 'pt']
     // const translationLanguages = allUiLanguages.filter(language => language !== studyLanguage)
@@ -191,68 +231,62 @@ const topicUpload = async (state, config) => {
     //   "pt": "Portuguese",
     // }
 
-    const vocabularyWords = vocabulary.words.map(word => {
-      let wordArray = typeof word === 'string' ? [word, null] : word;
+    const vocabularyWords = vocabulary.words.map((word) => {
+      let wordArray = typeof word === "string" ? [word, null] : word;
       if (wordArray.length === 1) {
-        wordArray.push(null)
+        wordArray.push(null);
       }
       return {
         vocabularyItem: wordArray[0],
         identifierTranslation: wordArray[1] ?? null,
-        type: "word"
-      }
-    }
-    )
-    const vocabularyConjugations = vocabulary.conjugations.map(conjugation => {
-      let conjugationArray = typeof conjugation === 'string' ? [conjugation, null] : conjugation;
+        type: "word",
+      };
+    });
+    const vocabularyConjugations = vocabulary.conjugations.map((conjugation) => {
+      let conjugationArray = typeof conjugation === "string" ? [conjugation, null] : conjugation;
       if (conjugationArray.length === 1) {
-        conjugationArray.push(null)
+        conjugationArray.push(null);
       }
       return {
         vocabularyItem: conjugationArray[0],
         identifierTranslation: conjugationArray[1] ?? null,
-        type: "conjugation"
-      }
-    }
-    )
-    const vocabularyPhrases = vocabulary.phrases.map(phrase => {
-      let phraseArray = typeof phrase === 'string' ? [phrase, null] : phrase;
+        type: "conjugation",
+      };
+    });
+    const vocabularyPhrases = vocabulary.phrases.map((phrase) => {
+      let phraseArray = typeof phrase === "string" ? [phrase, null] : phrase;
       if (phraseArray.length === 1) {
-        phraseArray.push(null)
+        phraseArray.push(null);
       }
       return {
         vocabularyItem: phraseArray[0],
         identifierTranslation: phraseArray[1] ?? null,
-        type: "sentence"
-      }
-    }
-    )
-    const vocabularyObjs = [...vocabularyWords, ...vocabularyConjugations, ...vocabularyPhrases]
-
-
-    // Process each vocabulary item asynchronously using Promise.all
+        type: "sentence",
+      };
+    });
+    const vocabularyObjs = [...vocabularyWords, ...vocabularyConjugations, ...vocabularyPhrases];
+  
     const userCorpusItems = await Promise.all(
       vocabularyObjs.map(async (vocabularyObj) => {
-        // check or process the corpus item.
         const corpusItem = await checkCorpus(studyLanguage, uiLanguage, vocabularyObj);
-
-        // create or update the user corpus item
         const userCorpusItem = await databaseService.createOrUpdateUserCorpusItem(
           userId,
           corpusItem,
-          selectedTopic,
+          selectedTopic
         );
-        
         return userCorpusItem;
       })
-    );    
-
-    // update user_grammar_topics or user_vocabulary_topics table
-    const userTopic = await databaseService.createUserTopics(userId, studyLanguage, selectedTopic.topic_id, selectedTopic.topic_type)
-
-    // update module with useer corpus items
-    // const updatedModule = await databaseService.createModule(userId, studyLanguage, module, learning_path, userCorpusItems)
- }
+    );
+  
+    const userTopic = await databaseService.createUserTopics(
+      userId,
+      studyLanguage,
+      selectedTopic.topic_id,
+      selectedTopic.topic_type
+    );
+  
+    return { userCorpusItems, userTopic }; // Optional: return for testing/logging
+  };
   
 
 export default topicUpload;

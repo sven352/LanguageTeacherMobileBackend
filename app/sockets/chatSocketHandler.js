@@ -22,6 +22,8 @@ import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
 import { ObjectId } from "mongodb";
+import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
+import topicUpload from "../services/tutor/nodes/topicUpload.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
@@ -681,7 +683,7 @@ socket.on("requestExercisesNew", async (data) => {
           }
         }
     
-        console.log("getUserCorpusWithProgress", JSON.stringify(UserCorpusWithProgress, null, 2));
+        // console.log("getUserCorpusWithProgress", JSON.stringify(UserCorpusWithProgress, null, 2));
         socket.emit("UserCorpusWithProgress", { UserCorpusWithProgress });
       } catch (error) {
         console.error("Error fetching UserCorpusWithProgress:", error);
@@ -695,7 +697,7 @@ socket.on("requestExercisesNew", async (data) => {
     const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
     try {
       const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(userId, studyLanguage);
-      console.log("grammarTopicsWithCorpus", grammarTopics);
+      // console.log("grammarTopicsWithCorpus", grammarTopics);
       socket.emit("grammarTopicsWithCorpus", { grammarTopics });
     } catch (error) {
       console.error("Error fetching grammarTopicsWithCorpus: ", error);
@@ -708,13 +710,77 @@ socket.on("requestExercisesNew", async (data) => {
     const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
     try {
       const vocabularyTopics = await databaseService.getVocabularyTopicsWithUserCorpus(userId, studyLanguage);
-      console.log("vocabularyTopicsWithCorpus", vocabularyTopics);
+      // console.log("vocabularyTopicsWithCorpus", vocabularyTopics);
       socket.emit("vocabularyTopicsWithCorpus", { vocabularyTopics });
     } catch (error) {
       console.error("Error fetching vocabularyTopicsWithCorpus: ", error);
       socket.emit("error", { message: "Failed to fetch vocabularyTopicsWithCorpus." });
     }
   });
+
+
+  
+    socket.on("generateCEFRItems", async (data) => {
+      const { topics, studyLanguage, uiLanguage, userId } = data;
+      try {
+        for (const selectedTopic of topics) {
+          const generated = await vocabularyGeneration(
+            { selectedTopic },
+            { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+          );
+          await topicUpload(
+            { selectedTopic, vocabulary: generated.vocabulary },
+            { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
+          );
+        }
+        socket.emit("generationComplete", { message: `Generated items for CEFR level with ${topics.length} topics` });
+      } catch (error) {
+        console.error("Error generating CEFR items:", error);
+        socket.emit("error", { message: "Failed to generate CEFR items." });
+      }
+    });
+  
+    socket.on("generateTopicItems", async (data) => {
+      const { topics, studyLanguage, uiLanguage, userId } = data;
+      try {
+        for (const selectedTopic of topics) {
+          const generated = await vocabularyGeneration(
+            { selectedTopic },
+            { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+          );
+          await topicUpload(
+            { selectedTopic, vocabulary: generated.vocabulary },
+            { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
+          );
+        }
+        socket.emit("generationComplete", { message: `Generated items for topic with ${topics.length} subtopics` });
+      } catch (error) {
+        console.error("Error generating topic items:", error);
+        socket.emit("error", { message: "Failed to generate topic items." });
+      }
+    });
+  
+    socket.on("generateSubtopicItems", async (data) => {
+      const { topic, studyLanguage, uiLanguage, userId } = data;
+      try {
+        const selectedTopic = topic; // Single topic object
+        const generated = await vocabularyGeneration(
+          { selectedTopic },
+          { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+        );
+        await topicUpload(
+          { selectedTopic, vocabulary: generated.vocabulary },
+          { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
+        );
+        socket.emit("generationComplete", { message: `Generated items for subtopic ${selectedTopic.topic_name}` });
+      } catch (error) {
+        console.error("Error generating subtopic items:", error);
+        socket.emit("error", { message: "Failed to generate subtopic items." });
+      }
+    });
+  
+    // ... (other handlers unchanged)
+
 
 
   //   user_corpus example items:

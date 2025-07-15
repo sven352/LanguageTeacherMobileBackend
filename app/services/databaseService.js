@@ -413,7 +413,7 @@ const getGrammarTopicsWithUserCorpus = async (
   ];
 
   const results = await GrammarTopic.aggregate(pipeline);
-  console.log("Grammar results:", JSON.stringify(results, null, 2));
+  // console.log("Grammar results:", JSON.stringify(results, null, 2));
   return results.map((item) => ({
     ...item,
     corpusData: item.userCorpusData.map((uc) => ({
@@ -537,7 +537,7 @@ const getVocabularyTopicsWithUserCorpus = async (
   ];
 
   const results = await VocabularyTopic.aggregate(pipeline);
-  console.log("Vocabulary results:", JSON.stringify(results, null, 2));
+  // console.log("Vocabulary results:", JSON.stringify(results, null, 2));
   return results.map((item) => ({
     ...item,
     corpusData: item.userCorpusData.map((uc) => ({
