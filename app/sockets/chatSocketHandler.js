@@ -608,6 +608,13 @@ socket.on("requestExercisesNew", async (data) => {
   });
 
 
+
+
+
+
+
+
+
     // Example: GET /api/grammar?studyLanguage=fr
   // 1. Grammar Topics
   socket.on("requestGrammarTopics", async (data) => {
@@ -778,6 +785,60 @@ socket.on("requestExercisesNew", async (data) => {
         socket.emit("error", { message: "Failed to generate subtopic items." });
       }
     });
+
+    socket.on("deleteSelectedItems", async (data) => {
+    const {
+      studyLanguage = "fr",
+      contentType,              // "grammar" | "vocabulary"
+      uiLanguage = "de",        // unused but kept for parity
+      userId,
+      cefr_levels = [],         // array of CEFR level strings
+      topics = [],              // [{topic_type, topic_id, topic_name, cefr_level?}, ...]
+      corpus_ids = [],          // corpus ObjectId strings
+    } = data;
+
+    console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
+
+    try {
+      await databaseService.deleteSelectedUserItems({
+        userId,
+        studyLanguage,
+        contentType,
+        cefr_levels,
+        topics,
+        corpus_ids,
+      });
+
+      socket.emit("deletionComplete", {
+        message: `Deleted selection: ${[
+          cefr_levels.length && `${cefr_levels.length} CEFR`,
+          topics.length && `${topics.length} topics`,
+          corpus_ids.length && `${corpus_ids.length} corpus`,
+        ]
+          .filter(Boolean)
+          .join(", ")}`,
+      });
+
+      // Refresh client data after deletion so UI updates
+      if (contentType === "grammar") {
+        const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(
+          new ObjectId(userId),
+          studyLanguage
+        );
+        socket.emit("grammarTopicsWithCorpus", { grammarTopics });
+      } else {
+        const vocabularyTopics = await databaseService.getVocabularyTopicsWithUserCorpus(
+          new ObjectId(userId),
+          studyLanguage
+        );
+        socket.emit("vocabularyTopicsWithCorpus", { vocabularyTopics });
+      }
+    } catch (error) {
+      console.error("Error deleting selected items:", error);
+      socket.emit("error", { message: "Failed to delete selected items." });
+    }
+  });
+
   
     // ... (other handlers unchanged)
 

@@ -798,6 +798,128 @@ const createModule = async (userId, studyLanguage, module, learningPath, userCor
     return await newModule.save();
 }
 
+
+const deleteUserTopicsByIds = async (userId, studyLanguage, topicIds = [], topic_type) => {
+  if (!topicIds.length) return;
+
+  if (topic_type === "grammar") {
+    await UserGrammarTopic.deleteMany({
+      user_id: new ObjectId(userId),
+      study_language: studyLanguage,
+      grammar_topic_id: { $in: topicIds.map((id) => new ObjectId(id)) },
+    });
+
+    // Pull references from UserCorpus. If grammar_topics becomes empty, optionally delete doc.
+    await UserCorpus.updateMany(
+      {
+        user_id: new ObjectId(userId),
+        study_language: studyLanguage,
+        "grammar_topics.grammar_topic_id": { $in: topicIds.map((id) => new ObjectId(id)) },
+      },
+      {
+        $pull: {
+          grammar_topics: {
+            grammar_topic_id: { $in: topicIds.map((id) => new ObjectId(id)) },
+          },
+        },
+      }
+    );
+
+  } else if (topic_type === "vocabulary") {
+    await UserVocabularyTopic.deleteMany({
+      user_id: new ObjectId(userId),
+      study_language: studyLanguage,
+      vocabulary_topic_id: { $in: topicIds.map((id) => new ObjectId(id)) },
+    });
+
+    await UserCorpus.updateMany(
+      {
+        user_id: new ObjectId(userId),
+        study_language: studyLanguage,
+        "vocabulary_topics.vocabulary_topic_id": { $in: topicIds.map((id) => new ObjectId(id)) },
+      },
+      {
+        $pull: {
+          vocabulary_topics: {
+            vocabulary_topic_id: { $in: topicIds.map((id) => new ObjectId(id)) },
+          },
+        },
+      }
+    );
+  }
+
+  // Clean up orphaned user_corpus docs (no grammar_topics & no vocabulary_topics)
+  await UserCorpus.deleteMany({
+    user_id: new ObjectId(userId),
+    study_language: studyLanguage,
+    $expr: {
+      $and: [
+        { $eq: [{ $size: { $ifNull: ["$grammar_topics", []] } }, 0] },
+        { $eq: [{ $size: { $ifNull: ["$vocabulary_topics", []] } }, 0] },
+      ],
+    },
+  });
+};
+
+/**
+ * remove user corpus rows entirely (unlink user from corpora)
+ */
+const deleteUserCorpusRows = async (userId, studyLanguage, corpusIds = []) => {
+  if (!corpusIds.length) return;
+
+  await UserCorpus.deleteMany({
+    user_id: new ObjectId(userId),
+    study_language: studyLanguage,
+    corpus_id: { $in: corpusIds.map((id) => new ObjectId(id)) },
+  });
+};
+
+  /**
+   * High-level deletion that understands CEFR levels and topics.
+   * data: { userId, studyLanguage, contentType, cefr_levels, topics, corpus_ids }
+   */
+  const deleteSelectedUserItems = async ({
+    userId,
+    studyLanguage,
+    contentType,
+    cefr_levels = [],
+    topics = [],
+    corpus_ids = [],
+  }) => {
+    const uid = new ObjectId(userId);
+
+    // Expand CEFR -> topic ids (according to contentType)
+    let cefrTopicIds = [];
+    if (cefr_levels.length) {
+      if (contentType === "grammar") {
+        const topicDocs = await GrammarTopic.find({
+          study_language: studyLanguage,
+          cefr_level: { $in: cefr_levels },
+        }).select("_id");
+        cefrTopicIds = topicDocs.map((d) => d._id.toString());
+      } else {
+        const topicDocs = await VocabularyTopic.find({
+          study_language: studyLanguage,
+          cefr_level: { $in: cefr_levels },
+        }).select("_id");
+        cefrTopicIds = topicDocs.map((d) => d._id.toString());
+      }
+    }
+
+    // Collect explicit topic ids from payload
+    const explicitTopicIds = topics.map((t) => t.topic_id);
+
+    // Merge & dedupe
+    const topicIdsSet = new Set([...cefrTopicIds, ...explicitTopicIds]);
+    const topicIds = [...topicIdsSet];
+
+    // Delete topic associations
+    await deleteUserTopicsByIds(uid, studyLanguage, topicIds, contentType);
+
+    // Delete corpus rows (user links)
+    await deleteUserCorpusRows(uid, studyLanguage, corpus_ids);
+  };
+
 export default {
     getGrammarTopics,
     getGrammarTopicById,
@@ -820,8 +942,9 @@ export default {
     createOrUpdateUserCorpusItem,
     createModule,
     createUserTopics,
-    getGrammarTopicsWithUserCorpus, // New export
-    getVocabularyTopicsWithUserCorpus, // New export
+    getGrammarTopicsWithUserCorpus, 
+    getVocabularyTopicsWithUserCorpus, 
+    deleteSelectedUserItems
   };
 
 
