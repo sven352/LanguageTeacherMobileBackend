@@ -3,33 +3,25 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { RunnableSequence } from "@langchain/core/runnables";
 import { StructuredOutputParser } from "langchain/output_parsers";
 import { ObjectId } from "mongodb";
-
-
-// import { Buffer } from "buffer";
-// import SpeechService from "../../services/speechService.js";
-// import { uploadAudioToBlob } from "../../services/audioService.js";
 import synthesizeAndStoreAudio from "../../audioService.js";
-
 import jsonLlm from "../model.js";
 import databaseService from "../../databaseService.js";
 
 const generateTranslation = async (studyLanguage, uiLanguage, vocabularyItem, identifierTranslation) => {
-  // generate translation using llm
   const SYSTEM_TEMPLATE = `You are an expert translator.
   Translate the following vocabulary item into {uiLanguage}:
   {vocabularyItemText}
 
   Format your response in json format with the following keys:
   - translation (string): the translation of the vocabulary item in {uiLanguage}
-  `
+  `;
 
   const parser = StructuredOutputParser.fromZodSchema(
     z.object({
       translation: z.string(),
-    }))
-  const promptTemplate = ChatPromptTemplate.fromMessages([
-    ["system", SYSTEM_TEMPLATE], // system message
-  ])
+    })
+  );
+  const promptTemplate = ChatPromptTemplate.fromMessages([["system", SYSTEM_TEMPLATE]]);
 
   const chain = RunnableSequence.from([
     {
@@ -37,34 +29,33 @@ const generateTranslation = async (studyLanguage, uiLanguage, vocabularyItem, id
       vocabularyItemText: (i) => i.vocabularyItemText,
     },
     promptTemplate,
-    jsonLlm,    
-    parser
-  ])
-    const accentCodeToLanguageText = {
-      "de": "German",
-      "fr": "French",
-      "us": "English",
-      "gb": "English",
-      "es": "Spanish",
-      "it": "Italian",
-      "pt": "Portuguese",
-    }
+    jsonLlm,
+    parser,
+  ]);
 
-  const contextLanguage = studyLanguage === "de" ? "us" : "de"
-  //{studyLanguage}: {vocabularyItem} ({contextLanguage}: {contextTranslation})
-  let vocabularyItemText = `${accentCodeToLanguageText[studyLanguage]}: ${vocabularyItem}`
+  const accentCodeToLanguageText = {
+    "de": "German",
+    "fr": "French",
+    "us": "English",
+    "gb": "English",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+  };
+
+  const contextLanguage = studyLanguage === "de" ? "us" : "de";
+  let vocabularyItemText = `${accentCodeToLanguageText[studyLanguage]}: ${vocabularyItem}`;
   if (identifierTranslation) {
-    vocabularyItemText += ` (${accentCodeToLanguageText[contextLanguage]}: ${identifierTranslation})`
+    vocabularyItemText += ` (${accentCodeToLanguageText[contextLanguage]}: ${identifierTranslation})`;
   }
 
   const response = await chain.invoke({
-      uiLanguage: accentCodeToLanguageText[uiLanguage],
-      vocabularyItemText: vocabularyItemText,
-  },
-  )
+    uiLanguage: accentCodeToLanguageText[uiLanguage],
+    vocabularyItemText: vocabularyItemText,
+  });
 
-  return response.translation
-}
+  return response.translation;
+};
 
 const checkContents = async (studyLanguage, vocabularyItem, identifierTranslation) => {
   const contentItem = await databaseService.checkVocabularyInContents(
@@ -129,10 +120,9 @@ const generateTranslationAndCheckContents = async (
   return contentItem;
 };
 
-
 const checkCorpus = async (studyLanguage, uiLanguage, vocabularyObj) => {
   const isSentence = vocabularyObj.type === "sentence";
-  const type = vocabularyObj.type; // "word", "conjugation", or "sentence"
+  const type = vocabularyObj.type;
   console.log("checkCorpus type:", type);
   let identifierTranslation = vocabularyObj.identifierTranslation;
   let vocabularyItem = vocabularyObj.vocabularyItem;
@@ -202,95 +192,83 @@ const checkCorpus = async (studyLanguage, uiLanguage, vocabularyObj) => {
       vocabularyItem,
       contentItem,
       contentsTranslationItem,
-      type // Pass the type to save in context
+      type
     );
     console.log("corpusItem created", corpusItem.content.text, studyLanguage);
     return corpusItem;
   }
 };
 
-
-
-const topicUpload = async (state, config) => {
+const topicUpload = async (state, config, socket, contentType) => {
   const { selectedTopic, vocabulary } = state;
-  const userId = config.configurable.userId ?? new ObjectId(); // TODO get from config
-  const uiLanguage = config.configurable.uiLanguage ?? "de"; // TODO get from config
-  const studyLanguage = config.configurable.studyLanguage ?? "fr"; // TODO get from config
-  const userGrammarLevel = config.configurable.userGrammarLevel ?? "A0"; // TODO get from config
-  const userVocabularyLevel = config.configurable.userVocabularyLevel ?? "A0"; // TODO get from config
+  const userId = config.configurable.userId ?? new ObjectId();
+  const uiLanguage = config.configurable.uiLanguage ?? "de";
+  const studyLanguage = config.configurable.studyLanguage ?? "fr";
+  const userGrammarLevel = config.configurable.userGrammarLevel ?? "A0";
+  const userVocabularyLevel = config.configurable.userVocabularyLevel ?? "A0";
 
-    // let allUiLanguages = ['de', 'fr', 'en', 'es', 'it', 'pt']
-    // const translationLanguages = allUiLanguages.filter(language => language !== studyLanguage)
-    // const languageMapper = {
-    //   "de": "German",
-    //   "fr": "French",
-    //   "us": "English",
-    //   "gb": "English",
-    //   "es": "Spanish",
-    //   "it": "Italian",
-    //   "pt": "Portuguese",
-    // }
+  const vocabularyWords = vocabulary.words.map((word) => {
+    let wordArray = typeof word === "string" ? [word, null] : word;
+    if (wordArray.length === 1) {
+      wordArray.push(null);
+    }
+    return {
+      vocabularyItem: wordArray[0],
+      identifierTranslation: wordArray[1] ?? null,
+      type: "word",
+    };
+  });
+  const vocabularyConjugations = vocabulary.conjugations.map((conjugation) => {
+    let conjugationArray = typeof conjugation === "string" ? [conjugation, null] : conjugation;
+    if (conjugationArray.length === 1) {
+      conjugationArray.push(null);
+    }
+    return {
+      vocabularyItem: conjugationArray[0],
+      identifierTranslation: conjugationArray[1] ?? null,
+      type: "conjugation",
+    };
+  });
+  const vocabularyPhrases = vocabulary.phrases.map((phrase) => {
+    let phraseArray = typeof phrase === "string" ? [phrase, null] : phrase;
+    if (phraseArray.length === 1) {
+      phraseArray.push(null);
+    }
+    return {
+      vocabularyItem: phraseArray[0],
+      identifierTranslation: phraseArray[1] ?? null,
+      type: "sentence",
+    };
+  });
+  const vocabularyObjs = [...vocabularyWords, ...vocabularyConjugations, ...vocabularyPhrases];
 
-    const vocabularyWords = vocabulary.words.map((word) => {
-      let wordArray = typeof word === "string" ? [word, null] : word;
-      if (wordArray.length === 1) {
-        wordArray.push(null);
-      }
-      return {
-        vocabularyItem: wordArray[0],
-        identifierTranslation: wordArray[1] ?? null,
-        type: "word",
-      };
-    });
-    const vocabularyConjugations = vocabulary.conjugations.map((conjugation) => {
-      let conjugationArray = typeof conjugation === "string" ? [conjugation, null] : conjugation;
-      if (conjugationArray.length === 1) {
-        conjugationArray.push(null);
-      }
-      return {
-        vocabularyItem: conjugationArray[0],
-        identifierTranslation: conjugationArray[1] ?? null,
-        type: "conjugation",
-      };
-    });
-    const vocabularyPhrases = vocabulary.phrases.map((phrase) => {
-      let phraseArray = typeof phrase === "string" ? [phrase, null] : phrase;
-      if (phraseArray.length === 1) {
-        phraseArray.push(null);
-      }
-      return {
-        vocabularyItem: phraseArray[0],
-        identifierTranslation: phraseArray[1] ?? null,
-        type: "sentence",
-      };
-    });
-    const vocabularyObjs = [...vocabularyWords, ...vocabularyConjugations, ...vocabularyPhrases];
-  
-    const userCorpusItems = await Promise.all(
-      vocabularyObjs.map(async (vocabularyObj) => {
-        const corpusItem = await checkCorpus(studyLanguage, uiLanguage, vocabularyObj);
-        const userCorpusItem = await databaseService.createOrUpdateUserCorpusItem(
-          userId,
-          corpusItem,
-          selectedTopic
-        );
-        return userCorpusItem;
-      })
-    );
-  
-    const userTopic = await databaseService.createUserTopics(
+  const userCorpusItems = [];
+  for (const vocabularyObj of vocabularyObjs) {
+    const corpusItem = await checkCorpus(studyLanguage, uiLanguage, vocabularyObj);
+    const userCorpusItem = await databaseService.createOrUpdateUserCorpusItem(
       userId,
-      studyLanguage,
-      selectedTopic.topic_id,
-      selectedTopic.topic_type
+      corpusItem,
+      selectedTopic
     );
-  
-    return { userCorpusItems, userTopic }; // Optional: return for testing/logging
-  };
-  
+    userCorpusItems.push(userCorpusItem);
+    socket.emit("newCorpusItemAdded", {
+      contentType,
+      topicId: selectedTopic.topic_id,
+      corpusItem,
+    });
+  }
+
+  const userTopic = await databaseService.createUserTopics(
+    userId,
+    studyLanguage,
+    selectedTopic.topic_id,
+    selectedTopic.topic_type
+  );
+
+  return { userCorpusItems, userTopic };
+};
 
 export default topicUpload;
-
 // Code below was used for module generation
 
 // import { z } from "zod";

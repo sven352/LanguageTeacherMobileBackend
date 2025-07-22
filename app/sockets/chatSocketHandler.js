@@ -699,12 +699,13 @@ socket.on("requestExercisesNew", async (data) => {
     });
 
 
+
+    
   socket.on("requestGrammarTopicsWithCorpus", async (data) => {
     const { studyLanguage = "fr" } = data;
     const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
     try {
       const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(userId, studyLanguage);
-      // console.log("grammarTopicsWithCorpus", grammarTopics);
       socket.emit("grammarTopicsWithCorpus", { grammarTopics });
     } catch (error) {
       console.error("Error fetching grammarTopicsWithCorpus: ", error);
@@ -717,7 +718,6 @@ socket.on("requestExercisesNew", async (data) => {
     const userId = new ObjectId("67c18da57d302b546db8be69"); // TODO: Replace with dynamic user ID
     try {
       const vocabularyTopics = await databaseService.getVocabularyTopicsWithUserCorpus(userId, studyLanguage);
-      // console.log("vocabularyTopicsWithCorpus", vocabularyTopics);
       socket.emit("vocabularyTopicsWithCorpus", { vocabularyTopics });
     } catch (error) {
       console.error("Error fetching vocabularyTopicsWithCorpus: ", error);
@@ -726,75 +726,80 @@ socket.on("requestExercisesNew", async (data) => {
   });
 
 
-  
     socket.on("generateCEFRItems", async (data) => {
-      const { topics, studyLanguage, uiLanguage, userId } = data;
-      try {
-        for (const selectedTopic of topics) {
-          const generated = await vocabularyGeneration(
-            { selectedTopic },
-            { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
-          );
-          await topicUpload(
-            { selectedTopic, vocabulary: generated.vocabulary },
-            { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
-          );
-        }
-        socket.emit("generationComplete", { message: `Generated items for CEFR level with ${topics.length} topics` });
-      } catch (error) {
-        console.error("Error generating CEFR items:", error);
-        socket.emit("error", { message: "Failed to generate CEFR items." });
-      }
-    });
-  
-    socket.on("generateTopicItems", async (data) => {
-      const { topics, studyLanguage, uiLanguage, userId } = data;
-      try {
-        for (const selectedTopic of topics) {
-          const generated = await vocabularyGeneration(
-            { selectedTopic },
-            { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
-          );
-          await topicUpload(
-            { selectedTopic, vocabulary: generated.vocabulary },
-            { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
-          );
-        }
-        socket.emit("generationComplete", { message: `Generated items for topic with ${topics.length} subtopics` });
-      } catch (error) {
-        console.error("Error generating topic items:", error);
-        socket.emit("error", { message: "Failed to generate topic items." });
-      }
-    });
-  
-    socket.on("generateSubtopicItems", async (data) => {
-      const { topic, studyLanguage, uiLanguage, userId } = data;
-      try {
-        const selectedTopic = topic; // Single topic object
+    const { topics, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data;
+    try {
+      for (const selectedTopic of topics) {
         const generated = await vocabularyGeneration(
           { selectedTopic },
           { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
         );
         await topicUpload(
           { selectedTopic, vocabulary: generated.vocabulary },
-          { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } }
+          { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } },
+          socket,
+          contentType
         );
-        socket.emit("generationComplete", { message: `Generated items for subtopic ${selectedTopic.topic_name}` });
-      } catch (error) {
-        console.error("Error generating subtopic items:", error);
-        socket.emit("error", { message: "Failed to generate subtopic items." });
       }
-    });
+      socket.emit("generationComplete", { message: `Generated items for CEFR level with ${topics.length} topics` });
+    } catch (error) {
+      console.error("Error generating CEFR items:", error);
+      socket.emit("error", { message: "Failed to generate CEFR items." });
+    }
+  });
 
-    socket.on("deleteSelectedItems", async (data) => {
+  socket.on("generateTopicItems", async (data) => {
+    const { topics, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data; // Added contentType with default
+    try {
+      for (const selectedTopic of topics) {
+        const generated = await vocabularyGeneration(
+          { selectedTopic },
+          { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+        );
+        await topicUpload(
+          { selectedTopic, vocabulary: generated.vocabulary },
+          { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } },
+          socket, // Pass socket
+          contentType // Pass contentType
+        );
+      }
+      socket.emit("generationComplete", { message: `Generated items for topic with ${topics.length} subtopics` });
+    } catch (error) {
+      console.error("Error generating topic items:", error);
+      socket.emit("error", { message: "Failed to generate topic items." });
+    }
+  });
+
+  socket.on("generateSubtopicItems", async (data) => {
+    const { topic, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data;
+    try {
+      const selectedTopic = topic;
+      const generated = await vocabularyGeneration(
+        { selectedTopic },
+        { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+      );
+      await topicUpload(
+        { selectedTopic, vocabulary: generated.vocabulary },
+        { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } },
+        socket,
+        contentType
+      );
+      socket.emit("generationComplete", { message: `Generated items for subtopic ${selectedTopic.topic_name}` });
+    } catch (error) {
+      console.error("Error generating subtopic items:", error);
+      socket.emit("error", { message: "Failed to generate subtopic items." });
+    }
+  });
+
+  socket.on("deleteSelectedItems", async (data) => {
     const {
       studyLanguage = "fr",
-      contentType,              // "grammar" | "vocabulary"
-      uiLanguage = "de",        // unused but kept for parity
+      contentType,
+      uiLanguage = "de",
       userId,
-      cefr_levels = [],         // array of CEFR level strings
-      topics = [],              // [{topic_type, topic_id, topic_name, cefr_level?}, ...]
-      corpus_ids = [],          // corpus ObjectId strings
+      cefr_levels = [],
+      topics = [],
+      corpus_ids = [],
     } = data;
 
     console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
@@ -819,7 +824,6 @@ socket.on("requestExercisesNew", async (data) => {
           .join(", ")}`,
       });
 
-      // Refresh client data after deletion so UI updates
       if (contentType === "grammar") {
         const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(
           new ObjectId(userId),
@@ -838,6 +842,7 @@ socket.on("requestExercisesNew", async (data) => {
       socket.emit("error", { message: "Failed to delete selected items." });
     }
   });
+
 
   
     // ... (other handlers unchanged)
