@@ -791,7 +791,8 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
-  socket.on("deleteSelectedItems", async (data) => {
+ 
+socket.on("deleteSelectedItems", async (data) => {
     const {
       studyLanguage = "fr",
       contentType,
@@ -805,15 +806,74 @@ socket.on("requestExercisesNew", async (data) => {
     console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
 
     try {
-      await databaseService.deleteSelectedUserItems({
-        userId,
-        studyLanguage,
-        contentType,
-        cefr_levels,
-        topics,
-        corpus_ids,
-      });
+      // Process corpus_ids deletions
+      for (const corpusId of corpus_ids) {
+        console.log(`Deleting corpus item: ${corpusId}`);
+        await databaseService.deleteSelectedUserItems({
+          userId,
+          studyLanguage,
+          contentType,
+          cefr_levels: [],
+          topics: [],
+          corpus_ids: [corpusId],
+        });
+        console.log(`Emitting corpusItemDeleted for corpusId: ${corpusId}`);
+        socket.emit("corpusItemDeleted", {
+          contentType,
+          topicId: null, // Null for direct corpus deletions
+          corpusId,
+        });
+      }
 
+      // Process topics deletions
+      for (const topic of topics) {
+        console.log(`Fetching corpus IDs for topic: ${topic.topic_id}`);
+        const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic.topic_id, contentType);
+        await databaseService.deleteSelectedUserItems({
+          userId,
+          studyLanguage,
+          contentType,
+          cefr_levels: [],
+          topics: [topic],
+          corpus_ids: [],
+        });
+        for (const corpusId of topicCorpusIds) {
+          console.log(`Emitting corpusItemDeleted for topic: ${topic.topic_id}, corpusId: ${corpusId}`);
+          socket.emit("corpusItemDeleted", {
+            contentType,
+            topicId: topic.topic_id,
+            corpusId,
+          });
+        }
+      }
+
+      // Process CEFR levels deletions
+      for (const cefrLevel of cefr_levels) {
+        console.log(`Fetching topics for CEFR level: ${cefrLevel}`);
+        const cefrTopics = await databaseService.getTopicsForCefrLevel(userId, cefrLevel, contentType);
+        for (const topic of cefrTopics) {
+          console.log(`Fetching corpus IDs for topic: ${topic.topic_id}`);
+          const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic.topic_id, contentType);
+          await databaseService.deleteSelectedUserItems({
+            userId,
+            studyLanguage,
+            contentType,
+            cefr_levels: [],
+            topics: [topic],
+            corpus_ids: [],
+          });
+          for (const corpusId of topicCorpusIds) {
+            console.log(`Emitting corpusItemDeleted for topic: ${topic.topic_id}, corpusId: ${corpusId}`);
+            socket.emit("corpusItemDeleted", {
+              contentType,
+              topicId: topic.topic_id,
+              corpusId,
+            });
+          }
+        }
+      }
+
+      console.log("Emitting deletionComplete");
       socket.emit("deletionComplete", {
         message: `Deleted selection: ${[
           cefr_levels.length && `${cefr_levels.length} CEFR`,
@@ -823,29 +883,11 @@ socket.on("requestExercisesNew", async (data) => {
           .filter(Boolean)
           .join(", ")}`,
       });
-
-      if (contentType === "grammar") {
-        const grammarTopics = await databaseService.getGrammarTopicsWithUserCorpus(
-          new ObjectId(userId),
-          studyLanguage
-        );
-        socket.emit("grammarTopicsWithCorpus", { grammarTopics });
-      } else {
-        const vocabularyTopics = await databaseService.getVocabularyTopicsWithUserCorpus(
-          new ObjectId(userId),
-          studyLanguage
-        );
-        socket.emit("vocabularyTopicsWithCorpus", { vocabularyTopics });
-      }
     } catch (error) {
       console.error("Error deleting selected items:", error);
       socket.emit("error", { message: "Failed to delete selected items." });
     }
   });
-
-
-  
-    // ... (other handlers unchanged)
 
 
 
