@@ -792,20 +792,22 @@ socket.on("requestExercisesNew", async (data) => {
   });
 
   socket.on("updateCorpusItem", async (data) => {
-  const { contentType, corpusId, updatedText, updatedTranslation } = data;
-  try {
-    console.log(`Updating corpus item ${corpusId} with text: ${updatedText}, translation: ${updatedTranslation}`);
-    await databaseService.updateCorpusItem(corpusId, updatedText, updatedTranslation);
-    socket.emit("updateCorpusItemComplete", {
-      corpusId,
-      updatedText,
-      updatedTranslation,
-    });
-  } catch (error) {
-    console.error("Error updating corpus item:", error);
-    socket.emit("error", { message: "Failed to update corpus item." });
-  }
-});
+    const { contentType, corpusId, updatedText, updatedTranslation } = data;
+    try {
+      console.log(`Updating corpus item ${corpusId} with text: ${updatedText}, translation: ${updatedTranslation}`);
+      const result = await databaseService.updateCorpusItem(corpusId, updatedText, updatedTranslation);
+      socket.emit("updateCorpusItemComplete", {
+        corpusId: result.corpusId,
+        updatedText: result.updatedText,
+        updatedTranslation: result.updatedTranslation,
+        contentAudioUrl: result.contentAudioUrl,
+        translationAudioUrl: result.translationAudioUrl,
+      });
+    } catch (error) {
+      console.error("Error updating corpus item:", error);
+      socket.emit("error", { message: "Failed to update corpus item." });
+    }
+  });
 
  
 socket.on("deleteSelectedItems", async (data) => {

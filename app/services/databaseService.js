@@ -802,8 +802,10 @@ const deleteSelectedUserItems = async ({
 };
 
 const updateCorpusItem = async (corpusId, updatedText, updatedTranslation) => {
+  console.log(`updateCorpusItem: corpusId=${corpusId}, updatedText=${updatedText}, updatedTranslation=${updatedTranslation}`);
   const corpus = await Corpus.findById(corpusId);
   if (!corpus) {
+    console.error(`Corpus item not found for corpusId=${corpusId}`);
     throw new Error("Corpus item not found");
   }
 
@@ -813,29 +815,74 @@ const updateCorpusItem = async (corpusId, updatedText, updatedTranslation) => {
     },
   };
 
-  // Regenerate audio for updated text
-  const newAudioUrl = await synthesizeAndStoreAudio(corpus.study_language, updatedText);
-  update.$set["content.audio_url"] = newAudioUrl;
+  let newAudioUrl;
+  // Regenerate audio for updated study language text
+  try {
+    newAudioUrl = await synthesizeAndStoreAudio(corpus.study_language, updatedText);
+    update.$set["content.audio_url"] = newAudioUrl;
+    console.log(`Generated new audio for study language (${corpus.study_language}): ${newAudioUrl}`);
+  } catch (error) {
+    console.error(`Failed to generate audio for study language (${corpus.study_language}):`, error);
+    throw new Error("Failed to generate audio for study language text");
+  }
 
+  let newTranslationAudioUrl;
   // Update translation if provided (assuming uiLanguage is "de" as per default)
   if (updatedTranslation) {
     const translationLanguage = "de"; // Hardcoded as per your codebase default
-    const translationContent = await Content.findById(corpus.translations[translationLanguage]?.content_id);
-    if (translationContent) {
-      translationContent.text = updatedTranslation;
-      const newTranslationAudioUrl = await synthesizeAndStoreAudio(translationLanguage, updatedTranslation);
-      translationContent.audio_url = newTranslationAudioUrl;
-      await translationContent.save();
-      update.$set[`translations.${translationLanguage}.text`] = updatedTranslation;
-      update.$set[`translations.${translationLanguage}.audio_url`] = newTranslationAudioUrl;
+    try {
+      let translationContent = await Content.findById(corpus.translations[translationLanguage]?.content_id);
+      if (!translationContent) {
+        console.log(`No existing translation content for ${translationLanguage}, creating new content item`);
+        // Create new content item for translation
+        newTranslationAudioUrl = await synthesizeAndStoreAudio(translationLanguage, updatedTranslation);
+        translationContent = await Content.create({
+          study_language: translationLanguage, // Set study_language to translationLanguage (e.g., "de")
+          language: translationLanguage,
+          text: updatedTranslation,
+          audio_url: newTranslationAudioUrl,
+        });
+        console.log(`Created new content item for ${translationLanguage}: contentId=${translationContent._id}, text=${updatedTranslation}, audio_url=${newTranslationAudioUrl}`);
+        update.$set[`translations.${translationLanguage}`] = {
+          text: updatedTranslation,
+          audio_url: newTranslationAudioUrl,
+          content_id: translationContent._id,
+        };
+      } else {
+        console.log(`Updating existing translation content for ${translationLanguage}: contentId=${translationContent._id}`);
+        translationContent.text = updatedTranslation;
+        newTranslationAudioUrl = await synthesizeAndStoreAudio(translationLanguage, updatedTranslation);
+        translationContent.audio_url = newTranslationAudioUrl;
+        translationContent.study_language = translationLanguage; // Ensure study_language is set
+        await translationContent.save();
+        console.log(`Updated content item for ${translationLanguage}: text=${updatedTranslation}, audio_url=${newTranslationAudioUrl}`);
+        update.$set[`translations.${translationLanguage}.text`] = updatedTranslation;
+        update.$set[`translations.${translationLanguage}.audio_url`] = newTranslationAudioUrl;
+      }
+    } catch (error) {
+      console.error(`Failed to update translation for ${translationLanguage}:`, error);
+      throw new Error(`Failed to update translation for ${translationLanguage}`);
     }
   }
 
-  return await Corpus.findOneAndUpdate(
-    { _id: new ObjectId(corpusId) },
-    update,
-    { new: true }
-  ).lean();
+  try {
+    const updatedCorpus = await Corpus.findOneAndUpdate(
+      { _id: new ObjectId(corpusId) },
+      update,
+      { new: true }
+    ).lean();
+    console.log(`Corpus item updated: corpusId=${corpusId}, updatedText=${updatedText}, updatedTranslation=${updatedTranslation}`);
+    return {
+      corpusId,
+      updatedText,
+      updatedTranslation,
+      contentAudioUrl: newAudioUrl,
+      translationAudioUrl: newTranslationAudioUrl,
+    };
+  } catch (error) {
+    console.error(`Failed to update corpus item ${corpusId}:`, error);
+    throw new Error("Failed to update corpus item in database");
+  }
 };
 
 export default {
