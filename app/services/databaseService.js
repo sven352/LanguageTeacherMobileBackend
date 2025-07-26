@@ -597,29 +597,6 @@ const addTranslationToCorpus = async (corpus_item, contentItem) => {
   return await Corpus.findOneAndUpdate(query, update).lean();
 };
 
-const createCorpusItem = async (vocabulary_item, contentsItem, contentsTranslationItem, type) => {
-  const newCorpusItem = new Corpus({
-    study_language: contentsItem.study_language,
-    content: {
-      content_id: contentsItem._id,
-      text: vocabulary_item,
-      audio_url: contentsItem.audio_url,
-      image_url: contentsItem.image_url,
-    },
-    translations: {
-      [contentsTranslationItem.study_language]: {
-        content_id: contentsTranslationItem._id,
-        text: contentsTranslationItem.text,
-        audio_url: contentsTranslationItem.audio_url,
-        image_url: contentsTranslationItem.image_url,
-      },
-    },
-    context: {
-      type: type,
-    },
-  });
-  return await newCorpusItem.save();
-};
 
 const checkVocabularyInContents = async (study_language, vocabulary_item, context_translation) => {
     const query = { study_language: study_language, text: vocabulary_item}
@@ -885,6 +862,77 @@ const updateCorpusItem = async (corpusId, updatedText, updatedTranslation) => {
   }
 };
 
+
+
+
+const addCorpusItem = async ({ topicId, studyText, translationText, studyLanguage, uiLanguage, userId, contentType, contextType }) => {
+  // Create content item for study language
+  const studyContentAudioUrl = await synthesizeAndStoreAudio(studyLanguage, studyText);
+  const studyContent = await Content.create({
+    study_language: studyLanguage,
+    language: studyLanguage,
+    text: studyText,
+    audio_url: studyContentAudioUrl,
+  });
+
+  // Create content item for translation
+  const translationContentAudioUrl = await synthesizeAndStoreAudio(uiLanguage, translationText);
+  const translationContent = await Content.create({
+    study_language: uiLanguage,
+    language: uiLanguage,
+    text: translationText,
+    audio_url: translationContentAudioUrl,
+  });
+
+  // Create corpus item
+  const corpusItem = new Corpus({
+    study_language: studyLanguage,
+    content: {
+      content_id: studyContent._id,
+      text: studyText,
+      audio_url: studyContentAudioUrl,
+    },
+    translations: {
+      [uiLanguage]: {
+        content_id: translationContent._id,
+        text: translationText,
+        audio_url: translationContentAudioUrl,
+      },
+    },
+    context: {
+      type: contextType,
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  // Link to topic and set topic_name
+  const topicField = contentType === "grammar" ? "grammar_topics" : "vocabulary_topics";
+  const topicKey = contentType === "grammar" ? "grammar_topic_id" : "vocabulary_topic_id";
+  const topicModel = contentType === "grammar" ? GrammarTopic : VocabularyTopic;
+  const topicNameField = contentType === "grammar" ? "grammar_topic" : "vocabulary_topic";
+
+  const topic = await topicModel.findById(topicId).select(topicNameField);
+  const topicName = topic ? topic[topicNameField] : "";
+
+  corpusItem[topicField] = [{ [topicKey]: new ObjectId(topicId), topic_name: topicName }];
+
+  await corpusItem.save();
+
+  // Create user corpus link
+  const userCorpus = new UserCorpus({
+    user_id: userId,
+    corpus_id: corpusItem._id,
+    study_language: studyLanguage,
+    status: "active",
+    [topicField]: [{ [topicKey]: new ObjectId(topicId), topic_name: topicName }],
+  });
+  await userCorpus.save();
+
+  console.log(`Created new corpus item: corpusId=${corpusItem._id}, studyText=${studyText}, translationText=${translationText}`);
+  return corpusItem;
+};
+
 export default {
     getGrammarTopics,
     getGrammarTopicById,
@@ -900,7 +948,6 @@ export default {
     getVocabularyTopicsWithProgress,
     getUserCorpusWithProgress,
     addTranslationToCorpus,
-    createCorpusItem,
     checkVocabularyInCorpus,
     checkVocabularyInContents,
     uploadContent,
@@ -911,4 +958,5 @@ export default {
     getVocabularyTopicsWithUserCorpus, 
     deleteSelectedUserItems,
     updateCorpusItem,
+    addCorpusItem
 };

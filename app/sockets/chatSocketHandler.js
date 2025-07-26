@@ -791,7 +791,7 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
-  socket.on("updateCorpusItem", async (data) => {
+ socket.on("updateCorpusItem", async (data) => {
     const { contentType, corpusId, updatedText, updatedTranslation } = data;
     try {
       console.log(`Updating corpus item ${corpusId} with text: ${updatedText}, translation: ${updatedTranslation}`);
@@ -806,6 +806,30 @@ socket.on("requestExercisesNew", async (data) => {
     } catch (error) {
       console.error("Error updating corpus item:", error);
       socket.emit("error", { message: "Failed to update corpus item." });
+    }
+  });
+
+  socket.on("addCorpusItem", async (data) => {
+    const { contentType, topicId, studyText, translationText, studyLanguage, uiLanguage, userId } = data;
+    try {
+      console.log(`Adding new corpus item for topicId: ${topicId}, studyText: ${studyText}, translationText: ${translationText}`);
+      const corpusItem = await databaseService.addCorpusItem({
+        topicId,
+        studyText,
+        translationText,
+        studyLanguage,
+        uiLanguage,
+        userId: new ObjectId(userId),
+        contentType,
+        contextType: "word", // Default context type; adjust as needed
+      });
+      socket.emit("newCorpusItemAdded", {
+        topicId,
+        corpusItem,
+      });
+    } catch (error) {
+      console.error("Error adding corpus item:", error);
+      socket.emit("error", { message: "Failed to add new corpus item." });
     }
   });
 
