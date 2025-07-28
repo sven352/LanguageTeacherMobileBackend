@@ -739,10 +739,15 @@ const deleteUserTopicsByIds = async (userId, studyLanguage, topicIds = [], topic
 
 const deleteUserCorpusRows = async (userId, studyLanguage, corpusIds = []) => {
   if (!corpusIds.length) return;
+  // Delete from UserCorpus collection
   await UserCorpus.deleteMany({
     user_id: new ObjectId(userId),
     study_language: studyLanguage,
     corpus_id: { $in: corpusIds.map((id) => new ObjectId(id)) },
+  });
+  // Delete from Corpus collection
+  await Corpus.deleteMany({
+    _id: { $in: corpusIds.map((id) => new ObjectId(id)) },
   });
 };
 
@@ -777,6 +782,55 @@ const deleteSelectedUserItems = async ({
     await deleteUserTopicsByIds(uid, studyLanguage, topicIds, contentType);
     await deleteUserCorpusRows(uid, studyLanguage, corpus_ids);
 };
+
+const getCorpusIdsForTopic = async (userId, topicId, contentType) => {
+    const collection = contentType === "grammar" ? "user_grammar_topics" : "user_vocabulary_topics";
+    const query = {
+        user_id: userId,
+        [contentType === "grammar" ? "grammar_topic_id" : "vocabulary_topic_id"]: topicId,
+    };
+    const items = await (contentType === "grammar" ? UserGrammarTopic : UserVocabularyTopic).find(query).lean();
+    // Assuming corpus IDs are linked via user_corpus, we need to fetch related UserCorpus items
+    const corpusQuery = {
+        user_id: userId,
+        [contentType === "grammar" ? "grammar_topics.grammar_topic_id" : "vocabulary_topics.vocabulary_topic_id"]: topicId,
+    };
+    const userCorpusItems = await UserCorpus.find(corpusQuery).lean();
+    return userCorpusItems.map(item => item.corpus_id.toString());
+};
+
+// Updated getTopicsForCefrLevel using Mongoose
+const getTopicsForCefrLevel = async (userId, cefrLevel, contentType) => {
+    const collection = contentType === "grammar" ? "grammar_topics" : "vocabulary_topics";
+    const query = {
+        cefr_level: cefrLevel,
+    };
+    return await (contentType === "grammar" ? GrammarTopic : VocabularyTopic).find(query).lean();
+};
+const createCorpusItem = async (vocabulary_item, contentsItem, contentsTranslationItem, type) => {
+  const newCorpusItem = new Corpus({
+    study_language: contentsItem.study_language,
+    content: {
+      content_id: contentsItem._id,
+      text: vocabulary_item,
+      audio_url: contentsItem.audio_url,
+      image_url: contentsItem.image_url,
+    },
+    translations: {
+      [contentsTranslationItem.study_language]: {
+        content_id: contentsTranslationItem._id,
+        text: contentsTranslationItem.text,
+        audio_url: contentsTranslationItem.audio_url,
+        image_url: contentsTranslationItem.image_url,
+      },
+    },
+    context: {
+      type: type, // Set the type ("word", "conjugation", "sentence")
+    },
+  });
+  return await newCorpusItem.save();
+};
+
 
 const updateCorpusItem = async (corpusId, updatedText, updatedTranslation) => {
   console.log(`updateCorpusItem: corpusId=${corpusId}, updatedText=${updatedText}, updatedTranslation=${updatedTranslation}`);
@@ -957,6 +1011,9 @@ export default {
     getGrammarTopicsWithUserCorpus, 
     getVocabularyTopicsWithUserCorpus, 
     deleteSelectedUserItems,
+    createCorpusItem,
     updateCorpusItem,
-    addCorpusItem
+    addCorpusItem,
+    getCorpusIdsForTopic,
+    getTopicsForCefrLevel
 };
