@@ -5,6 +5,7 @@ import pLimit from 'p-limit';
 import generateAnswerOptions from "./tutor/nodes/generateAnswerOptionsNew.js";
 import generateWordExercises from "./tutor/nodes/generateWordExercisesNew.js";
 import generateSentenceExercises from "./tutor/nodes/generateSentenceExercisesNew.js";
+import generateClozeGame from "./tutor/nodes/clozeGameGenerator.js";
 import axios from 'axios'; // Add axios for HTTP requests
 
 class ExerciseBuilderNew {
