@@ -544,9 +544,17 @@ const createModule = async (userId, studyLanguage, module, learningPath, userCor
 }
 
 // class management
-const getClasses = async (userId) => {
+const loadClasses = async (userId, appMode) => {
     console.log("getClasses userId", userId)
-    return await Classes.find({ createdBy: userId })
+    // if appmode is "teacher", get classes where userId is in teacherIds
+    // if appmode is "student", get classes where userId is in studentIds
+    let query = {};
+    if (appMode === "teacher") {
+        query = { teacherIds: userId };
+    } else if (appMode === "student") {
+        query = { studentIds: userId };
+    }
+    return await Classes.find(query);
 }
 
 const addClass = async (userId, title, subject) => {
@@ -561,12 +569,30 @@ const addClass = async (userId, title, subject) => {
     return await newClass.save();
 }
 
+const joinClass = async (userId, code) => {
+    // check if class exists
+    const classDetails = await Classes.findOne({ inviteCode: code });
+    if (!classDetails) {
+        throw new Error(`Class not found with code: ${code}`);
+    }
+    // check if user is already in the class
+    if (classDetails.studentIds.includes(userId)) {
+        throw new Error("User is already in the class");
+    }
+    classDetails.studentIds.push(userId);
+    return await classDetails.save();
+}   
+
 const getStudents = async (classId) => {
     // get list of student id from class and then retrieve student details
     const classDetails = await Classes.findById(classId);
+    console.log("classId", classId)
+    console.log("classDetails", classDetails)
     if (!classDetails) return [];
     const studentIds = classDetails.studentIds; 
     const students = await User.find({ _id: { $in: studentIds } });
+    console.log("students", students)
+    console.log("studentIds")
     return students;
 }
 
@@ -592,8 +618,9 @@ export default {
     createOrUpdateUserCorpusItem,
     createModule,
     createUserTopics,
-    getClasses,
+    loadClasses,
     addClass,
+    joinClass,
     getStudents
 
 };

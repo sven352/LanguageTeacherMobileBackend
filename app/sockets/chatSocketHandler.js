@@ -626,11 +626,12 @@ const chatSocketHandler = (socket) => {
 
 
   // class management
-  socket.on("getClasses", async () => {
+  socket.on("loadClasses", async (data) => {
     // load all classes from classes collection for the user
     const userId = socket.decoded._id;
-    const classes = await databaseService.getClasses(userId);
-    socket.emit("classes", { classes });
+    const { appMode } = data;
+    const classes = await databaseService.loadClasses(userId, appMode);
+    socket.emit("classesLoaded", { classes });
   })
 
   socket.on("addClass", async (data) => {
@@ -638,7 +639,7 @@ const chatSocketHandler = (socket) => {
     const { title, subject } = data;
     try {
       const newClass = await databaseService.addClass(userId, title, subject);
-      socket.emit("classAdded", { newClass });
+      socket.emit("classAdded", {classData: newClass });
     } catch (error) {
       // if error is due to duplicate key error, send a different message
       if (error.code === 11000) {
@@ -649,8 +650,23 @@ const chatSocketHandler = (socket) => {
     }
   })
 
+  socket.on("joinClass", async (data) => {
+    const userId = socket.decoded._id;
+    const { code } = data;
+    console.log("joinClass", code);
+    try {
+      const joinedClass = await databaseService.joinClass(userId, code);
+      socket.emit("classJoined", { classData: joinedClass });
+    } catch (error) {
+      // if error is due to duplicate key error, send a different message 
+      socket.emit("joinClassError", { message: error.message });
+    }
+  })
+
   socket.on("getStudents", async (data) => {
     const { classId } = data;
+    console.log("getStudents for classId:", classId);
+    console.log("data", data);
     const students = await databaseService.getStudents(classId);
     console.log("students", students);
     socket.emit("students", students );
