@@ -11,9 +11,6 @@ import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
 import { ObjectId } from "mongodb";
 import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
-
-import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
-import { ObjectId } from "mongodb";
 import { get } from "http";
 
 
