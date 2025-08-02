@@ -273,7 +273,7 @@ socket.on("requestExercisesNew", async (data) => {
       user_id
     });
 
-    console.log("Generated exercises:", JSON.stringify(generatedExercises, null, 2));
+    // console.log("Generated exercises:", JSON.stringify(generatedExercises, null, 2));
 
     // Save exercises to database
     const savedExercises = [];
@@ -292,7 +292,7 @@ socket.on("requestExercisesNew", async (data) => {
       });
       const savedDoc = await newExercise.save();
       savedExercises.push(savedDoc);
-      console.log("newExercise:", JSON.stringify(newExercise, null, 2));
+      // console.log("newExercise:", JSON.stringify(newExercise, null, 2));
     }
    
 
@@ -834,102 +834,138 @@ socket.on("requestExercisesNew", async (data) => {
   });
 
  
-socket.on("deleteSelectedItems", async (data) => {
+  socket.on("deleteSelectedItems", async (data) => {
+      const {
+          studyLanguage = "fr",
+          contentType,
+          uiLanguage = "de",
+          userId,
+          cefr_levels = [],
+          topics = [],
+          corpus_ids = [],
+      } = data;
+
+      console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
+
+      try {
+          // Process corpus_ids deletions
+          for (const corpusId of corpus_ids) {
+              console.log(`Deleting corpus item: ${corpusId}`);
+              await databaseService.deleteSelectedUserItems({
+                  userId,
+                  studyLanguage,
+                  contentType,
+                  cefr_levels: [],
+                  topics: [],
+                  corpus_ids: [corpusId],
+              });
+              console.log(`Emitting corpusItemDeleted for corpusId: ${corpusId}`);
+              socket.emit("corpusItemDeleted", {
+                  contentType,
+                  topicId: null, // Null for direct corpus deletions
+                  corpusId,
+              });
+          }
+
+          // Process topics deletions
+          for (const topic of topics) {
+              console.log(`Fetching corpus IDs for topic: ${topic.topic_id}`);
+              const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic.topic_id, contentType);
+              await databaseService.deleteSelectedUserItems({
+                  userId,
+                  studyLanguage,
+                  contentType,
+                  cefr_levels: [],
+                  topics: [topic],
+                  corpus_ids: [],
+              });
+              for (const corpusId of topicCorpusIds) {
+                  console.log(`Emitting corpusItemDeleted for topic: ${topic.topic_id}, corpusId: ${corpusId}`);
+                  socket.emit("corpusItemDeleted", {
+                      contentType,
+                      topicId: topic.topic_id,
+                      corpusId,
+                  });
+              }
+          }
+
+          // Process CEFR levels deletions
+          for (const cefrLevel of cefr_levels) {
+              console.log(`Fetching topics for CEFR level: ${cefrLevel}`);
+              const cefrTopics = await databaseService.getTopicsForCefrLevel(userId, cefrLevel, contentType);
+              for (const topic of cefrTopics) {
+                  console.log(`Fetching corpus IDs for topic: ${topic._id}`);
+                  const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic._id.toString(), contentType);
+                  await databaseService.deleteSelectedUserItems({
+                      userId,
+                      studyLanguage,
+                      contentType,
+                      cefr_levels: [],
+                      topics: [topic],
+                      corpus_ids: [],
+                  });
+                  for (const corpusId of topicCorpusIds) {
+                      console.log(`Emitting corpusItemDeleted for topic: ${topic._id}, corpusId: ${corpusId}`);
+                      socket.emit("corpusItemDeleted", {
+                          contentType,
+                          topicId: topic._id.toString(),
+                          corpusId,
+                      });
+                  }
+              }
+          }
+
+          console.log("Emitting deletionComplete");
+          socket.emit("deletionComplete", {
+              message: `Deleted selection: ${[
+                  cefr_levels.length && `${cefr_levels.length} CEFR`,
+                  topics.length && `${topics.length} topics`,
+                  corpus_ids.length && `${corpus_ids.length} corpus`,
+              ]
+                  .filter(Boolean)
+                  .join(", ")}`,
+          });
+      } catch (error) {
+          console.error("Error deleting selected items:", error);
+          socket.emit("error", { message: "Failed to delete selected items." });
+      }
+  });
+
+
+  socket.on("deleteCorpusItem", async (data) => {
     const {
-        studyLanguage = "fr",
-        contentType,
-        uiLanguage = "de",
-        userId,
-        cefr_levels = [],
-        topics = [],
-        corpus_ids = [],
+      contentType = "vocabulary",
+      corpusId,
+      topicId = null,            // optional - helps the client update state
+      studyLanguage = "fr",
+      uiLanguage = "de",         // kept for symmetry, not used here
+      userId = "67c18da57d302b546db8be69", // TODO: replace with real user id
     } = data;
 
-    console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
-
     try {
-        // Process corpus_ids deletions
-        for (const corpusId of corpus_ids) {
-            console.log(`Deleting corpus item: ${corpusId}`);
-            await databaseService.deleteSelectedUserItems({
-                userId,
-                studyLanguage,
-                contentType,
-                cefr_levels: [],
-                topics: [],
-                corpus_ids: [corpusId],
-            });
-            console.log(`Emitting corpusItemDeleted for corpusId: ${corpusId}`);
-            socket.emit("corpusItemDeleted", {
-                contentType,
-                topicId: null, // Null for direct corpus deletions
-                corpusId,
-            });
-        }
+      console.log(`Deleting single corpus item ${corpusId} (topicId: ${topicId})`);
 
-        // Process topics deletions
-        for (const topic of topics) {
-            console.log(`Fetching corpus IDs for topic: ${topic.topic_id}`);
-            const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic.topic_id, contentType);
-            await databaseService.deleteSelectedUserItems({
-                userId,
-                studyLanguage,
-                contentType,
-                cefr_levels: [],
-                topics: [topic],
-                corpus_ids: [],
-            });
-            for (const corpusId of topicCorpusIds) {
-                console.log(`Emitting corpusItemDeleted for topic: ${topic.topic_id}, corpusId: ${corpusId}`);
-                socket.emit("corpusItemDeleted", {
-                    contentType,
-                    topicId: topic.topic_id,
-                    corpusId,
-                });
-            }
-        }
+      // Re-use the existing bulk helper with a single-item payload
+      await databaseService.deleteSelectedUserItems({
+        userId,
+        studyLanguage,
+        contentType,
+        cefr_levels: [],
+        topics: [],
+        corpus_ids: [corpusId],
+      });
 
-        // Process CEFR levels deletions
-        for (const cefrLevel of cefr_levels) {
-            console.log(`Fetching topics for CEFR level: ${cefrLevel}`);
-            const cefrTopics = await databaseService.getTopicsForCefrLevel(userId, cefrLevel, contentType);
-            for (const topic of cefrTopics) {
-                console.log(`Fetching corpus IDs for topic: ${topic._id}`);
-                const topicCorpusIds = await databaseService.getCorpusIdsForTopic(userId, topic._id.toString(), contentType);
-                await databaseService.deleteSelectedUserItems({
-                    userId,
-                    studyLanguage,
-                    contentType,
-                    cefr_levels: [],
-                    topics: [topic],
-                    corpus_ids: [],
-                });
-                for (const corpusId of topicCorpusIds) {
-                    console.log(`Emitting corpusItemDeleted for topic: ${topic._id}, corpusId: ${corpusId}`);
-                    socket.emit("corpusItemDeleted", {
-                        contentType,
-                        topicId: topic._id.toString(),
-                        corpusId,
-                    });
-                }
-            }
-        }
-
-        console.log("Emitting deletionComplete");
-        socket.emit("deletionComplete", {
-            message: `Deleted selection: ${[
-                cefr_levels.length && `${cefr_levels.length} CEFR`,
-                topics.length && `${topics.length} topics`,
-                corpus_ids.length && `${corpus_ids.length} corpus`,
-            ]
-                .filter(Boolean)
-                .join(", ")}`,
-        });
+      // Notify the client so it can remove the row from the UI
+      socket.emit("corpusItemDeleted", {
+        contentType,
+        topicId,  // null if unknown
+        corpusId,
+      });
     } catch (error) {
-        console.error("Error deleting selected items:", error);
-        socket.emit("error", { message: "Failed to delete selected items." });
+      console.error("Error deleting corpus item:", error);
+      socket.emit("error", { message: "Failed to delete corpus item." });
     }
-});
+  });
 
 
   //   user_corpus example items:
