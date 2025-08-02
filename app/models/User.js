@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { ObjectId } from "mongodb";
 
 const userSchema = new mongoose.Schema(
   {
@@ -16,6 +17,15 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       unique: true,
+    },
+    role: {
+      type: String,
+      default: "student",
+      enum: ["student", "teacher", "user", "admin"],
+    },
+    classIds: {
+      type: [ObjectId],
+      default: [],
     },
     hashedPassword: String,
     role: String,

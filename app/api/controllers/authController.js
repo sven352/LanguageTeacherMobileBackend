@@ -1,4 +1,9 @@
-import { registerUser, loginUser, verifyUserEmail, forgotUserPassword, resetUserPassword, preLoginUser, verifyPreLoginUser } from '../../services/authService.js';
+import User from '../../models/User.js';
+import { registerUser, loginUser, 
+    sendUserVerificationEmail, verifyUserEmail, 
+    forgotUserPassword, resetUserPassword, 
+    preLoginUser, verifyPreLoginUser 
+} from '../../services/authService.js';
 import settingsService from "../../services/settingsService.js";
 const register = async (req, res) => {
     try {
@@ -6,7 +11,15 @@ const register = async (req, res) => {
         const user = await registerUser({ username, email, password });
         res.status(201).json({ _id: user._id, username: user.username, email: user.email, role: user.role });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.log("auth controller", error.message, error.code);
+        if (error.code === 409) {
+            res.status(409).json({ message: 'Username or email already exists' });
+        }
+        else if (error.message === "Error sending email") {
+            res.status(400).json({ message: 'Error sending email' });
+        } else {
+            res.status(500).json({ message: error.message });
+        }
     }
 };
 
@@ -14,13 +27,38 @@ const verifyEmail = async (req, res) => {
     try {
         const { token } = req.params
         const user = await verifyUserEmail(token);
+        console.log("user:", user);
         if (!user) {
             res.status(404).send("User not found or email already verified");
         } else {
             user.emailVerified = true;
             user.emailVerificationToken = undefined;
-            await user.save();
-            res.status(200).send("Email verified");
+            await user.save();            
+            res.json({
+                _id: user._id,
+                username: user.username,
+                email: user.email,
+                emailVerified: user.emailVerified,
+                roles: user.role
+            })
+        }
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+}
+
+const sendVerificationEmail = async (req, res) => {
+    try {
+        const { email } = req.body;
+        const user = await User.findOne({ email: email });
+        if (!user) {
+            res.status(404).send("User not found");
+        } else if (user.emailVerified) {
+            res.status(400).send("Email already verified");
+        } else {
+            const token = user.emailVerificationToken;
+            await sendUserVerificationEmail(email, token);
+            res.status(200).send("Verification email sent");
         }
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -32,6 +70,10 @@ const login = async (req, res) => {
         const { username, password } = req.body;
         const { user, token } = await loginUser({ username, password });
         console.log(user);
+        if (user.emailVerified === false) {
+            res.status(401).json({ message: 'Email not verified' });
+            return;
+        }
         const { preferences } = await settingsService.loadPreferences(user._id);
         console.log(preferences);
         res.json({
@@ -108,4 +150,4 @@ const verifyPreLogin = async (req, res) => {
     }
 }
 
-export default { register, login, verifyEmail, forgotPassword, resetPassword, preLogin, verifyPreLogin };
+export default { register, login, verifyEmail, sendVerificationEmail, forgotPassword, resetPassword, preLogin, verifyPreLogin };

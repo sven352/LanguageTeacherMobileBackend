@@ -10,6 +10,12 @@ import User from "../models/User.js";
 import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
 import { ObjectId } from "mongodb";
 import synthesizeAndStoreAudio from "./audioService.js";
+import Classes from "../models/classRoomManagement/Classes.js";
+
+import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
+import { ObjectId } from "mongodb";
+import { get } from "http";
+
 
 // Grammar
 const getGrammarTopics = async (study_language, grammar_category = null, grammar_topic = null, cefr_levels = []) => {
@@ -682,7 +688,7 @@ const createModule = async (userId, studyLanguage, module, learningPath, userCor
     return await newModule.save();
 }
 
-const deleteUserTopicsByIds = async (userId, studyLanguage, topicIds = [], topic_type) => {
+const deleteUserTopicsByIds = async (userId, studyLanguage, topicIds = [], topic_type) => { 
   if (!topicIds.length) return;
   if (topic_type === "grammar") {
     await UserGrammarTopic.deleteMany({
@@ -987,8 +993,62 @@ const addCorpusItem = async ({ topicId, studyText, translationText, studyLanguag
   return corpusItem;
 };
 
-export default {
-    getGrammarTopics,
+
+// class management
+const loadClasses = async (userId, appMode) => {
+    console.log("getClasses userId", userId)
+    // if appmode is "teacher", get classes where userId is in teacherIds
+    // if appmode is "student", get classes where userId is in studentIds
+    let query = {};
+    if (appMode === "teacher") {
+        query = { teacherIds: userId };
+    } else if (appMode === "student") {
+        query = { studentIds: userId };
+    }
+    return await Classes.find(query);
+}
+
+const addClass = async (userId, title, subject) => {
+    const invitationCode = Math.random().toString(36).substring(2, 19).toUpperCase();
+    const newClass = new Classes({
+        createdBy: userId,
+        teacherIds: [userId],
+        title: title,
+        subject: subject,
+        inviteCode: invitationCode
+    })
+    return await newClass.save();
+}
+
+const joinClass = async (userId, code) => {
+    // check if class exists
+    const classDetails = await Classes.findOne({ inviteCode: code });
+    if (!classDetails) {
+        throw new Error(`Class not found with code: ${code}`);
+    }
+    // check if user is already in the class
+    if (classDetails.studentIds.includes(userId)) {
+        throw new Error("User is already in the class");
+    }
+    classDetails.studentIds.push(userId);
+    return await classDetails.save();
+}   
+
+const getStudents = async (classId) => {
+    // get list of student id from class and then retrieve student details
+    const classDetails = await Classes.findById(classId);
+    console.log("classId", classId)
+    console.log("classDetails", classDetails)
+    if (!classDetails) return [];
+    const studentIds = classDetails.studentIds; 
+    const students = await User.find({ _id: { $in: studentIds } });
+    console.log("students", students)
+    console.log("studentIds")
+    return students;
+}
+
+export default {  
+    getGrammarTopics, 
     getGrammarTopicById,
     getVocabularyTopics,
     getVocabularyTopicById,
@@ -1007,7 +1067,7 @@ export default {
     uploadContent,
     createOrUpdateUserCorpusItem,
     createModule,
-    createUserTopics,
+    createUserTopics, 
     getGrammarTopicsWithUserCorpus, 
     getVocabularyTopicsWithUserCorpus, 
     deleteSelectedUserItems,
@@ -1015,5 +1075,41 @@ export default {
     updateCorpusItem,
     addCorpusItem,
     getCorpusIdsForTopic,
-    getTopicsForCefrLevel
+    getTopicsForCefrLevel,
+    loadClasses,
+    addClass,
+    joinClass,
+    getStudents
 };
+
+
+
+
+// const test = async () => {
+//     await connectMongoDB();
+//     // const grammarTopics = await getGrammarTopics("fr", ["A0"])
+//     // console.log(grammarTopics)
+
+//     // const vocabularyTopics = await getVocabularyTopics("fr", ["A0"])
+//     // console.log(vocabularyTopics)
+
+//     // const userGrammarTopics = await getUserGrammarTopics(1, "fr", ["A0"],)
+//     // console.log(userGrammarTopics)
+
+//     // const userVocabularyTopics = await getUserVocabularyTopics(1, "fr", ["A0"])
+//     // console.log(userVocabularyTopics)
+
+//     // const availableGrammarTopics = await getGrammarTopicsWithProgress(1, "fr", ["A0"])
+//     // console.log(availableGrammarTopics)
+
+//     // const availableVocabularyTopics = await getVocabularyTopicsWithProgress(1, "fr", ["A0"])
+//     // console.log(availableVocabularyTopics)
+
+//     const availableCorpus = await getCorpusWithProgress(1, "fr", ["A0"])
+//     console.log(availableCorpus)
+
+//     await disconnectMongoDB();
+//     process.exit(0) // exit the script
+// }
+
+// await test()

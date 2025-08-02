@@ -967,6 +967,54 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
+  // class management
+  socket.on("loadClasses", async (data) => {
+    // load all classes from classes collection for the user
+    const userId = socket.decoded._id;
+    const { appMode } = data;
+    const classes = await databaseService.loadClasses(userId, appMode);
+    socket.emit("classesLoaded", { classes });
+  })
+
+  socket.on("addClass", async (data) => {
+    const userId = socket.decoded._id;
+    const { title, subject } = data;
+    try {
+      const newClass = await databaseService.addClass(userId, title, subject);
+      socket.emit("classAdded", {classData: newClass });
+    } catch (error) {
+      // if error is due to duplicate key error, send a different message
+      if (error.code === 11000) {
+        socket.emit("addClassError", { message: "Class with the same title and subject already exists" });
+      } else {
+        socket.emit("addClassError", { message: "Failed to add class" });
+      }
+    }
+  })
+
+  socket.on("joinClass", async (data) => {
+    const userId = socket.decoded._id;
+    const { code } = data;
+    console.log("joinClass", code);
+    try {
+      const joinedClass = await databaseService.joinClass(userId, code);
+      socket.emit("classJoined", { classData: joinedClass });
+    } catch (error) {
+      // if error is due to duplicate key error, send a different message 
+      socket.emit("joinClassError", { message: error.message });
+    }
+  })
+
+  socket.on("getStudents", async (data) => {
+    const { classId } = data;
+    console.log("getStudents for classId:", classId);
+    console.log("data", data);
+    const students = await databaseService.getStudents(classId);
+    console.log("students", students);
+    socket.emit("students", students );
+  })
+
+
 
   //   user_corpus example items:
  
