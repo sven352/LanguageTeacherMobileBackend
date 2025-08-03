@@ -1044,6 +1044,33 @@ const getStudents = async (classId) => {
     return students;
 }
 
+const addCorpusToClass = async (classId, corpusIds) => {
+    console.log("addCorpusToClass classId", classId, "corpusIds", corpusIds);
+    
+    // Validate inputs
+    if (!classId || !corpusIds || !Array.isArray(corpusIds)) {
+        throw new Error("Invalid classId or corpusIds provided");
+    }
+    
+    // Find the class
+    const classDetails = await Classes.findById(classId);
+    if (!classDetails) {
+        throw new Error(`Class not found with id: ${classId}`);
+    }
+    
+    // Convert corpusIds to ObjectId if they're strings
+    const objectIdCorpusIds = corpusIds.map(id => new ObjectId(id));
+    
+    // Add new corpus IDs to existing ones (avoid duplicates)
+    const existingCorpusIds = classDetails.corpusIds.map(id => id.toString());
+    const newCorpusIds = objectIdCorpusIds.filter(id => !existingCorpusIds.includes(id.toString()));
+    
+    // Update the class with new corpus IDs
+    classDetails.corpusIds.push(...newCorpusIds);
+    
+    return await classDetails.save();
+}
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1076,7 +1103,8 @@ export default {
     loadClasses,
     addClass,
     joinClass,
-    getStudents
+    getStudents,
+    addCorpusToClass
 };
 
 

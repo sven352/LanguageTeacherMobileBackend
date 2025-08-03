@@ -1014,6 +1014,37 @@ socket.on("requestExercisesNew", async (data) => {
     socket.emit("students", students );
   })
 
+  socket.on("addCorpusToClass", async (data) => {
+    try {
+      const { classId, corpusIds } = data;
+      console.log("addCorpusToClass event received:", { classId, corpusIds });
+      
+      // Validate input
+      if (!classId || !corpusIds || !Array.isArray(corpusIds)) {
+        socket.emit("corpusAddToClassError", { 
+          message: "Invalid classId or corpusIds provided" 
+        });
+        return;
+      }
+      
+      // Add corpus items to class
+      const updatedClass = await databaseService.addCorpusToClass(classId, corpusIds);
+      
+      // Emit success response
+      socket.emit("corpusAddedToClass", {
+        classId: updatedClass._id,
+        corpusIds: updatedClass.corpusIds,
+        message: `Successfully added ${corpusIds.length} corpus items to class`
+      });
+      
+    } catch (error) {
+      console.error("Error adding corpus to class:", error);
+      socket.emit("corpusAddToClassError", { 
+        message: error.message || "Failed to add corpus items to class" 
+      });
+    }
+  })
+
 
 
   //   user_corpus example items:

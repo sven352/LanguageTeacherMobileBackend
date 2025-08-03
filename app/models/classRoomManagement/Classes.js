@@ -31,6 +31,10 @@ const classSchema = new mongoose.Schema(
             type: [ObjectId],
             default: [],
         },
+        corpusIds: {
+            type: [ObjectId],
+            default: [],
+        },
     },
     { timestamps: true }
     );
