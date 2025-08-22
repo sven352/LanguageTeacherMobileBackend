@@ -1071,6 +1071,11 @@ const addCorpusToClass = async (classId, corpusIds) => {
     return await classDetails.save();
 }
 
+const loadClass = async (classId) => {
+    const classDetails = await Classes.findById(classId).populate("corpusIds");
+    return classDetails;
+}
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1104,7 +1109,8 @@ export default {
     addClass,
     joinClass,
     getStudents,
-    addCorpusToClass
+    addCorpusToClass,
+    loadClass,
 };
 
 

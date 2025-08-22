@@ -835,19 +835,18 @@ socket.on("requestExercisesNew", async (data) => {
 
  
   socket.on("deleteSelectedItems", async (data) => {
-      const {
-          studyLanguage = "fr",
-          contentType,
-          uiLanguage = "de",
-          userId,
-          cefr_levels = [],
-          topics = [],
-          corpus_ids = [],
-      } = data;
-
-      console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));
-
       try {
+        const {
+            studyLanguage = "fr",
+            contentType,
+            uiLanguage = "de",
+            userId,
+            cefr_levels = [],
+            topics = [],
+            corpus_ids = [],
+        } = data;
+
+        console.log("deleteSelectedItems:", JSON.stringify(data, null, 2));        
           // Process corpus_ids deletions
           for (const corpusId of corpus_ids) {
               console.log(`Deleting corpus item: ${corpusId}`);
@@ -933,16 +932,16 @@ socket.on("requestExercisesNew", async (data) => {
 
 
   socket.on("deleteCorpusItem", async (data) => {
-    const {
-      contentType = "vocabulary",
-      corpusId,
-      topicId = null,            // optional - helps the client update state
-      studyLanguage = "fr",
-      uiLanguage = "de",         // kept for symmetry, not used here
-      userId = "67c18da57d302b546db8be69", // TODO: replace with real user id
-    } = data;
 
-    try {
+    try {    
+      const {
+        contentType = "vocabulary",
+        corpusId,
+        topicId = null,            // optional - helps the client update state
+        studyLanguage = "fr",
+        uiLanguage = "de",         // kept for symmetry, not used here
+        userId = "67c18da57d302b546db8be69", // TODO: replace with real user id
+      } = data;
       console.log(`Deleting single corpus item ${corpusId} (topicId: ${topicId})`);
 
       // Re-use the existing bulk helper with a single-item payload
@@ -970,16 +969,21 @@ socket.on("requestExercisesNew", async (data) => {
   // class management
   socket.on("loadClasses", async (data) => {
     // load all classes from classes collection for the user
-    const userId = socket.decoded._id;
-    const { appMode } = data;
-    const classes = await databaseService.loadClasses(userId, appMode);
-    socket.emit("classesLoaded", { classes });
+    try {
+      const userId = socket.decoded._id;
+      const { appMode } = data;
+      const classes = await databaseService.loadClasses(userId, appMode);
+      socket.emit("classesLoaded", { classes });
+    } catch (error) {
+      console.error("Error loading classes:", error);
+      socket.emit("loadClassesError", { message: "Failed to load classes." });
+    }
   })
 
   socket.on("addClass", async (data) => {
-    const userId = socket.decoded._id;
-    const { title, subject } = data;
     try {
+      const userId = socket.decoded._id;
+      const { title, subject } = data;      
       const newClass = await databaseService.addClass(userId, title, subject);
       socket.emit("classAdded", {classData: newClass });
     } catch (error) {
@@ -993,10 +997,10 @@ socket.on("requestExercisesNew", async (data) => {
   })
 
   socket.on("joinClass", async (data) => {
-    const userId = socket.decoded._id;
-    const { code } = data;
-    console.log("joinClass", code);
     try {
+      const userId = socket.decoded._id;
+      const { code } = data;
+      console.log("joinClass", code);      
       const joinedClass = await databaseService.joinClass(userId, code);
       socket.emit("classJoined", { classData: joinedClass });
     } catch (error) {
@@ -1006,12 +1010,17 @@ socket.on("requestExercisesNew", async (data) => {
   })
 
   socket.on("getStudents", async (data) => {
-    const { classId } = data;
-    console.log("getStudents for classId:", classId);
-    console.log("data", data);
-    const students = await databaseService.getStudents(classId);
-    console.log("students", students);
-    socket.emit("students", students );
+    try {
+      const { classId } = data;
+      console.log("getStudents for classId:", classId);
+      console.log("data", data);
+      const students = await databaseService.getStudents(classId);
+      console.log("students", students);
+      socket.emit("students", students);
+    } catch (error) {
+      console.error("Error fetching students:", error);
+      socket.emit("error", { message: "Failed to fetch students." });
+    }
   })
 
   socket.on("addCorpusToClass", async (data) => {
@@ -1045,7 +1054,16 @@ socket.on("requestExercisesNew", async (data) => {
     }
   })
 
-
+  socket.on("loadClass", async (data) => {
+    try {
+      const { classId } = data;
+      const classDetails = await databaseService.loadClass(classId);
+      socket.emit("classLoaded", { classDetails: classDetails });
+    } catch (error) {
+      console.error("Error loading class:", error);
+      socket.emit("error", { message: "Failed to load class." });
+    }
+  })
 
   //   user_corpus example items:
  
