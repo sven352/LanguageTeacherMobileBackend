@@ -23,6 +23,7 @@ import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
 import { ObjectId } from "mongodb";
 import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
+import generateDraftRowSuggestion from "../services/tutor/nodes/draftSuggestion.js";
 import topicUpload from "../services/tutor/nodes/topicUpload.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -788,6 +789,27 @@ socket.on("requestExercisesNew", async (data) => {
     } catch (error) {
       console.error("Error generating subtopic items:", error);
       socket.emit("error", { message: "Failed to generate subtopic items." });
+    }
+  });
+
+  socket.on("generateDraftSuggestion", async (data) => {
+    const { topicId, existingRows, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data;
+    try {
+      console.log(`Generating draft suggestion for topic ${topicId} with ${existingRows.length} existing rows`);
+      
+      // Create a suggestion based on existing patterns
+      const suggestion = await generateDraftRowSuggestion(
+        { topicId, existingRows, contentType },
+        { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
+      );
+      
+      socket.emit("draftSuggestionGenerated", {
+        topicId,
+        suggestion: suggestion.suggestion
+      });
+    } catch (error) {
+      console.error("Error generating draft suggestion:", error);
+      socket.emit("error", { message: "Failed to generate draft suggestion." });
     }
   });
 

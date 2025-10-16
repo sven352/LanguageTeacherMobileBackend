@@ -7,8 +7,8 @@ import UserVocabularyTopic from "../models/UserVocabularyTopic.js";
 import UserCorpus from "../models/UserCorpus.js";
 import Module from "../models/Module.js";
 import User from "../models/User.js";
-import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
-import { ObjectId } from "mongodb";
+
+
 import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
 
@@ -55,6 +55,35 @@ const getVocabularyTopics = async (study_language, vocabulary_topic = null, voca
 
 const getVocabularyTopicById = async (vocabulary_topic_id) => {
     return await VocabularyTopic.findById(vocabulary_topic_id)
+}
+
+// Generic method to get topic by ID (works for both grammar and vocabulary)
+const getTopicById = async (topic_id) => {
+    // Try grammar first
+    let topic = await GrammarTopic.findById(topic_id);
+    if (topic) {
+        return {
+            _id: topic._id,
+            topicName: topic.grammar_topic,
+            subTopic: topic.grammar_subtopic,
+            type: 'grammar',
+            cefr_level: topic.cefr_level
+        };
+    }
+    
+    // If not found, try vocabulary
+    topic = await VocabularyTopic.findById(topic_id);
+    if (topic) {
+        return {
+            _id: topic._id,
+            topicName: topic.vocabulary_topic,
+            subTopic: topic.vocabulary_subtopic,
+            type: 'vocabulary',
+            cefr_level: topic.cefr_level
+        };
+    }
+    
+    return null;
 }
 
 // User Grammar
@@ -1052,6 +1081,7 @@ export default {
     getGrammarTopicById,
     getVocabularyTopics,
     getVocabularyTopicById,
+    getTopicById,
     getUserGrammarTopics,
     getUserGrammarTopicById,
     getUserGrammarTopicsByGrammarTopicId,
