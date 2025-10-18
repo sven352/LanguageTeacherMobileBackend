@@ -795,7 +795,8 @@ socket.on("requestExercisesNew", async (data) => {
   socket.on("generateDraftSuggestion", async (data) => {
     const { topicId, existingRows, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data;
     try {
-      console.log(`Generating draft suggestion for topic ${topicId} with ${existingRows.length} existing rows`);
+      console.log(`Generating draft suggestion for topic ${topicId} with ${existingRows.length} context rows`);
+      console.log('Context rows:', existingRows.map(row => `"${row.studyText}" | "${row.translationText}"`).join(', '));
       
       // Create a suggestion based on existing patterns
       const suggestion = await generateDraftRowSuggestion(
@@ -803,6 +804,7 @@ socket.on("requestExercisesNew", async (data) => {
         { configurable: { uiLanguage, studyLanguage, userId: new ObjectId(userId) } }
       );
       
+      console.log('Generated suggestion:', suggestion.suggestion);
       socket.emit("draftSuggestionGenerated", {
         topicId,
         suggestion: suggestion.suggestion

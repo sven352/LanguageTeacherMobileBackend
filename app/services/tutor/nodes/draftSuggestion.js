@@ -47,7 +47,7 @@ const generateDraftRowSuggestion = async (state, config) => {
 
     // Create the prompt template
     const promptTemplate = ChatPromptTemplate.fromTemplate(`
-You are an intelligent language learning content generator. Your task is to suggest the next logical entry for a vocabulary/grammar table.
+You are an intelligent language learning content generator. Your task is to suggest the next logical entry for a vocabulary/grammar table based on the provided context rows.
 
 Context:
 - Topic: {topicName} - {subTopic}
@@ -55,22 +55,28 @@ Context:
 - Study Language: {studyLanguageName}
 - UI Language: {uiLanguageName}
 
-Existing entries in the table:
+Context entries (these are either the last 3 entries or specifically selected entries):
 {existingRows}
 
 Instructions:
-1. Analyze the pattern in the existing entries
+1. Analyze the pattern in the provided context entries
 2. Generate a logical next entry that continues the sequence or pattern
-3. For vocabulary: Continue with related words, numbers, or logical progressions
-4. For grammar: Continue with related grammatical examples
+3. For vocabulary: Continue with related words, numbers, logical progressions, or thematic connections
+4. For grammar: Continue with related grammatical examples, verb conjugations, or sentence structures
 5. Ensure the suggestion fits the topic and maintains educational value
 6. The study text should be in {studyLanguageName}
 7. The translation should be in {uiLanguageName}
+8. Focus on the immediate pattern from the provided entries
 
-Examples of good patterns:
+Pattern examples to recognize:
 - Numbers: un|eins, deux|zwei, trois|drei → quatre|vier
-- Colors: rouge|rot, bleu|blau, vert|grün → jaune|gelb
-- Verbs: je mange|ich esse, tu manges|du isst → il mange|er isst
+- Colors: rouge|rot, bleu|blau, vert|grün → jaune|gelb  
+- Verb conjugations: je mange|ich esse, tu manges|du isst → il mange|er isst
+- Days/Months: lundi|Montag, mardi|Dienstag → mercredi|Mittwoch
+- Family: père|Vater, mère|Mutter → fils|Sohn
+- Body parts: tête|Kopf, bras|Arm → jambe|Bein
+
+If no clear pattern is evident, suggest a word that is thematically related to the topic.
 
 {format_instructions}
 `);
