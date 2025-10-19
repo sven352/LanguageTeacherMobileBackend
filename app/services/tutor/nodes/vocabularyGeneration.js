@@ -58,7 +58,7 @@ const vocabularyGeneration = async (state, config) => {
 
 
     const SYSTEM_TEMPLATE = `You are an expert personal language teacher. 
-    Given a topic, you are responsible for suggesting the vocabulary (words and phrases) that the user should learn nextfor that topic.
+    Given a topic, you are responsible for suggesting the vocabulary (words and phrases) that the user should learn next for that topic.
     You analyze the students proficiency and progress profile to ensure an optimal learning experience and adapt the difficulty of the vocabulary to the user's current knowledge.
     
     Topic for which you are generating the vocabulary:
@@ -79,7 +79,7 @@ const vocabularyGeneration = async (state, config) => {
     - Under "words" there should NEVER be names of people or conjugated verbs (e.g. mange, suis etc.).
     - NEVER include grammar terminology such as "sujet", "verbe", "objet" etc. as these are not vocabulary words the user should learn!
     - Phrases should alsways be concrete and complete examples (they should NEVER include spaceholders like "...", "[Name]" or similar).
-    - Also NEVER use slashes "/", use separate entries instead.
+    - Also NEVER use slashes "/"!!! Use separate entries instead.
     - All sentences should be real-life, useful sentences that the user can use in everyday situations (not like "I am a cat", more like "I am a student").
 
     Format your response in json format with the following keys:    

@@ -24,6 +24,7 @@ import databaseService from '../services/databaseService.js'; // default export
 import { ObjectId } from "mongodb";
 import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
 import generateDraftRowSuggestion from "../services/tutor/nodes/draftSuggestion.js";
+import customPromptVocabularyGeneration from "../services/tutor/nodes/customPromptVocabularyGeneration.js";
 import topicUpload from "../services/tutor/nodes/topicUpload.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -812,6 +813,56 @@ socket.on("requestExercisesNew", async (data) => {
     } catch (error) {
       console.error("Error generating draft suggestion:", error);
       socket.emit("error", { message: "Failed to generate draft suggestion." });
+    }
+  });
+
+  socket.on("generateWithPrompt", async (data) => {
+    const { topicId, prompt, studyLanguage, uiLanguage, userId, contentType = "vocabulary" } = data;
+    try {
+      console.log(`Generating items for topic ${topicId} with custom prompt: "${prompt}"`);
+      
+      // Validate prompt
+      if (!prompt || prompt.trim().length < 5) {
+        socket.emit("error", { message: "Please provide a more detailed prompt (at least 5 characters)." });
+        return;
+      }
+
+      // Use the dedicated custom prompt vocabulary generation service
+      const generated = await customPromptVocabularyGeneration(
+        { 
+          customPrompt: prompt.trim(),
+          contentType 
+        },
+        { 
+          configurable: { 
+            uiLanguage, 
+            studyLanguage, 
+            userId: new ObjectId(userId) 
+          } 
+        }
+      );
+
+      // Create a simplified topic structure for the upload
+      const customTopic = {
+        topic_name: `Custom: ${prompt.substring(0, 50)}${prompt.length > 50 ? '...' : ''}`,
+        topic_id: topicId,
+        topic_description: `Generated from custom prompt: "${prompt}"`
+      };
+
+      await topicUpload(
+        { selectedTopic: customTopic, vocabulary: generated.vocabulary },
+        { configurable: { userId: new ObjectId(userId), studyLanguage, uiLanguage } },
+        socket,
+        contentType
+      );
+
+      socket.emit("generationComplete", { 
+        message: `Generated items using custom prompt: "${prompt.substring(0, 30)}${prompt.length > 30 ? '...' : ''}"`,
+        topicId
+      });
+    } catch (error) {
+      console.error("Error generating with custom prompt:", error);
+      socket.emit("error", { message: "Failed to generate items with custom prompt." });
     }
   });
 
