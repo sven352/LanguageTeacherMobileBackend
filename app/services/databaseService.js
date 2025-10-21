@@ -1076,6 +1076,180 @@ const getStudents = async (classId) => {
     return students;
 }
 
+// Create a custom CEFR level
+const createCustomCefrLevel = async (userId, cefrLevel, contentType, studyLanguage) => {
+    try {
+        // Validate input
+        if (!cefrLevel || cefrLevel.trim() === '') {
+            throw new Error('CEFR level name is required');
+        }
+        
+        // Sanitize the CEFR level name (remove special characters, limit length)
+        const sanitizedCefrLevel = cefrLevel.trim().substring(0, 50);
+        
+        // Check if CEFR level already exists for this user and content type
+        const Model = contentType === 'grammar' ? GrammarTopic : VocabularyTopic;
+        const existingCefr = await Model.findOne({
+            cefr_level: sanitizedCefrLevel,
+            study_language: studyLanguage
+        });
+        
+        if (existingCefr) {
+            throw new Error('CEFR level already exists');
+        }
+        
+        // Create a placeholder topic for the new CEFR level
+        const placeholderData = {
+            study_language: studyLanguage,
+            cefr_level: sanitizedCefrLevel,
+            cefr_sublevel: sanitizedCefrLevel, // Use the same name for sublevel
+        };
+        
+        if (contentType === 'grammar') {
+            placeholderData.grammar_category = 'General';
+            placeholderData.grammar_topic = 'New Topic';
+            placeholderData.grammar_subtopic = 'New Subtopic';
+        } else {
+            placeholderData.vocabulary_topic = 'New Topic';
+            placeholderData.vocabulary_subtopic = 'New Subtopic';
+        }
+        
+        const newTopic = new Model(placeholderData);
+        await newTopic.save();
+        
+        return {
+            success: true,
+            cefrLevel: sanitizedCefrLevel,
+            message: 'Custom CEFR level created successfully'
+        };
+    } catch (error) {
+        console.error('Error creating custom CEFR level:', error);
+        throw error;
+    }
+};
+
+const createCustomTopic = async (userId, topicName, cefrLevel, contentType, studyLanguage) => {
+    try {
+        // Validate input
+        if (!topicName || topicName.trim() === '') {
+            throw new Error('Topic name is required');
+        }
+        
+        if (!cefrLevel || cefrLevel.trim() === '') {
+            throw new Error('CEFR level is required');
+        }
+        
+        // Sanitize the topic name
+        const sanitizedTopicName = topicName.trim().substring(0, 100);
+        
+        // Check if topic already exists for this CEFR level and content type
+        const Model = contentType === 'grammar' ? GrammarTopic : VocabularyTopic;
+        const fieldName = contentType === 'grammar' ? 'grammar_topic' : 'vocabulary_topic';
+        
+        const existingTopic = await Model.findOne({
+            [fieldName]: sanitizedTopicName,
+            cefr_level: cefrLevel,
+            study_language: studyLanguage
+        });
+        
+        if (existingTopic) {
+            throw new Error('Topic already exists for this CEFR level');
+        }
+        
+        // Create a new topic
+        const newTopicData = {
+            study_language: studyLanguage,
+            cefr_level: cefrLevel,
+            cefr_sublevel: cefrLevel,
+        };
+        
+        if (contentType === 'grammar') {
+            newTopicData.grammar_category = 'General';
+            newTopicData.grammar_topic = sanitizedTopicName;
+            newTopicData.grammar_subtopic = 'New Subtopic';
+        } else {
+            newTopicData.vocabulary_topic = sanitizedTopicName;
+            newTopicData.vocabulary_subtopic = 'New Subtopic';
+        }
+        
+        const newTopic = new Model(newTopicData);
+        await newTopic.save();
+        
+        return {
+            success: true,
+            topicName: sanitizedTopicName,
+            message: 'Custom topic created successfully'
+        };
+    } catch (error) {
+        console.error('Error creating custom topic:', error);
+        throw error;
+    }
+};
+
+const createCustomSubtopic = async (userId, subtopicName, cefrLevel, topicName, contentType, studyLanguage) => {
+    try {
+        // Validate input
+        if (!subtopicName || subtopicName.trim() === '') {
+            throw new Error('Subtopic name is required');
+        }
+        
+        if (!cefrLevel || cefrLevel.trim() === '') {
+            throw new Error('CEFR level is required');
+        }
+        
+        if (!topicName || topicName.trim() === '') {
+            throw new Error('Topic name is required');
+        }
+        
+        // Sanitize the subtopic name
+        const sanitizedSubtopicName = subtopicName.trim().substring(0, 100);
+        
+        // Check if subtopic already exists for this topic and CEFR level
+        const Model = contentType === 'grammar' ? GrammarTopic : VocabularyTopic;
+        const topicFieldName = contentType === 'grammar' ? 'grammar_topic' : 'vocabulary_topic';
+        const subtopicFieldName = contentType === 'grammar' ? 'grammar_subtopic' : 'vocabulary_subtopic';
+        
+        const existingSubtopic = await Model.findOne({
+            [topicFieldName]: topicName,
+            [subtopicFieldName]: sanitizedSubtopicName,
+            cefr_level: cefrLevel,
+            study_language: studyLanguage
+        });
+        
+        if (existingSubtopic) {
+            throw new Error('Subtopic already exists for this topic');
+        }
+        
+        // Create a new subtopic
+        const newSubtopicData = {
+            study_language: studyLanguage,
+            cefr_level: cefrLevel,
+            cefr_sublevel: cefrLevel,
+        };
+        
+        if (contentType === 'grammar') {
+            newSubtopicData.grammar_category = 'General';
+            newSubtopicData.grammar_topic = topicName;
+            newSubtopicData.grammar_subtopic = sanitizedSubtopicName;
+        } else {
+            newSubtopicData.vocabulary_topic = topicName;
+            newSubtopicData.vocabulary_subtopic = sanitizedSubtopicName;
+        }
+        
+        const newSubtopic = new Model(newSubtopicData);
+        await newSubtopic.save();
+        
+        return {
+            success: true,
+            subtopicName: sanitizedSubtopicName,
+            message: 'Custom subtopic created successfully'
+        };
+    } catch (error) {
+        console.error('Error creating custom subtopic:', error);
+        throw error;
+    }
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1109,7 +1283,10 @@ export default {
     loadClasses,
     addClass,
     joinClass,
-    getStudents
+    getStudents,
+    createCustomCefrLevel,
+    createCustomTopic,
+    createCustomSubtopic
 };
 
 

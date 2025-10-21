@@ -1042,6 +1042,103 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
+  // Create custom CEFR level
+  socket.on("createCustomCefrLevel", async (data) => {
+    const userId = socket.decoded._id;
+    const { cefrLevel, contentType, studyLanguage } = data;
+    
+    try {
+      console.log(`Creating custom CEFR level "${cefrLevel}" for user ${userId}`);
+      
+      const result = await databaseService.createCustomCefrLevel(
+        userId, 
+        cefrLevel, 
+        contentType, 
+        studyLanguage
+      );
+      
+      socket.emit("customCefrLevelCreated", {
+        success: true,
+        cefrLevel: result.cefrLevel,
+        message: result.message,
+        contentType
+      });
+      
+    } catch (error) {
+      console.error("Error creating custom CEFR level:", error);
+      socket.emit("customCefrLevelError", { 
+        success: false,
+        message: error.message || "Failed to create custom CEFR level." 
+      });
+    }
+  });
+
+  socket.on("createCustomTopic", async (data) => {
+    const userId = socket.decoded._id;
+    const { topicName, cefrLevel, contentType, studyLanguage } = data;
+    
+    try {
+      console.log(`Creating custom topic "${topicName}" for CEFR level "${cefrLevel}" for user ${userId}`);
+      
+      const result = await databaseService.createCustomTopic(
+        userId, 
+        topicName, 
+        cefrLevel,
+        contentType, 
+        studyLanguage
+      );
+      
+      socket.emit("customTopicCreated", {
+        success: true,
+        topicName: result.topicName,
+        cefrLevel,
+        message: result.message,
+        contentType
+      });
+      
+    } catch (error) {
+      console.error("Error creating custom topic:", error);
+      socket.emit("customTopicError", { 
+        success: false,
+        message: error.message || "Failed to create custom topic." 
+      });
+    }
+  });
+
+  socket.on("createCustomSubtopic", async (data) => {
+    const userId = socket.decoded._id;
+    const { subtopicName, cefrLevel, topicName, contentType, studyLanguage } = data;
+    
+    try {
+      console.log(`Creating custom subtopic "${subtopicName}" for topic "${topicName}" in CEFR level "${cefrLevel}" for user ${userId}`);
+      
+      const result = await databaseService.createCustomSubtopic(
+        userId, 
+        subtopicName, 
+        cefrLevel,
+        topicName,
+        contentType, 
+        studyLanguage
+      );
+      
+      socket.emit("customSubtopicCreated", {
+        success: true,
+        subtopicName: result.subtopicName,
+        topicName,
+        cefrLevel,
+        message: result.message,
+        contentType
+      });
+      
+    } catch (error) {
+      console.error("Error creating custom subtopic:", error);
+      socket.emit("customSubtopicError", { 
+        success: false,
+        message: error.message || "Failed to create custom subtopic." 
+      });
+    }
+  });
+
   // class management
   socket.on("loadClasses", async (data) => {
     // load all classes from classes collection for the user
