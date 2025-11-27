@@ -1081,16 +1081,13 @@ socket.on("requestExercisesNew", async (data) => {
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
-      const { title, subject, prompt, uploads } = data;
+      const { title, studyLanguage, knownLanguage, prompt, uploads } = data;
       
-      // Get user's UI language for known language (translation language)
-      const knownLanguage = socket.uiLanguage || "de";
-      
-      console.log("addLesson:", { title, subject, prompt, uploads: uploads?.length });
+      console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
       
       const newLesson = await databaseService.createLesson({
         title,
-        studyLanguage: subject,
+        studyLanguage,
         knownLanguage,
         ownerId: userId,
         prompt,

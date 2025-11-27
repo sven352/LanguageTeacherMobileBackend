@@ -50,7 +50,7 @@ IMPORTANT Guidelines:
 - NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
 - NEVER use placeholders like "...", "[name]", or similar in phrases
 - Phrases should be complete, real-life examples
-- Generate approximately 15-25 vocabulary items total
+- If no indication is given on how long the list should be, generate around 15-25 vocabulary items
 
 Format your response in JSON format with the following structure:
 - words: Array of objects, each containing:
