@@ -11,6 +11,8 @@ import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
 import { ObjectId } from "mongodb";
 import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
+import Lesson from "../models/lessonCreation/Lessons.js";
+import lessonBuilder from "./lessonBuilder.js";
 import { get } from "http";
 
 
@@ -1076,6 +1078,127 @@ const loadClass = async (classId) => {
     return classDetails;
 }
 
+// Lesson management
+const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [] }) => {
+
+    const vocabulary = await lessonBuilder.generateVocabListFromPromptAndUploads(prompt, uploads, studyLanguage, knownLanguage);
+
+    const newLesson = new Lesson({
+        title,
+        studyLanguage,
+        knownLanguage,
+        ownerId,
+        prompt,
+        uploads,
+        vocabulary: vocabulary,
+        status: "draft",
+    });
+    return await newLesson.save();
+};
+
+const loadLessons = async (userId) => {
+    return await Lesson.find({ ownerId: userId }).sort({ createdAt: -1 });
+};
+
+const loadLesson = async (lessonId) => {
+    return await Lesson.findById(lessonId);
+};
+
+const updateLesson = async (lessonId, updates) => {
+    return await Lesson.findByIdAndUpdate(
+        lessonId,
+        { $set: updates },
+        { new: true }
+    );
+};
+
+const deleteLesson = async (lessonId) => {
+    return await Lesson.findByIdAndDelete(lessonId);
+};
+
+const addVocabularyToLesson = async (lessonId, vocabularyItems) => {
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) {
+        throw new Error("Lesson not found");
+    }
+    
+    // Generate audio for each vocabulary item if not provided
+    for (const item of vocabularyItems) {
+        if (!item.studyLanguageAudio && item.studyLanguageText) {
+            try {
+                item.studyLanguageAudio = await synthesizeAndStoreAudio(
+                    lesson.studyLanguage,
+                    item.studyLanguageText
+                );
+            } catch (error) {
+                console.error("Failed to generate study language audio:", error);
+            }
+        }
+        if (!item.translationAudio && item.translationText) {
+            try {
+                item.translationAudio = await synthesizeAndStoreAudio(
+                    lesson.knownLanguage,
+                    item.translationText
+                );
+            } catch (error) {
+                console.error("Failed to generate translation audio:", error);
+            }
+        }
+    }
+    
+    lesson.vocabulary.push(...vocabularyItems);
+    return await lesson.save();
+};
+
+const updateVocabularyItem = async (lessonId, vocabularyItemId, updates) => {
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) {
+        throw new Error("Lesson not found");
+    }
+    
+    const vocabItem = lesson.vocabulary.id(vocabularyItemId);
+    if (!vocabItem) {
+        throw new Error("Vocabulary item not found");
+    }
+    
+    // Update fields
+    Object.assign(vocabItem, updates);
+    
+    // Regenerate audio if text changed
+    if (updates.studyLanguageText && updates.studyLanguageText !== vocabItem.studyLanguageText) {
+        try {
+            vocabItem.studyLanguageAudio = await synthesizeAndStoreAudio(
+                lesson.studyLanguage,
+                updates.studyLanguageText
+            );
+        } catch (error) {
+            console.error("Failed to generate study language audio:", error);
+        }
+    }
+    if (updates.translationText && updates.translationText !== vocabItem.translationText) {
+        try {
+            vocabItem.translationAudio = await synthesizeAndStoreAudio(
+                lesson.knownLanguage,
+                updates.translationText
+            );
+        } catch (error) {
+            console.error("Failed to generate translation audio:", error);
+        }
+    }
+    
+    return await lesson.save();
+};
+
+const deleteVocabularyItem = async (lessonId, vocabularyItemId) => {
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) {
+        throw new Error("Lesson not found");
+    }
+    
+    lesson.vocabulary.id(vocabularyItemId).remove();
+    return await lesson.save();
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1111,6 +1234,15 @@ export default {
     getStudents,
     addCorpusToClass,
     loadClass,
+    // Lesson management
+    createLesson,
+    loadLessons,
+    loadLesson,
+    updateLesson,
+    deleteLesson,
+    addVocabularyToLesson,
+    updateVocabularyItem,
+    deleteVocabularyItem,
 };
 
 

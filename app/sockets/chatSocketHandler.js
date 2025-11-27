@@ -1065,6 +1065,143 @@ socket.on("requestExercisesNew", async (data) => {
     }
   })
 
+  // Lesson management socket events
+  socket.on("loadLessons", async (data) => {
+    try {
+      const userId = socket.decoded._id;
+      console.log("loadLessons for userId:", userId);
+      const lessons = await databaseService.loadLessons(userId);
+      socket.emit("lessonsLoaded", { lessons });
+    } catch (error) {
+      console.error("Error loading lessons:", error);
+      socket.emit("error", { message: "Failed to load lessons." });
+    }
+  });
+
+  socket.on("addLesson", async (data) => {
+    try {
+      const userId = socket.decoded._id;
+      const { title, subject, prompt, uploads } = data;
+      
+      // Get user's UI language for known language (translation language)
+      const knownLanguage = socket.uiLanguage || "de";
+      
+      console.log("addLesson:", { title, subject, prompt, uploads: uploads?.length });
+      
+      const newLesson = await databaseService.createLesson({
+        title,
+        studyLanguage: subject,
+        knownLanguage,
+        ownerId: userId,
+        prompt,
+        uploads: uploads || [],
+      });
+      
+      socket.emit("lessonAdded", { lessonData: newLesson });
+    } catch (error) {
+      console.error("Error adding lesson:", error);
+      socket.emit("addLessonError", { message: error.message || "Failed to add lesson" });
+    }
+  });
+
+  socket.on("loadLesson", async (data) => {
+    try {
+      const { lessonId } = data;
+      console.log("loadLesson:", lessonId);
+      const lesson = await databaseService.loadLesson(lessonId);
+      
+      if (!lesson) {
+        socket.emit("loadLessonError", { message: "Lesson not found" });
+        return;
+      }
+      
+      socket.emit("lessonLoaded", { lesson });
+    } catch (error) {
+      console.error("Error loading lesson:", error);
+      socket.emit("loadLessonError", { message: "Failed to load lesson" });
+    }
+  });
+
+  socket.on("updateLesson", async (data) => {
+    try {
+      const { lessonId, updates } = data;
+      console.log("updateLesson:", lessonId, updates);
+      
+      const updatedLesson = await databaseService.updateLesson(lessonId, updates);
+      
+      if (!updatedLesson) {
+        socket.emit("updateLessonError", { message: "Lesson not found" });
+        return;
+      }
+      
+      socket.emit("lessonUpdated", { lesson: updatedLesson });
+    } catch (error) {
+      console.error("Error updating lesson:", error);
+      socket.emit("updateLessonError", { message: error.message || "Failed to update lesson" });
+    }
+  });
+
+  socket.on("deleteLesson", async (data) => {
+    try {
+      const { lessonId } = data;
+      console.log("deleteLesson:", lessonId);
+      
+      const deletedLesson = await databaseService.deleteLesson(lessonId);
+      
+      if (!deletedLesson) {
+        socket.emit("deleteLessonError", { message: "Lesson not found" });
+        return;
+      }
+      
+      socket.emit("lessonDeleted", { lessonId });
+    } catch (error) {
+      console.error("Error deleting lesson:", error);
+      socket.emit("deleteLessonError", { message: error.message || "Failed to delete lesson" });
+    }
+  });
+
+  socket.on("addVocabularyToLesson", async (data) => {
+    try {
+      const { lessonId, vocabularyItems } = data;
+      console.log("addVocabularyToLesson:", lessonId, vocabularyItems?.length);
+      
+      const updatedLesson = await databaseService.addVocabularyToLesson(lessonId, vocabularyItems);
+      
+      socket.emit("vocabularyAddedToLesson", { lesson: updatedLesson });
+    } catch (error) {
+      console.error("Error adding vocabulary to lesson:", error);
+      socket.emit("addVocabularyError", { message: error.message || "Failed to add vocabulary" });
+    }
+  });
+
+  socket.on("updateVocabularyItem", async (data) => {
+    try {
+      const { lessonId, vocabularyItemId, updates } = data;
+      console.log("updateVocabularyItem:", lessonId, vocabularyItemId);
+      
+      const updatedLesson = await databaseService.updateVocabularyItem(lessonId, vocabularyItemId, updates);
+      
+      socket.emit("vocabularyItemUpdated", { lesson: updatedLesson });
+    } catch (error) {
+      console.error("Error updating vocabulary item:", error);
+      socket.emit("updateVocabularyItemError", { message: error.message || "Failed to update vocabulary item" });
+    }
+  });
+
+  socket.on("deleteVocabularyItem", async (data) => {
+    try {
+      const { lessonId, vocabularyItemId } = data;
+      console.log("deleteVocabularyItem:", lessonId, vocabularyItemId);
+      
+      const updatedLesson = await databaseService.deleteVocabularyItem(lessonId, vocabularyItemId);
+      
+      socket.emit("vocabularyItemDeleted", { lesson: updatedLesson });
+    } catch (error) {
+      console.error("Error deleting vocabulary item:", error);
+      socket.emit("deleteVocabularyItemError", { message: error.message || "Failed to delete vocabulary item" });
+    }
+  });
+
   //   user_corpus example items:
  
  

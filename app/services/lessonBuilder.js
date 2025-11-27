@@ -1,0 +1,164 @@
+import { z } from "zod";
+import { ChatPromptTemplate } from "@langchain/core/prompts";
+import { RunnableSequence } from "@langchain/core/runnables";
+import { StructuredOutputParser } from "langchain/output_parsers";
+import jsonLlm from "./tutor/model.js";
+import synthesizeAndStoreAudio from "./audioService.js";
+
+// Helper function to generate vocabulary from prompt and uploads
+const generateVocabListFromPromptAndUploads = async (prompt, uploads, studyLanguage, knownLanguage) => {
+    const languageMapper = {
+        "de": "German",
+        "fr": "French",
+        "us": "English",
+        "gb": "English",
+        "es": "Spanish",
+        "it": "Italian",
+        "pt": "Portuguese",
+    };
+
+    const studyLanguageText = languageMapper[studyLanguage] || studyLanguage;
+    const knownLanguageText = languageMapper[knownLanguage] || knownLanguage;
+
+    // Build context from uploads
+    let uploadContext = "";
+    if (uploads && uploads.length > 0) {
+        uploadContext = `\n\nThe user has uploaded ${uploads.length} file(s) for additional context:\n`;
+        uploads.forEach((upload, index) => {
+            uploadContext += `${index + 1}. ${upload.name} (${upload.type})\n`;
+        });
+        uploadContext += "\nConsider these materials when generating the vocabulary list.";
+    }
+
+    const SYSTEM_TEMPLATE = `You are an expert language teacher creating a vocabulary lesson.
+    
+The user wants to learn ${studyLanguageText} and already knows ${knownLanguageText}.
+
+User's request/prompt:
+{prompt}
+{uploadContext}
+
+Your task is to generate a comprehensive vocabulary list based on the user's request. 
+Create practical, useful vocabulary that the learner can immediately apply in real-world situations.
+
+IMPORTANT Guidelines:
+- Generate vocabulary items that are relevant to the topic described in the prompt
+- Focus on practical, everyday vocabulary that learners can use in conversations
+- Include a mix of words, common phrases, and useful expressions
+- All vocabulary should be appropriate for language learners
+- Provide accurate translations
+- NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
+- NEVER use placeholders like "...", "[name]", or similar in phrases
+- Phrases should be complete, real-life examples
+- Generate approximately 15-25 vocabulary items total
+
+Format your response in JSON format with the following structure:
+- words: Array of objects, each containing:
+  - studyLanguageText: the word in ${studyLanguageText}
+  - translationText: the translation in ${knownLanguageText}
+- phrases: Array of objects, each containing:
+  - studyLanguageText: the phrase/sentence in ${studyLanguageText}
+  - translationText: the translation in ${knownLanguageText}`;
+
+    const parser = StructuredOutputParser.fromZodSchema(
+        z.object({
+            words: z.array(z.object({
+                studyLanguageText: z.string(),
+                translationText: z.string(),
+            })).optional(),
+            phrases: z.array(z.object({
+                studyLanguageText: z.string(),
+                translationText: z.string(),
+            })).optional(),
+        })
+    );
+
+    const promptTemplate = ChatPromptTemplate.fromMessages([
+        ["system", SYSTEM_TEMPLATE],
+    ]);
+
+    const chain = RunnableSequence.from([
+        {
+            prompt: (i) => i.prompt,
+            uploadContext: (i) => i.uploadContext,
+        },
+        promptTemplate,
+        jsonLlm,
+        parser,
+    ]);
+
+    console.log("Generating vocabulary from prompt and uploads...");
+    const start = new Date();
+
+    const response = await chain.invoke({
+        prompt: prompt || "Generate general vocabulary for beginners",
+        uploadContext: uploadContext,
+    });
+
+    const end = new Date() - start;
+    const seconds = Math.floor(end / 1000);
+    console.log(`Vocabulary generated in ${seconds} seconds`);
+    console.log("Generated vocabulary items:", response.words?.length || 0, "words,", response.phrases?.length || 0, "phrases");
+
+    // Transform to lesson vocabulary schema format and generate audio
+    const vocabularyItems = [];
+
+    // Process words
+    if (response.words) {
+        for (const word of response.words) {
+            try {
+                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, word.studyLanguageText);
+                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, word.translationText);
+                
+                vocabularyItems.push({
+                    studyLanguageText: word.studyLanguageText,
+                    studyLanguageAudio: studyAudio,
+                    translationText: word.translationText,
+                    translationAudio: translationAudio,
+                    category: "mandatory",
+                });
+            } catch (error) {
+                console.error(`Failed to generate audio for word: ${word.studyLanguageText}`, error);
+                // Still add the item without audio
+                vocabularyItems.push({
+                    studyLanguageText: word.studyLanguageText,
+                    translationText: word.translationText,
+                    category: "mandatory",
+                });
+            }
+        }
+    }
+
+    // Process phrases
+    if (response.phrases) {
+        for (const phrase of response.phrases) {
+            try {
+                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, phrase.studyLanguageText);
+                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, phrase.translationText);
+                
+                vocabularyItems.push({
+                    studyLanguageText: phrase.studyLanguageText,
+                    studyLanguageAudio: studyAudio,
+                    translationText: phrase.translationText,
+                    translationAudio: translationAudio,
+                    category: "mandatory",
+                });
+            } catch (error) {
+                console.error(`Failed to generate audio for phrase: ${phrase.studyLanguageText}`, error);
+                // Still add the item without audio
+                vocabularyItems.push({
+                    studyLanguageText: phrase.studyLanguageText,
+                    translationText: phrase.translationText,
+                    category: "mandatory",
+                });
+            }
+        }
+    }
+
+    console.log(`Total vocabulary items created: ${vocabularyItems.length}`);
+    return vocabularyItems;
+};
+
+export default {
+    generateVocabListFromPromptAndUploads,
+};
