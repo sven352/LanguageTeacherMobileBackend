@@ -1233,6 +1233,22 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
+  socket.on("loadAssignment", async (data) => {
+    try {
+      const { assignmentId } = data;
+      console.log("loadAssignment:", assignmentId);
+      const assignment = await databaseService.loadAssignment(assignmentId);
+      if (!assignment) {
+        socket.emit("loadAssignmentError", { message: "Assignment not found" });
+        return;
+      }
+      socket.emit("assignmentLoaded", { assignment });
+    } catch (error) {
+      console.error("Error loading assignment:", error);
+      socket.emit("loadAssignmentError", { message: error.message || "Failed to load assignment" });
+    }
+  });
+
   //   user_corpus example items:
  
  

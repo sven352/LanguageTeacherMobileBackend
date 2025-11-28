@@ -1245,6 +1245,10 @@ const loadAssignments = async (classId) => {
     return await Assignment.find({ classId }).sort({ createdAt: -1 });
 };
 
+const loadAssignment = async (assignmentId) => {
+    return await Assignment.findById(assignmentId).lean();
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1291,6 +1295,7 @@ export default {
     deleteVocabularyItem,
     assignLessonToClass,
     loadAssignments,
+    loadAssignment,
 };
 
 
