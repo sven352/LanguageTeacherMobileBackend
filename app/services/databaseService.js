@@ -11,7 +11,8 @@ import connectMongoDB, { disconnectMongoDB } from "../db/mongodbConnection.js";
 import { ObjectId } from "mongodb";
 import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
-import Lesson from "../models/lessonCreation/Lessons.js";
+import Lesson from "../models/lessons/Lessons.js";
+import Assignment from "../models/assignments/assignments.js";
 import lessonBuilder from "./lessonBuilder.js";
 import { get } from "http";
 
@@ -1199,6 +1200,51 @@ const deleteVocabularyItem = async (lessonId, vocabularyItemId) => {
     return await lesson.save();
 };
 
+const assignLessonToClass = async ({ lessonId, classId, vocabulary, startDate, endDate, ownerId }) => {
+    // 1. Fetch original lesson
+    const lesson = await Lesson.findById(lessonId);
+    if (!lesson) throw new Error("Lesson not found");
+
+    // 2. Filter and transform vocabulary
+    // vocabulary input is [{ vocabularyId, isMandatory }]
+    const selectedVocabIds = new Set(vocabulary.map(v => v.vocabularyId));
+    const vocabMap = new Map(vocabulary.map(v => [v.vocabularyId, v.isMandatory]));
+
+    const newVocabulary = lesson.vocabulary
+        .filter(item => selectedVocabIds.has(item._id.toString()))
+        .map(item => ({
+            studyLanguageText: item.studyLanguageText,
+            studyLanguageAudio: item.studyLanguageAudio,
+            translationText: item.translationText,
+            translationAudio: item.translationAudio,
+            notes: item.notes,
+            category: vocabMap.get(item._id.toString()) ? "mandatory" : "optional",
+        }));
+
+    // 3. Create Assignment
+    const assignment = new Assignment({
+        title: lesson.title,
+        studyLanguage: lesson.studyLanguage,
+        knownLanguage: lesson.knownLanguage,
+        ownerId: ownerId,
+        classId: classId,
+        lessonId: lessonId,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+        prompt: lesson.prompt,
+        uploads: lesson.uploads, // Copy uploads
+        vocabulary: newVocabulary,
+        status: "active"
+    });
+
+    await assignment.save();
+    return assignment;
+};
+
+const loadAssignments = async (classId) => {
+    return await Assignment.find({ classId }).sort({ createdAt: -1 });
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1243,6 +1289,8 @@ export default {
     addVocabularyToLesson,
     updateVocabularyItem,
     deleteVocabularyItem,
+    assignLessonToClass,
+    loadAssignments,
 };
 
 

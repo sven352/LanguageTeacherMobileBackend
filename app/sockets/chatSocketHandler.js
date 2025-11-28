@@ -1199,6 +1199,40 @@ socket.on("requestExercisesNew", async (data) => {
     }
   });
 
+  socket.on("assignLessonToClass", async (data) => {
+    try {
+      const { lessonId, classId, vocabulary, startDate, endDate } = data;
+      console.log("assignLessonToClass:", lessonId, classId);
+      
+      const userId = socket.decoded._id;
+      const assignment = await databaseService.assignLessonToClass({
+        lessonId,
+        classId,
+        vocabulary,
+        startDate,
+        endDate,
+        ownerId: userId
+      });
+      
+      socket.emit("lessonAssigned", { assignment });
+    } catch (error) {
+      console.error("Error assigning lesson:", error);
+      socket.emit("assignLessonError", { message: error.message || "Failed to assign lesson" });
+    }
+  });
+
+  socket.on("loadAssignments", async (data) => {
+    try {
+      const { classId } = data;
+      console.log("loadAssignments:", classId);
+      const assignments = await databaseService.loadAssignments(classId);
+      socket.emit("assignmentsLoaded", { assignments });
+    } catch (error) {
+      console.error("Error loading assignments:", error);
+      socket.emit("loadAssignmentsError", { message: error.message || "Failed to load assignments" });
+    }
+  });
+
   //   user_corpus example items:
  
  
