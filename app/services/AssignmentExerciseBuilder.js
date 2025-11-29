@@ -23,8 +23,14 @@ class AssignmentExerciseBuilder {
     if (!audioUrl) return null;
     try {
       const response = await fetch(audioUrl);
+      if (!response.ok) {
+        console.error(`Failed to fetch audio: ${response.status} ${response.statusText}`);
+        return null;
+      }
       const buffer = await response.buffer();
-      return buffer.toString("base64");
+      const base64 = buffer.toString("base64");
+      // Return with proper data URL prefix for audio/mpeg (most TTS services use MP3)
+      return `data:audio/mpeg;base64,${base64}`;
     } catch (error) {
       console.error("Error fetching audio:", error);
       return null;
