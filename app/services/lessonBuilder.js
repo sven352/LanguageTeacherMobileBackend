@@ -116,6 +116,7 @@ Format your response in JSON format with the following structure:
                     translationText: word.translationText,
                     translationAudio: translationAudio,
                     category: "mandatory",
+                    itemType: "word",
                 });
             } catch (error) {
                 console.error(`Failed to generate audio for word: ${word.studyLanguageText}`, error);
@@ -124,6 +125,7 @@ Format your response in JSON format with the following structure:
                     studyLanguageText: word.studyLanguageText,
                     translationText: word.translationText,
                     category: "mandatory",
+                    itemType: "word",
                 });
             }
         }
@@ -142,6 +144,7 @@ Format your response in JSON format with the following structure:
                     translationText: phrase.translationText,
                     translationAudio: translationAudio,
                     category: "mandatory",
+                    itemType: "sentence",
                 });
             } catch (error) {
                 console.error(`Failed to generate audio for phrase: ${phrase.studyLanguageText}`, error);
@@ -150,6 +153,7 @@ Format your response in JSON format with the following structure:
                     studyLanguageText: phrase.studyLanguageText,
                     translationText: phrase.translationText,
                     category: "mandatory",
+                    itemType: "sentence",
                 });
             }
         }

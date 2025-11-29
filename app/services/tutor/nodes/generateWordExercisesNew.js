@@ -28,7 +28,7 @@ task: 'repeatWord', difficulty: 'intermediate', from: 'foreign', inputModality: 
 #########
 
 For each vocabulary item in the userPerformanceData, you only need to return:
-- user_corpus_id (NEEDS TO BE THE SAME AS THE ORIGINAL user_corpus_id)
+- vocabulary_item_id (NEEDS TO BE THE SAME AS THE ORIGINAL vocabulary_item_id)
 - difficulty ("easy", "intermediate", "advanced")
 - task (string)
 - from ("foreign" or "native")
@@ -36,7 +36,7 @@ For each vocabulary item in the userPerformanceData, you only need to return:
 - to ("foreign" or "native")
 - outputModality ("choices", "blocks", "text", "audio")
 
-NOTE: The user_corpus_id needs to be the same as the original user_corpus_id.
+NOTE: The vocabulary_item_id needs to be the same as the original vocabulary_item_id.
 Return a JSON object with a single key "exercises" that is an array of these objects.
 
 Select exercises that are intermediate or advanced in difficulty level!!!
@@ -52,7 +52,7 @@ Here is the user's performance data:
   const exerciseSchema = z.object({
     exercises: z.array(
       z.object({
-        user_corpus_id: z.string(),
+        vocabulary_item_id: z.string(),
         difficulty: z.enum(["easy", "intermediate", "advanced"]),
         task: z.string(),
         from: z.enum(["foreign", "native"]),

@@ -22,6 +22,12 @@ const vocabularyItemSchema = new mongoose.Schema({
     enum: ["mandatory", "optional", "supplementary"],
     default: "mandatory",
   },
+  itemType: {
+    type: String,
+    enum: ["word", "sentence"],
+    required: true,
+    default: "word",
+  },
   notes: {
     type: String,
     required: false,

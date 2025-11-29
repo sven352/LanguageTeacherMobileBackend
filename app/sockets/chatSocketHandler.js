@@ -12,12 +12,16 @@ import SpeechService from "../services/speechService.js";
 import dbService from "../services/dbService.js";
 import ExerciseBuilder from "../services/exerciseBuilder.js";
 import ExerciseBuilderNew from "../services/exerciseBuilderNew.js";
+import AssignmentExerciseBuilder from "../services/AssignmentExerciseBuilder.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
 import generateWordExercises from "../services/tutor/nodes/generateWordExercises.js";
 import generateSentenceExercises from "../services/tutor/nodes/generateSentenceExercises.js";
-import Exercise from "../models/exerciseModel.js"; 
+import Exercise from "../models/exerciseModel.js";
+import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
+import ExerciseResult from "../models/assignments/ExerciseResult.js";
+import Assignment from "../models/assignments/assignments.js"; 
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
@@ -1246,6 +1250,231 @@ socket.on("requestExercisesNew", async (data) => {
     } catch (error) {
       console.error("Error loading assignment:", error);
       socket.emit("loadAssignmentError", { message: error.message || "Failed to load assignment" });
+    }
+  });
+
+  /**
+   * Start practice session for an assignment
+   * Creates exercises for selected vocabulary items
+   */
+  socket.on("startPracticeSession", async (data) => {
+    try {
+      const { assignmentId, selectedVocabularyIds, tasks, inputModalities, outputModalities } = data;
+      const studentId = socket.decoded._id;
+      const username = socket.decoded.username;
+      
+      console.log("startPracticeSession:", { assignmentId, studentId, selectedCount: selectedVocabularyIds?.length });
+
+      // Load assignment
+      const assignment = await Assignment.findById(assignmentId).lean();
+      if (!assignment) {
+        socket.emit("practiceSessionError", { message: "Assignment not found" });
+        return;
+      }
+
+      // Filter selected vocabulary items
+      const selectedVocabulary = assignment.vocabulary.filter(item =>
+        selectedVocabularyIds.includes(item._id.toString())
+      );
+
+      if (selectedVocabulary.length === 0) {
+        socket.emit("practiceSessionError", { message: "No vocabulary items selected" });
+        return;
+      }
+
+      // Load or create student progress
+      let studentProgress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId,
+      });
+
+      if (!studentProgress) {
+        // Initialize progress for this student
+        studentProgress = new StudentAssignmentProgress({
+          studentId,
+          assignmentId,
+          classId: assignment.classId,
+          vocabularyProgress: assignment.vocabulary.map(item => ({
+            vocabularyItemId: item._id,
+            status: "not_started",
+          })),
+        });
+        studentProgress.recalculateOverallProgress();
+        await studentProgress.save();
+      }
+
+      // Build exercises using the new builder
+      const exerciseBuilder = new AssignmentExerciseBuilder(
+        assignment.knownLanguage,
+        assignment.studyLanguage,
+        { user_id: studentId }
+      );
+
+      const config = {
+        tasks: tasks || [],
+        inputModalities: inputModalities || [],
+        outputModalities: outputModalities || [],
+      };
+
+      console.log("Building exercises with config:", config);
+      const exercises = await exerciseBuilder.buildExercises(
+        selectedVocabulary,
+        studentProgress,
+        config
+      );
+
+      if (!exercises || exercises.length === 0) {
+        socket.emit("practiceSessionError", { message: "Failed to generate exercises" });
+        return;
+      }
+
+      // Create session ID
+      const exercise_session_id = exercises[0]?.exercise_session_id || `session-${Date.now()}`;
+
+      // Store exercises in database for tracking
+      const exerciseDocuments = exercises.map(ex => ({
+        user_id: studentId,
+        username: username,
+        exercise_session_id,
+        task: ex.task,
+        inputModality: ex.inputModality,
+        outputModality: ex.outputModality,
+        question: ex.question,
+        corpus_id: ex.vocabularyItemId?.toString(),
+      }));
+
+      await Exercise.insertMany(exerciseDocuments);
+
+      console.log(`Generated ${exercises.length} exercises for session ${exercise_session_id}`);
+
+      // Emit exercises to frontend
+      socket.emit("exercises", { 
+        exercises,
+        sessionId: exercise_session_id,
+        assignmentId: assignmentId.toString(),
+      });
+
+    } catch (error) {
+      console.error("Error starting practice session:", error);
+      socket.emit("practiceSessionError", { 
+        message: error.message || "Failed to start practice session" 
+      });
+    }
+  });
+
+  /**
+   * Evaluate student answer during practice
+   */
+  socket.on("evaluateAssignmentAnswer", async (data) => {
+    try {
+      const { 
+        exerciseId, 
+        exerciseSessionId,
+        assignmentId, 
+        vocabularyItemId, 
+        userAnswer, 
+        correctAnswer,
+        task,
+        inputModality,
+        outputModality,
+        timeSpentSeconds,
+      } = data;
+      const studentId = socket.decoded._id;
+
+      console.log("evaluateAssignmentAnswer:", { 
+        studentId, 
+        assignmentId, 
+        vocabularyItemId,
+        task 
+      });
+
+      // Determine if answer is correct
+      let isCorrect = false;
+      let feedback = "";
+
+      if (outputModality === "audio") {
+        // For audio answers, use LLM evaluation
+        try {
+          const evaluation = await evaluateUserAnswer(
+            { answer: userAnswer, solution: correctAnswer },
+            { configurable: { uiLanguage: socket.uiLanguage } }
+          );
+          isCorrect = evaluation.isCorrect;
+          feedback = evaluation.feedback || "";
+        } catch (error) {
+          console.error("Error evaluating audio answer:", error);
+          isCorrect = false;
+          feedback = "Error evaluating answer";
+        }
+      } else {
+        // For text/choice answers, simple string comparison
+        const normalizedAnswer = userAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
+        const normalizedCorrect = correctAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
+        isCorrect = normalizedAnswer === normalizedCorrect;
+      }
+
+      // Update student progress
+      const studentProgress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId,
+      });
+
+      if (studentProgress) {
+        studentProgress.updateVocabularyProgress(vocabularyItemId, isCorrect, task);
+        studentProgress.totalExercisesCompleted += 1;
+        if (timeSpentSeconds) {
+          studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
+        }
+        studentProgress.recalculateOverallProgress();
+        await studentProgress.save();
+      }
+
+      // Store exercise result
+      const exerciseResult = new ExerciseResult({
+        studentId,
+        assignmentId,
+        vocabularyItemId,
+        exerciseSessionId,
+        exerciseId,
+        task,
+        inputModality,
+        outputModality,
+        questionText: correctAnswer,
+        correctAnswer,
+        userAnswer,
+        isCorrect,
+        timeSpentSeconds,
+        feedback,
+      });
+      await exerciseResult.save();
+
+      // Update the exercise document
+      if (exerciseId) {
+        await Exercise.findByIdAndUpdate(exerciseId, {
+          correct: isCorrect,
+          userAnswerText: userAnswer,
+          lastAttemptAt: new Date(),
+        });
+      }
+
+      // Emit evaluation result
+      socket.emit("evaluation", {
+        exerciseId,
+        isCorrect,
+        feedback,
+        progress: studentProgress ? {
+          overallProgress: studentProgress.overallProgress,
+          vocabularyProgress: studentProgress.vocabularyProgress.find(
+            vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+          ),
+        } : null,
+      });
+
+    } catch (error) {
+      console.error("Error evaluating assignment answer:", error);
+      socket.emit("evaluationError", { 
+        message: error.message || "Failed to evaluate answer" 
+      });
     }
   });
 
