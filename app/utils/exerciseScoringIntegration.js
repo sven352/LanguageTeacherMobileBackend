@@ -85,7 +85,38 @@ export function buildProficiencyProfile(vocabProgress) {
 }
 
 /**
+ * Determine current learning stage for a specific vocabulary item
+ * 
+ * @param {Object} vocabProgress - Vocabulary progress object for a single item
+ * @returns {number} Stage number (1, 2, or 3)
+ */
+export function determineVocabItemStage(vocabProgress) {
+  if (!vocabProgress || vocabProgress.attemptsCount === 0) {
+    return 1; // Not started = Stage 1
+  }
+  
+  const accuracy = vocabProgress.correctCount / vocabProgress.attemptsCount;
+  const attempts = vocabProgress.attemptsCount;
+  
+  // Stage 1: Beginner - low accuracy or few attempts
+  // Less than 60% accuracy, or fewer than 5 attempts
+  if (accuracy < 0.6 || attempts < 5) {
+    return 1;
+  }
+  
+  // Stage 3: Advanced - high accuracy with good confidence
+  // 80%+ accuracy with 8+ attempts, or mastered status
+  if ((accuracy >= 0.8 && attempts >= 8) || vocabProgress.status === 'mastered') {
+    return 3;
+  }
+  
+  // Stage 2: Intermediate - decent performance, building confidence
+  return 2;
+}
+
+/**
  * Determine current learning stage based on overall progress
+ * (Kept for backward compatibility, but prefer determineVocabItemStage)
  * 
  * @param {Object} progress - StudentAssignmentProgress document
  * @returns {number} Stage number (1, 2, or 3)
@@ -157,8 +188,8 @@ export async function getNextExerciseForVocabItem(
   // Build proficiency profile
   const proficiency = buildProficiencyProfile(vocabProgress);
   
-  // Determine current stage
-  const currentStage = determineStudentStage(progress);
+  // Determine current stage for THIS vocabulary item
+  const currentStage = determineVocabItemStage(vocabProgress);
   
   // Get skill weights and student preferences
   const skillWeights = options.skillWeights || createDefaultSkillWeights();
@@ -408,6 +439,7 @@ async function example3() {
 
 export default {
   buildProficiencyProfile,
+  determineVocabItemStage,
   determineStudentStage,
   getNextExerciseForVocabItem,
   getNextExercisesForItems,

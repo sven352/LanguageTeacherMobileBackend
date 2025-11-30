@@ -9,7 +9,7 @@
 import { getBestExerciseForItem } from '../utils/exerciseScoring.js';
 import { 
   buildProficiencyProfile, 
-  determineStudentStage 
+  determineVocabItemStage 
 } from '../utils/exerciseScoringIntegration.js';
 import axios from 'axios';
 
@@ -37,9 +37,6 @@ class SessionExerciseBuilder {
     }
 
     const sessionId = `session-${Date.now()}`;
-    const currentStage = studentProgress ? determineStudentStage(studentProgress) : 1;
-    
-    console.log('[SessionExerciseBuilder] Current stage:', currentStage);
 
     const exercises = [];
 
@@ -47,6 +44,14 @@ class SessionExerciseBuilder {
       try {
         // Get proficiency profile for this item
         const proficiency = this.getProficiencyForItem(vocabItem._id, studentProgress);
+        
+        // Get vocab progress to determine stage for THIS specific item
+        const vocabProgress = studentProgress?.vocabularyProgress?.find(
+          vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
+        ) || null;
+        
+        // Determine stage for this specific vocabulary item
+        const currentStage = determineVocabItemStage(vocabProgress);
         
         // Get best exercise type using scoring system
         const { bestExercise } = getBestExerciseForItem({
@@ -56,7 +61,7 @@ class SessionExerciseBuilder {
           studentSkillPrefs: this.studentSkillPrefs
         });
 
-        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" -> ${bestExercise}`);
+        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) -> ${bestExercise}`);
 
         // Build the exercise
         const exercise = await this.buildExerciseForType(
