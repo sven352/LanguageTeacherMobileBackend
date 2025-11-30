@@ -13,6 +13,7 @@ import dbService from "../services/dbService.js";
 import ExerciseBuilder from "../services/exerciseBuilder.js";
 import ExerciseBuilderNew from "../services/exerciseBuilderNew.js";
 import AssignmentExerciseBuilder from "../services/AssignmentExerciseBuilder.js";
+import SessionExerciseBuilder from "../services/SessionExerciseBuilder.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
@@ -1255,15 +1256,19 @@ socket.on("requestExercisesNew", async (data) => {
 
   /**
    * Start practice session for an assignment
-   * Creates exercises for selected vocabulary items
+   * Creates exercises for selected vocabulary items using the scoring system
    */
   socket.on("startPracticeSession", async (data) => {
     try {
-      const { assignmentId, selectedVocabularyIds, tasks, inputModalities, outputModalities } = data;
+      const { assignmentId, selectedVocabularyIds } = data;
       const studentId = socket.decoded._id;
       const username = socket.decoded.username;
       
-      console.log("startPracticeSession:", { assignmentId, studentId, selectedCount: selectedVocabularyIds?.length });
+      console.log("[startPracticeSession]", { 
+        assignmentId, 
+        studentId, 
+        selectedCount: selectedVocabularyIds?.length 
+      });
 
       // Load assignment
       const assignment = await Assignment.findById(assignmentId).lean();
@@ -1282,6 +1287,8 @@ socket.on("requestExercisesNew", async (data) => {
         return;
       }
 
+      console.log(`[startPracticeSession] Building exercises for ${selectedVocabulary.length} items`);
+
       // Load or create student progress
       let studentProgress = await StudentAssignmentProgress.findOne({
         studentId,
@@ -1290,6 +1297,7 @@ socket.on("requestExercisesNew", async (data) => {
 
       if (!studentProgress) {
         // Initialize progress for this student
+        console.log("[startPracticeSession] Initializing new student progress");
         studentProgress = new StudentAssignmentProgress({
           studentId,
           assignmentId,
@@ -1303,24 +1311,21 @@ socket.on("requestExercisesNew", async (data) => {
         await studentProgress.save();
       }
 
-      // Build exercises using the new builder
-      const exerciseBuilder = new AssignmentExerciseBuilder(
-        assignment.knownLanguage,
+      // Build exercises using the scoring system
+      const exerciseBuilder = new SessionExerciseBuilder(
         assignment.studyLanguage,
-        { user_id: studentId }
+        assignment.knownLanguage,
+        { 
+          userId: studentId,
+          // Optional: could add skill weights from assignment or user preferences
+          skillWeights: {},
+          studentSkillPrefs: {}
+        }
       );
 
-      const config = {
-        tasks: tasks || [],
-        inputModalities: inputModalities || [],
-        outputModalities: outputModalities || [],
-      };
-
-      console.log("Building exercises with config:", config);
       const exercises = await exerciseBuilder.buildExercises(
         selectedVocabulary,
-        studentProgress,
-        config
+        studentProgress
       );
 
       if (!exercises || exercises.length === 0) {
@@ -1330,6 +1335,8 @@ socket.on("requestExercisesNew", async (data) => {
 
       // Create session ID
       const exercise_session_id = exercises[0]?.exercise_session_id || `session-${Date.now()}`;
+
+      console.log(`[startPracticeSession] Generated ${exercises.length} exercises for session ${exercise_session_id}`);
 
       // Store exercises in database for tracking
       const exerciseDocuments = exercises.map(ex => ({
@@ -1341,11 +1348,10 @@ socket.on("requestExercisesNew", async (data) => {
         outputModality: ex.outputModality,
         question: ex.question,
         corpus_id: ex.vocabularyItemId?.toString(),
+        exerciseType: ex.exerciseType, // Store exercise type for analysis
       }));
 
       await Exercise.insertMany(exerciseDocuments);
-
-      console.log(`Generated ${exercises.length} exercises for session ${exercise_session_id}`);
 
       // Emit exercises to frontend
       socket.emit("exercises", { 
@@ -1355,7 +1361,7 @@ socket.on("requestExercisesNew", async (data) => {
       });
 
     } catch (error) {
-      console.error("Error starting practice session:", error);
+      console.error("[startPracticeSession] Error:", error);
       socket.emit("practiceSessionError", { 
         message: error.message || "Failed to start practice session" 
       });
@@ -1375,16 +1381,18 @@ socket.on("requestExercisesNew", async (data) => {
         userAnswer, 
         correctAnswer,
         task,
+        exerciseType,
         inputModality,
         outputModality,
         timeSpentSeconds,
       } = data;
       const studentId = socket.decoded._id;
 
-      console.log("evaluateAssignmentAnswer:", { 
+      console.log("[evaluateAssignmentAnswer]", { 
         studentId, 
         assignmentId, 
         vocabularyItemId,
+        exerciseType,
         task 
       });
 
@@ -1402,7 +1410,7 @@ socket.on("requestExercisesNew", async (data) => {
           isCorrect = evaluation.isCorrect;
           feedback = evaluation.feedback || "";
         } catch (error) {
-          console.error("Error evaluating audio answer:", error);
+          console.error("[evaluateAssignmentAnswer] Error evaluating audio:", error);
           isCorrect = false;
           feedback = "Error evaluating answer";
         }
@@ -1413,14 +1421,20 @@ socket.on("requestExercisesNew", async (data) => {
         isCorrect = normalizedAnswer === normalizedCorrect;
       }
 
-      // Update student progress
+      // Update student progress with exerciseType
       const studentProgress = await StudentAssignmentProgress.findOne({
         studentId,
         assignmentId,
       });
 
       if (studentProgress) {
-        studentProgress.updateVocabularyProgress(vocabularyItemId, isCorrect, task);
+        // Use exerciseType if provided, otherwise fall back to task
+        const progressExerciseType = exerciseType || task;
+        studentProgress.updateVocabularyProgress(
+          vocabularyItemId, 
+          isCorrect, 
+          progressExerciseType
+        );
         studentProgress.totalExercisesCompleted += 1;
         if (timeSpentSeconds) {
           studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
@@ -1437,6 +1451,7 @@ socket.on("requestExercisesNew", async (data) => {
         exerciseSessionId,
         exerciseId,
         task,
+        exerciseType: exerciseType || task,
         inputModality,
         outputModality,
         questionText: correctAnswer,
@@ -1471,7 +1486,7 @@ socket.on("requestExercisesNew", async (data) => {
       });
 
     } catch (error) {
-      console.error("Error evaluating assignment answer:", error);
+      console.error("[evaluateAssignmentAnswer] Error:", error);
       socket.emit("evaluationError", { 
         message: error.message || "Failed to evaluate answer" 
       });

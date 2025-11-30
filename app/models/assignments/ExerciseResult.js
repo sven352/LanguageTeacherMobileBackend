@@ -37,6 +37,18 @@ const exerciseResultSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    exerciseType: {
+      type: String,
+      enum: [
+        "read_translate",
+        "listen_translate",
+        "repeat_after_me",
+        "translate_speak",
+        "read_out_loud",
+        "translate_write",
+        "transcribe"
+      ],
+    },
     inputModality: {
       type: String,
       required: true,
