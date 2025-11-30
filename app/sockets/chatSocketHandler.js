@@ -1442,15 +1442,25 @@ socket.on("requestExercisesNew", async (data) => {
       let isCorrect = false;
       let feedback = "";
 
+      console.log(`[evaluateAssignmentAnswer] Evaluating:`, {
+        outputModality,
+        userAnswer,
+        correctAnswer,
+        task,
+        exerciseType
+      });
+
       if (outputModality === "audio") {
         // For audio answers, use LLM evaluation
         try {
           const evaluation = await evaluateUserAnswer(
-            { answer: userAnswer, solution: correctAnswer },
+            { question: { solution: correctAnswer } },
+            userAnswer,
             { configurable: { uiLanguage: socket.uiLanguage } }
           );
           isCorrect = evaluation.isCorrect;
           feedback = evaluation.feedback || "";
+          console.log(`[evaluateAssignmentAnswer] LLM evaluation result:`, { isCorrect, feedback });
         } catch (error) {
           console.error("[evaluateAssignmentAnswer] Error evaluating audio:", error);
           isCorrect = false;
@@ -1461,6 +1471,11 @@ socket.on("requestExercisesNew", async (data) => {
         const normalizedAnswer = userAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
         const normalizedCorrect = correctAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
         isCorrect = normalizedAnswer === normalizedCorrect;
+        console.log(`[evaluateAssignmentAnswer] String comparison:`, {
+          normalizedAnswer,
+          normalizedCorrect,
+          isCorrect
+        });
       }
 
       // Update student progress with exerciseType
@@ -1472,6 +1487,9 @@ socket.on("requestExercisesNew", async (data) => {
       if (studentProgress) {
         // Use exerciseType if provided, otherwise fall back to task
         const progressExerciseType = exerciseType || task;
+        
+        console.log(`[evaluateAssignmentAnswer] Updating progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
+        
         studentProgress.updateVocabularyProgress(
           vocabularyItemId, 
           isCorrect, 
@@ -1483,6 +1501,17 @@ socket.on("requestExercisesNew", async (data) => {
         }
         studentProgress.recalculateOverallProgress();
         await studentProgress.save();
+        
+        // Log the updated vocab progress
+        const updatedVocabProgress = studentProgress.vocabularyProgress.find(
+          vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+        );
+        console.log(`[evaluateAssignmentAnswer] Updated vocab progress:`, {
+          attemptsCount: updatedVocabProgress?.attemptsCount,
+          correctCount: updatedVocabProgress?.correctCount,
+          incorrectCount: updatedVocabProgress?.incorrectCount,
+          exerciseTypePerformance: updatedVocabProgress?.exerciseTypePerformance?.get(progressExerciseType)
+        });
       }
 
       // Store exercise result
@@ -1504,6 +1533,13 @@ socket.on("requestExercisesNew", async (data) => {
         feedback,
       });
       await exerciseResult.save();
+      
+      console.log(`[evaluateAssignmentAnswer] Saved ExerciseResult:`, {
+        _id: exerciseResult._id,
+        isCorrect: exerciseResult.isCorrect,
+        userAnswer: exerciseResult.userAnswer,
+        correctAnswer: exerciseResult.correctAnswer
+      });
 
       // Update the exercise document
       if (exerciseId) {

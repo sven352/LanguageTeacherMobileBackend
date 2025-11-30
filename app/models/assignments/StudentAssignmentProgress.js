@@ -107,12 +107,21 @@ studentAssignmentProgressSchema.methods.updateVocabularyProgress = function(
   isCorrect,
   exerciseType
 ) {
+  console.log(`[updateVocabularyProgress] vocabId: ${vocabularyItemId}, exerciseType: ${exerciseType}, isCorrect: ${isCorrect}`);
+  
   const vocabProgress = this.vocabularyProgress.find(
     vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
   );
 
   if (!vocabProgress) {
     // Initialize if doesn't exist
+    const exerciseTypePerformance = new Map();
+    exerciseTypePerformance.set(exerciseType, {
+      attempts: 1,
+      correct: isCorrect ? 1 : 0,
+      lastAttempt: new Date(),
+    });
+    
     this.vocabularyProgress.push({
       vocabularyItemId,
       status: "in_progress",
@@ -120,6 +129,7 @@ studentAssignmentProgressSchema.methods.updateVocabularyProgress = function(
       correctCount: isCorrect ? 1 : 0,
       incorrectCount: isCorrect ? 0 : 1,
       lastAttemptAt: new Date(),
+      exerciseTypePerformance,
     });
   } else {
     vocabProgress.attemptsCount += 1;

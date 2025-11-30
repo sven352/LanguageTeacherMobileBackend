@@ -19,16 +19,12 @@ function calculateSkillProficiency(vocabProgress, skill) {
     return 0; // No data = beginner
   }
   
-  // Map exercise types to skills they train (from GAIN_MATRIX)
-  const exerciseToSkillsMap = {
-    read_translate: ['meaning', 'read', 'listen'],
-    listen_translate: ['meaning', 'listen'],
-    repeat_after_me: ['listen', 'speak'],
-    translate_speak: ['recall', 'speak'],
-    read_out_loud: ['read', 'speak'],
-    translate_write: ['recall', 'write'],
-    transcribe: ['listen', 'write']
-  };
+  // Get the actual GAIN_MATRIX to determine which exercises train which skills
+  // An exercise trains a skill if its gain value is > 0
+  const exerciseTrainsSkill = {};
+  for (const [exerciseType, gains] of Object.entries(GAIN_MATRIX)) {
+    exerciseTrainsSkill[exerciseType] = gains[skill] > 0;
+  }
   
   let totalAttempts = 0;
   let correctAttempts = 0;
@@ -36,9 +32,8 @@ function calculateSkillProficiency(vocabProgress, skill) {
   // Aggregate performance from all exercise types that train this skill
   if (vocabProgress.exerciseTypePerformance) {
     for (const [exerciseType, performance] of vocabProgress.exerciseTypePerformance.entries()) {
-      const trainedSkills = exerciseToSkillsMap[exerciseType] || [];
-      
-      if (trainedSkills.includes(skill)) {
+      // Check if this exercise type trains the current skill
+      if (exerciseTrainsSkill[exerciseType]) {
         totalAttempts += performance.attempts;
         correctAttempts += performance.correct;
       }
