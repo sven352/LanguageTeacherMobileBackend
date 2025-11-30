@@ -14,6 +14,7 @@ import ExerciseBuilder from "../services/exerciseBuilder.js";
 import ExerciseBuilderNew from "../services/exerciseBuilderNew.js";
 import AssignmentExerciseBuilder from "../services/AssignmentExerciseBuilder.js";
 import SessionExerciseBuilder from "../services/SessionExerciseBuilder.js";
+import { calculateAssignmentStats, getVocabularyItemsWithStats } from "../utils/assignmentStats.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
@@ -1229,9 +1230,32 @@ socket.on("requestExercisesNew", async (data) => {
   socket.on("loadAssignments", async (data) => {
     try {
       const { classId } = data;
-      console.log("loadAssignments:", classId);
+      const studentId = socket.decoded._id;
+      console.log("loadAssignments:", classId, "studentId:", studentId);
+      
       const assignments = await databaseService.loadAssignments(classId);
-      socket.emit("assignmentsLoaded", { assignments });
+      
+      // Add stats for each assignment if student is requesting
+      const assignmentsWithStats = await Promise.all(
+        assignments.map(async (assignment) => {
+          const progress = await StudentAssignmentProgress.findOne({
+            studentId,
+            assignmentId: assignment._id
+          });
+          
+          const stats = progress ? calculateAssignmentStats(progress) : null;
+          
+          // Convert Mongoose document to plain object to ensure vocabulary array is included
+          const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
+          
+          return {
+            ...assignmentObj,
+            stats
+          };
+        })
+      );
+      
+      socket.emit("assignmentsLoaded", { assignments: assignmentsWithStats });
     } catch (error) {
       console.error("Error loading assignments:", error);
       socket.emit("loadAssignmentsError", { message: error.message || "Failed to load assignments" });
@@ -1241,13 +1265,31 @@ socket.on("requestExercisesNew", async (data) => {
   socket.on("loadAssignment", async (data) => {
     try {
       const { assignmentId } = data;
-      console.log("loadAssignment:", assignmentId);
+      const studentId = socket.decoded._id;
+      console.log("loadAssignment:", assignmentId, "studentId:", studentId);
+      
       const assignment = await databaseService.loadAssignment(assignmentId);
       if (!assignment) {
         socket.emit("loadAssignmentError", { message: "Assignment not found" });
         return;
       }
-      socket.emit("assignmentLoaded", { assignment });
+      
+      // Get student progress for this assignment
+      const progress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId
+      });
+      
+      // Add stats to assignment and vocabulary items
+      const assignmentWithStats = {
+        ...assignment,
+        stats: progress ? calculateAssignmentStats(progress) : null,
+        vocabulary: progress 
+          ? getVocabularyItemsWithStats(progress, assignment.vocabulary)
+          : assignment.vocabulary
+      };
+      
+      socket.emit("assignmentLoaded", { assignment: assignmentWithStats });
     } catch (error) {
       console.error("Error loading assignment:", error);
       socket.emit("loadAssignmentError", { message: error.message || "Failed to load assignment" });
