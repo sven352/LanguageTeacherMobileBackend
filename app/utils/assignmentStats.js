@@ -273,3 +273,242 @@ export function getVocabularyItemsWithStats(progressDoc, vocabularyItems) {
     };
   });
 }
+
+/**
+ * Calculate class-wide aggregated statistics across all students for an assignment
+ * 
+ * @param {Array} progressDocs - Array of StudentAssignmentProgress documents for all students
+ * @returns {Object} Aggregated class statistics
+ */
+export function calculateClassAssignmentStats(progressDocs) {
+  if (!progressDocs || progressDocs.length === 0) {
+    return {
+      totalStudents: 0,
+      studentsStarted: 0,
+      studentsCompleted: 0,
+      totalItems: 0,
+      itemsStarted: 0,
+      itemsMastered: 0,
+      totalAttempts: 0,
+      correctAttempts: 0,
+      accuracy: 0,
+      averageSkills: {},
+      skillDistribution: {},
+      averageCompletionPercentage: 0,
+      totalExercisesCompleted: 0
+    };
+  }
+
+  let totalStudents = progressDocs.length;
+  let studentsStarted = 0;
+  let studentsCompleted = 0;
+  let totalAttempts = 0;
+  let correctAttempts = 0;
+  let totalCompletionPercentage = 0;
+  let totalExercisesCompleted = 0;
+  
+  const skillTotals = {};
+  const skillCounts = {};
+  
+  // Initialize skill accumulators
+  for (const skill of SKILLS) {
+    skillTotals[skill] = 0;
+    skillCounts[skill] = 0;
+  }
+
+  // Aggregate across all students
+  for (const progressDoc of progressDocs) {
+    if (!progressDoc || !progressDoc.vocabularyProgress) continue;
+
+    // Count students who have started or completed
+    if (progressDoc.startedAt) {
+      studentsStarted++;
+    }
+    if (progressDoc.completedAt) {
+      studentsCompleted++;
+    }
+
+    // Aggregate attempts
+    totalAttempts += progressDoc.totalExercisesCompleted || 0;
+    totalExercisesCompleted += progressDoc.totalExercisesCompleted || 0;
+
+    // Aggregate vocabulary progress
+    for (const vocabProgress of progressDoc.vocabularyProgress) {
+      correctAttempts += vocabProgress.correctCount || 0;
+      
+      // Calculate skills for this item
+      const itemSkills = buildSkillStats(vocabProgress);
+      
+      for (const skill of SKILLS) {
+        if (itemSkills[skill].proficiency > 0) {
+          skillTotals[skill] += itemSkills[skill].proficiency;
+          skillCounts[skill]++;
+        }
+      }
+    }
+
+    // Calculate completion percentage for this student
+    const studentStats = calculateAssignmentStats(progressDoc);
+    totalCompletionPercentage += studentStats.completionPercentage || 0;
+  }
+
+  // Calculate class averages
+  const averageSkills = {};
+  const skillDistribution = {};
+  
+  for (const skill of SKILLS) {
+    const avgProficiency = skillCounts[skill] > 0 
+      ? skillTotals[skill] / skillCounts[skill] 
+      : 0;
+    
+    averageSkills[skill] = {
+      proficiency: avgProficiency,
+      percentage: Math.round(avgProficiency * 100),
+      level: getProficiencyLevel(avgProficiency),
+      itemsTracked: skillCounts[skill]
+    };
+
+    // Distribution by level (count items across all students)
+    skillDistribution[skill] = {
+      mastered: 0,
+      proficient: 0,
+      developing: 0,
+      beginner: 0,
+      not_started: 0
+    };
+  }
+
+  // Count items by proficiency level for each skill across all students
+  for (const progressDoc of progressDocs) {
+    if (!progressDoc || !progressDoc.vocabularyProgress) continue;
+    
+    for (const vocabProgress of progressDoc.vocabularyProgress) {
+      const itemSkills = buildSkillStats(vocabProgress);
+      
+      for (const skill of SKILLS) {
+        const level = itemSkills[skill].level;
+        skillDistribution[skill][level]++;
+      }
+    }
+  }
+
+  const accuracy = totalAttempts > 0 
+    ? Math.round((correctAttempts / totalAttempts) * 100) 
+    : 0;
+
+  const averageCompletionPercentage = totalStudents > 0
+    ? Math.round(totalCompletionPercentage / totalStudents)
+    : 0;
+
+  // Get aggregate item counts from first student (items are same for all)
+  const firstProgress = progressDocs.find(p => p && p.vocabularyProgress);
+  const totalItems = firstProgress?.vocabularyProgress?.length || 0;
+
+  return {
+    totalStudents,
+    studentsStarted,
+    studentsCompleted,
+    totalItems,
+    totalAttempts,
+    correctAttempts,
+    accuracy,
+    averageSkills,
+    skillDistribution,
+    averageCompletionPercentage,
+    totalExercisesCompleted
+  };
+}
+
+/**
+ * Get class-wide stats for all vocabulary items in an assignment
+ * Aggregates performance across all students
+ * 
+ * @param {Array} progressDocs - Array of StudentAssignmentProgress documents for all students
+ * @param {Array} vocabularyItems - Array of vocabulary item objects with full details
+ * @returns {Array} Array of vocabulary items with aggregated class stats
+ */
+export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) {
+  if (!vocabularyItems || vocabularyItems.length === 0) {
+    return [];
+  }
+
+  return vocabularyItems.map(item => {
+    // Aggregate stats for this vocabulary item across all students
+    let totalAttempts = 0;
+    let correctAttempts = 0;
+    let studentsStarted = 0;
+    let studentsMastered = 0;
+    
+    const skillTotals = {};
+    const skillCounts = {};
+    
+    for (const skill of SKILLS) {
+      skillTotals[skill] = 0;
+      skillCounts[skill] = 0;
+    }
+
+    // Aggregate across all students
+    for (const progressDoc of progressDocs) {
+      if (!progressDoc || !progressDoc.vocabularyProgress) continue;
+      
+      const vocabProgress = progressDoc.vocabularyProgress.find(
+        vp => vp.vocabularyItemId.toString() === item._id.toString()
+      );
+
+      if (vocabProgress) {
+        totalAttempts += vocabProgress.attemptsCount || 0;
+        correctAttempts += vocabProgress.correctCount || 0;
+        
+        if (vocabProgress.status !== 'not_started') {
+          studentsStarted++;
+        }
+        if (vocabProgress.status === 'mastered') {
+          studentsMastered++;
+        }
+
+        // Calculate skills for this student's progress on this item
+        const itemSkills = buildSkillStats(vocabProgress);
+        
+        for (const skill of SKILLS) {
+          if (itemSkills[skill].proficiency > 0) {
+            skillTotals[skill] += itemSkills[skill].proficiency;
+            skillCounts[skill]++;
+          }
+        }
+      }
+    }
+
+    // Calculate average skills for this item across all students
+    const averageSkills = {};
+    for (const skill of SKILLS) {
+      const avgProficiency = skillCounts[skill] > 0 
+        ? skillTotals[skill] / skillCounts[skill] 
+        : 0;
+      
+      averageSkills[skill] = {
+        proficiency: avgProficiency,
+        percentage: Math.round(avgProficiency * 100),
+        level: getProficiencyLevel(avgProficiency)
+      };
+    }
+
+    const accuracy = totalAttempts > 0
+      ? Math.round((correctAttempts / totalAttempts) * 100)
+      : 0;
+
+    return {
+      ...item.toObject ? item.toObject() : item,
+      stats: {
+        status: studentsMastered === progressDocs.length ? 'mastered' : 
+                studentsStarted > 0 ? 'in_progress' : 'not_started',
+        attemptsCount: totalAttempts,
+        correctCount: correctAttempts,
+        accuracy,
+        skills: averageSkills,
+        studentsStarted,
+        studentsMastered,
+        totalStudents: progressDocs.length
+      }
+    };
+  });
+}
