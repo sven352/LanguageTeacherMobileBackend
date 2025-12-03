@@ -146,14 +146,10 @@ class SessionExerciseBuilder {
   /**
    * Read (with audio) and translate
    * Input: Foreign text + audio
-   * Output: Native text (multiple choice)
+   * Output: Native text (flashcard with self-rating)
    */
   async buildReadTranslate(vocabItem, allVocabItems, sessionId) {
     const audioBase64 = await this.fetchAudioAsBase64(vocabItem.studyLanguageAudio);
-    const answerOptions = this.generateAnswerOptions(
-      vocabItem.translationText,
-      allVocabItems.map(v => v.translationText)
-    );
 
     return {
       vocabularyItemId: vocabItem._id,
@@ -163,11 +159,10 @@ class SessionExerciseBuilder {
         text: vocabItem.studyLanguageText,
         audio: audioBase64,
         solution: vocabItem.translationText,
-        translation: vocabItem.translationText,
-        answerOptions: answerOptions.map(opt => ({ text: opt }))
+        translation: vocabItem.translationText
       },
       inputModality: 'text',
-      outputModality: 'choices',
+      outputModality: 'flashcard',
       exerciseType: 'read_translate'
     };
   }
@@ -175,14 +170,10 @@ class SessionExerciseBuilder {
   /**
    * Listen and translate
    * Input: Foreign audio only
-   * Output: Native text (multiple choice)
+   * Output: Native text (flashcard with self-rating)
    */
   async buildListenTranslate(vocabItem, allVocabItems, sessionId) {
     const audioBase64 = await this.fetchAudioAsBase64(vocabItem.studyLanguageAudio);
-    const answerOptions = this.generateAnswerOptions(
-      vocabItem.translationText,
-      allVocabItems.map(v => v.translationText)
-    );
 
     return {
       vocabularyItemId: vocabItem._id,
@@ -192,11 +183,10 @@ class SessionExerciseBuilder {
         text: '', // No text shown
         audio: audioBase64,
         solution: vocabItem.translationText,
-        translation: vocabItem.translationText,
-        answerOptions: answerOptions.map(opt => ({ text: opt }))
+        translation: vocabItem.translationText
       },
       inputModality: 'audio',
-      outputModality: 'choices',
+      outputModality: 'flashcard',
       exerciseType: 'listen_translate'
     };
   }

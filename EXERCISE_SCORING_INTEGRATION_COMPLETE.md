@@ -82,8 +82,8 @@ Each exercise type has clearly defined input/output modalities:
 
 | Exercise Type | Input | Output | From | To | Stage |
 |--------------|-------|--------|------|-----|-------|
-| `read_translate` | Text + Audio | Multiple Choice | Foreign | Native | 1 |
-| `listen_translate` | Audio only | Multiple Choice | Foreign | Native | 1 |
+| `read_translate` | Text + Audio | Flashcard (self-rating) | Foreign | Native | 1 |
+| `listen_translate` | Audio only | Flashcard (self-rating) | Foreign | Native | 1 |
 | `repeat_after_me` | Audio | Speech | Foreign | Foreign | 1 |
 | `translate_speak` | Text | Speech | Native | Foreign | 2 |
 | `read_out_loud` | Text + Audio | Speech | Foreign | Foreign | 2 |

@@ -1527,7 +1527,12 @@ socket.on("requestExercisesNew", async (data) => {
         exerciseType
       });
 
-      if (outputModality === "audio") {
+      if (outputModality === "flashcard") {
+        // For flashcard self-rating, the user tells us if they knew it
+        isCorrect = userAnswer === "FLASHCARD_KNEW";
+        feedback = isCorrect ? "Great! You knew it!" : "Keep practicing!";
+        console.log(`[evaluateAssignmentAnswer] Flashcard self-rating:`, { isCorrect, userAnswer });
+      } else if (outputModality === "audio") {
         // For audio answers, use LLM evaluation
         try {
           const evaluation = await evaluateUserAnswer(
