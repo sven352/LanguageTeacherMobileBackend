@@ -318,6 +318,119 @@ class SessionExerciseBuilder {
   }
 
   /**
+   * Build grouped exercises based on skill filter
+   * Groups multiple vocab items per exercise type
+   * 
+   * @param {Array} vocabularyItems - Array of vocabulary items from assignment
+   * @param {Object} studentProgress - StudentAssignmentProgress document
+   * @param {String} skillFilter - Skill to focus on: 'translating', 'listening', 'reading', 'speaking', 'writing', or 'mixed'
+   * @returns {Promise<Array>} Array of exercise objects grouped by type
+   */
+  async buildGroupedExercises(vocabularyItems, studentProgress = null, skillFilter = 'mixed') {
+    console.log('[SessionExerciseBuilder] Building grouped exercises for', vocabularyItems.length, 'items with skill filter:', skillFilter);
+
+    if (!vocabularyItems || vocabularyItems.length === 0) {
+      throw new Error('No vocabulary items provided');
+    }
+
+    const sessionId = `session-${Date.now()}`;
+
+    // Map skill filter to relevant exercise types based on GAIN_MATRIX
+    const skillToExerciseTypes = {
+      translating: ['read_translate', 'listen_translate', 'translate_write', 'translate_speak'],
+      listening: ['listen_translate', 'repeat_after_me', 'transcribe'],
+      reading: ['read_translate', 'read_out_loud'],
+      speaking: ['repeat_after_me', 'translate_speak', 'read_out_loud'],
+      writing: ['translate_write', 'transcribe'],
+      mixed: ['read_translate', 'listen_translate', 'repeat_after_me', 'translate_speak', 'read_out_loud', 'translate_write', 'transcribe']
+    };
+
+    const allowedExerciseTypes = skillToExerciseTypes[skillFilter] || skillToExerciseTypes.mixed;
+    console.log('[SessionExerciseBuilder] Allowed exercise types for', skillFilter + ':', allowedExerciseTypes);
+
+    // Group vocab items by their best exercise type (filtered by skill)
+    const vocabByExerciseType = {};
+
+    for (const vocabItem of vocabularyItems) {
+      try {
+        // Get proficiency profile for this item
+        const proficiency = this.getProficiencyForItem(vocabItem._id, studentProgress);
+        
+        // Get vocab progress to determine stage for THIS specific item
+        const vocabProgress = studentProgress?.vocabularyProgress?.find(
+          vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
+        ) || null;
+        
+        // Determine stage for this specific vocabulary item
+        const currentStage = determineVocabItemStage(vocabProgress);
+        
+        // Get best exercise type using scoring system
+        const { bestExercise, allScores } = getBestExerciseForItem({
+          proficiency,
+          currentStage,
+          skillWeights: this.skillWeights,
+          studentSkillPrefs: this.studentSkillPrefs
+        });
+
+        // If best exercise is not in allowed types, find next best that is
+        let selectedExerciseType = bestExercise;
+        if (!allowedExerciseTypes.includes(bestExercise)) {
+          // Sort all scores and find the highest-scoring allowed exercise type
+          const sortedScores = Object.entries(allScores)
+            .filter(([type]) => allowedExerciseTypes.includes(type))
+            .sort((a, b) => b[1] - a[1]);
+          
+          if (sortedScores.length > 0) {
+            selectedExerciseType = sortedScores[0][0];
+          } else {
+            // Fallback to first allowed type if no scoring available
+            selectedExerciseType = allowedExerciseTypes[0];
+          }
+        }
+
+        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) -> ${selectedExerciseType}`);
+
+        // Group by exercise type
+        if (!vocabByExerciseType[selectedExerciseType]) {
+          vocabByExerciseType[selectedExerciseType] = [];
+        }
+        vocabByExerciseType[selectedExerciseType].push(vocabItem);
+      } catch (error) {
+        console.error(`[SessionExerciseBuilder] Error processing item ${vocabItem._id}:`, error);
+        // Continue with other items
+      }
+    }
+
+    // Build exercises grouped by type
+    const exercises = [];
+
+    for (const [exerciseType, vocabItems] of Object.entries(vocabByExerciseType)) {
+      console.log(`[SessionExerciseBuilder] Building ${vocabItems.length} exercises for type: ${exerciseType}`);
+      
+      for (const vocabItem of vocabItems) {
+        try {
+          const exercise = await this.buildExerciseForType(
+            exerciseType,
+            vocabItem,
+            vocabularyItems,
+            sessionId
+          );
+
+          if (exercise) {
+            exercises.push(exercise);
+          }
+        } catch (error) {
+          console.error(`[SessionExerciseBuilder] Error building exercise for item ${vocabItem._id}:`, error);
+          // Continue with other items
+        }
+      }
+    }
+
+    console.log(`[SessionExerciseBuilder] Successfully built ${exercises.length} grouped exercises`);
+    return exercises;
+  }
+
+  /**
    * Fetch audio from URL and convert to base64
    */
   async fetchAudioAsBase64(audioUrl) {

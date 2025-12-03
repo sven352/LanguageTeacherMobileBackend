@@ -1348,14 +1348,15 @@ socket.on("requestExercisesNew", async (data) => {
    */
   socket.on("startPracticeSession", async (data) => {
     try {
-      const { assignmentId, selectedVocabularyIds } = data;
+      const { assignmentId, selectedVocabularyIds, skillFilter } = data;
       const studentId = socket.decoded._id;
       const username = socket.decoded.username;
       
       console.log("[startPracticeSession]", { 
         assignmentId, 
         studentId, 
-        selectedCount: selectedVocabularyIds?.length 
+        selectedCount: selectedVocabularyIds?.length,
+        skillFilter: skillFilter || 'mixed'
       });
 
       // Load assignment
@@ -1375,7 +1376,7 @@ socket.on("requestExercisesNew", async (data) => {
         return;
       }
 
-      console.log(`[startPracticeSession] Building exercises for ${selectedVocabulary.length} items`);
+      console.log(`[startPracticeSession] Building exercises for ${selectedVocabulary.length} items with skill filter: ${skillFilter || 'mixed'}`);
 
       // Load or create student progress
       let studentProgress = await StudentAssignmentProgress.findOne({
@@ -1411,9 +1412,11 @@ socket.on("requestExercisesNew", async (data) => {
         }
       );
 
-      const exercises = await exerciseBuilder.buildExercises(
+      // Build grouped exercises based on skill filter
+      const exercises = await exerciseBuilder.buildGroupedExercises(
         selectedVocabulary,
-        studentProgress
+        studentProgress,
+        skillFilter || 'mixed'
       );
 
       if (!exercises || exercises.length === 0) {
