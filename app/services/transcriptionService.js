@@ -10,14 +10,15 @@ class TranscriptionService {
         console.log("transcription service initialized")
     }
 
-    async transcribe(arrayBuffer) {
+    async transcribe(arrayBuffer, fileExtension = '.m4a') {
         try {
             const buffer = Buffer.from(arrayBuffer)
+            const filename = `temp${fileExtension}`;
             // save audio to file
-            fs.writeFileSync('temp.m4a', buffer); // file extension must mach the one defined in expo av frontend code (useAudioHandlers.ts)
+            fs.writeFileSync(filename, buffer);
 
             const response = await this.openai.audio.transcriptions.create({
-                file: await toFile(buffer, 'temp.m4a'),
+                file: await toFile(buffer, filename),
                 model: 'whisper-1'
             });
 

@@ -77,49 +77,77 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("audioMessage", async (data) => {
-    const { messageId, audioData } = data;
-    console.log("messageId", messageId);
+    const { messageId, audioData, exerciseId, getTranscription, fileExtension } = data;
+    const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
+    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "format:", extension);
+    
+    if (!audioData) {
+      console.error("No audioData provided in audioMessage event");
+      socket.emit("message", {
+        messageId: messageId,
+        exerciseId: exerciseId,
+        sender: "system",
+        text: "Error: No audio data received",
+      });
+      return;
+    }
+    
     let transcript = "";
     try {
-      transcript = await transcriptionService.transcribe(audioData);
+      transcript = await transcriptionService.transcribe(audioData, extension);
       console.log("transcript", transcript);
     } catch (error) {
-      console.log(error);
+      console.error("Error during transcription:", error);
+      socket.emit("message", {
+        messageId: messageId,
+        exerciseId: exerciseId,
+        sender: "system",
+        text: "Error: Transcription failed",
+      });
+      return;
     }
     const audioBuffer = Buffer.from(audioData);
     const base64 = audioBuffer.toString("base64");
     socket.emit("message", {
       messageId: messageId,
+      exerciseId: exerciseId, // Pass through exerciseId for routing to correct component
       sender: "user",
       blobUrl: `data:audio/wav;base64,${base64}`,
       text: transcript,
     });
-    await socket.botService.conversation(transcript, socket);
+    
+    // Only continue with bot conversation if not just transcribing for exercises
+    if (!getTranscription) {
+      await socket.botService.conversation(transcript, socket);
+    }
 
-    //SAVE TRSNSCRIPTED MESSAGES USER AND AUDIO MESSAGE
-    const message = new Message({
-      user_Id: socket.decoded._id,
-      username: socket.decoded.username,
-      chatId: socket.id,
-      messageId: messageId,
-      text: transcript,
-      role: "user",
-      language: socket.studyLanguage,
-    });
-    const audioMessage = new AudioMessage({
-      user_Id: socket.decoded._id,
-      username: socket.decoded.username,
-      chatId: socket.id,
-      messageId: messageId,
-      text: transcript,
-      role: "user",
-      language: socket.studyLanguage,
-      audioData: audioData,
-    });
-    console.log("saving ************");
-    await message.save();
-    await audioMessage.save();
-    console.log("saved ************");
+    // Only save messages for chat (not for exercise transcriptions)
+    if (!getTranscription && messageId) {
+      //SAVE TRANSCRIPTED MESSAGES USER AND AUDIO MESSAGE
+      const message = new Message({
+        user_Id: socket.decoded._id,
+        username: socket.decoded.username,
+        chatId: socket.id,
+        messageId: messageId,
+        text: transcript,
+        role: "user",
+        language: socket.studyLanguage,
+      });
+      const audioMessage = new AudioMessage({
+        user_Id: socket.decoded._id,
+        username: socket.decoded.username,
+        chatId: socket.id,
+        messageId: messageId,
+        text: transcript,
+        role: "user",
+        language: socket.studyLanguage,
+        audioData: audioData,
+      });
+      console.log("saving ************");
+      await message.save();
+      await audioMessage.save();
+      console.log("saved ************");
+    }
   });
 
   socket.on("textMessage", async (data) => {
