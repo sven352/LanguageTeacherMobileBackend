@@ -29,8 +29,17 @@ const MatchingQuestionItemSchema = new mongoose.Schema({
 
 /**
  * Define a schema for non-matching questions (e.g., cloze, translateSentence)
+ * NEW UNIFORM FORMAT (as of Dec 2025):
+ * All exercises now contain: foreign_audio, foreign_text, native_text
+ * The frontend decides what to display based on exerciseType
  */
 const QuestionSchema = new mongoose.Schema({
+  // NEW UNIFORM FORMAT
+  foreign_audio: String,    // Audio in study/foreign language (base64 or URL)
+  foreign_text: String,     // Text in study/foreign language
+  native_text: String,      // Text in native/UI language
+  
+  // LEGACY FIELDS (for backwards compatibility - to be phased out)
   text: String,
   audio: String,
   solution: String,
@@ -105,10 +114,21 @@ const ExerciseSchema = new mongoose.Schema({
             typeof item === "object" && "text" in item && "solution" in item
           );
         }
-        // For other exercises, expect a single object matching QuestionSchema
-        return typeof v === "object" && ("text" in v || "beforeBlank" in v || "afterBlank" in v);
+        // For other exercises, expect a single object
+        if (typeof v !== "object") {
+          return false;
+        }
+        
+        // Check for NEW UNIFORM FORMAT (foreign_text and native_text)
+        const hasUniformFormat = "foreign_text" in v && "native_text" in v;
+        
+        // Check for LEGACY FORMAT (text, beforeBlank, or afterBlank)
+        const hasLegacyFormat = "text" in v || "beforeBlank" in v || "afterBlank" in v;
+        
+        // Accept either format
+        return hasUniformFormat || hasLegacyFormat;
       },
-      message: "Question must be a valid object or array of matching items",
+      message: "Question must be a valid object (with foreign_text/native_text or legacy fields) or array of matching items",
     },
   },
   userAnswerText: {

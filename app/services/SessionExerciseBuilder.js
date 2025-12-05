@@ -156,10 +156,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'translateWord',
       question: {
-        text: vocabItem.studyLanguageText,
-        audio: audioBase64,
-        solution: vocabItem.translationText,
-        translation: vocabItem.translationText
+        foreign_audio: audioBase64,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'text',
       outputModality: 'flashcard',
@@ -180,10 +179,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'translateWord',
       question: {
-        text: '', // No text shown
-        audio: audioBase64,
-        solution: vocabItem.translationText,
-        translation: vocabItem.translationText
+        foreign_audio: audioBase64,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'audio',
       outputModality: 'flashcard',
@@ -204,10 +202,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'repeatWord',
       question: {
-        text: '', // No text shown initially
-        audio: audioBase64,
-        solution: vocabItem.studyLanguageText,
-        translation: vocabItem.translationText
+        foreign_audio: audioBase64,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'audio',
       outputModality: 'audio',
@@ -226,10 +223,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'translateWord',
       question: {
-        text: vocabItem.translationText,
-        audio: null,
-        solution: vocabItem.studyLanguageText,
-        translation: vocabItem.translationText
+        foreign_audio: null,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'text',
       outputModality: 'audio',
@@ -250,10 +246,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'repeatWord',
       question: {
-        text: vocabItem.studyLanguageText,
-        audio: audioBase64,
-        solution: vocabItem.studyLanguageText,
-        translation: vocabItem.translationText
+        foreign_audio: audioBase64,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'text',
       outputModality: 'audio',
@@ -272,10 +267,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'translateWord',
       question: {
-        text: vocabItem.translationText,
-        audio: null,
-        solution: vocabItem.studyLanguageText,
-        translation: vocabItem.translationText
+        foreign_audio: null,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'text',
       outputModality: 'keyboard',
@@ -296,10 +290,9 @@ class SessionExerciseBuilder {
       exercise_session_id: sessionId,
       task: 'repeatWord',
       question: {
-        text: '', // No text shown
-        audio: audioBase64,
-        solution: vocabItem.studyLanguageText,
-        translation: vocabItem.translationText
+        foreign_audio: audioBase64,
+        foreign_text: vocabItem.studyLanguageText,
+        native_text: vocabItem.translationText
       },
       inputModality: 'audio',
       outputModality: 'keyboard',
