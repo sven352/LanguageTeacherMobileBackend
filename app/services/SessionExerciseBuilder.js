@@ -218,12 +218,14 @@ class SessionExerciseBuilder {
    * Output: Foreign audio (speech recognition)
    */
   async buildTranslateSpeak(vocabItem, sessionId) {
+    const audioBase64 = await this.fetchAudioAsBase64(vocabItem.studyLanguageAudio);
+
     return {
       vocabularyItemId: vocabItem._id,
       exercise_session_id: sessionId,
       task: 'translateWord',
       question: {
-        foreign_audio: null,
+        foreign_audio: audioBase64,
         foreign_text: vocabItem.studyLanguageText,
         native_text: vocabItem.translationText
       },
