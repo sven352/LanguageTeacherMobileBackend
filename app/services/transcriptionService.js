@@ -10,17 +10,32 @@ class TranscriptionService {
         console.log("transcription service initialized")
     }
 
-    async transcribe(arrayBuffer, fileExtension = '.m4a') {
+    async transcribe(arrayBuffer, fileExtension = '.m4a', language = null, prompt = null) {
         try {
             const buffer = Buffer.from(arrayBuffer)
             const filename = `temp${fileExtension}`;
             // save audio to file
             fs.writeFileSync(filename, buffer);
 
-            const response = await this.openai.audio.transcriptions.create({
+            const transcriptionOptions = {
                 file: await toFile(buffer, filename),
                 model: 'whisper-1'
-            });
+            };
+
+            // Add language parameter if provided to improve accuracy for short audio clips
+            if (language) {
+                transcriptionOptions.language = language;
+                console.log(`Transcribing with language hint: ${language}`);
+            }
+
+            // Add prompt parameter to guide transcription towards expected text
+            // This helps with vocabulary recognition and proper spelling
+            if (prompt) {
+                transcriptionOptions.prompt = prompt;
+                console.log(`Transcribing with prompt hint: ${prompt}`);
+            }
+
+            const response = await this.openai.audio.transcriptions.create(transcriptionOptions);
 
             console.log("Transcription response: ", response);
             return response.text;

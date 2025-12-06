@@ -77,9 +77,11 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("audioMessage", async (data) => {
-    const { messageId, audioData, exerciseId, getTranscription, fileExtension } = data;
+    const { messageId, audioData, exerciseId, getTranscription, fileExtension, language, prompt } = data;
     const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
-    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "format:", extension);
+    // Use provided language or fall back to socket's studyLanguage for exercise transcriptions
+    const transcriptionLanguage = language || (getTranscription ? socket.studyLanguage : null);
+    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "format:", extension, "language:", transcriptionLanguage, "prompt:", prompt);
     
     if (!audioData) {
       console.error("No audioData provided in audioMessage event");
@@ -94,7 +96,7 @@ const chatSocketHandler = (socket) => {
     
     let transcript = "";
     try {
-      transcript = await transcriptionService.transcribe(audioData, extension);
+      transcript = await transcriptionService.transcribe(audioData, extension, transcriptionLanguage, prompt);
       console.log("transcript", transcript);
     } catch (error) {
       console.error("Error during transcription:", error);
@@ -239,7 +241,7 @@ const chatSocketHandler = (socket) => {
 
   socket.on("vocabularyAudio", async (data) => {
     const { vocAudioID, audioData } = data;
-    const transcript = await transcriptionService.transcribe(audioData);
+    const transcript = await transcriptionService.transcribe(audioData, '.m4a', socket.studyLanguage);
     console.log("transcript", transcript);
     // const blobUrl = URL.createObjectURL(
     //   new Blob([audioData], { type: "audio/wav" })
@@ -1477,6 +1479,7 @@ socket.on("requestExercisesNew", async (data) => {
         exercises,
         sessionId: exercise_session_id,
         assignmentId: assignmentId.toString(),
+        studyLanguage: assignment.studyLanguage, // Include for accurate audio transcription
       });
 
     } catch (error) {
