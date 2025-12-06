@@ -1535,8 +1535,10 @@ socket.on("requestExercisesNew", async (data) => {
         isCorrect = userAnswer === "FLASHCARD_KNEW";
         feedback = isCorrect ? "Great! You knew it!" : "Keep practicing!";
         console.log(`[evaluateAssignmentAnswer] Flashcard self-rating:`, { isCorrect, userAnswer });
-      } else if (outputModality === "audio") {
-        // For audio answers, use LLM evaluation
+      } else if (outputModality === "audio" || 
+                 exerciseType === "translate_write" || 
+                 exerciseType === "transcribe") {
+        // For audio answers and writing exercises, use LLM evaluation
         try {
           const evaluation = await evaluateUserAnswer(
             { question: { solution: correctAnswer } },
@@ -1545,14 +1547,19 @@ socket.on("requestExercisesNew", async (data) => {
           );
           isCorrect = evaluation.isCorrect;
           feedback = evaluation.feedback || "";
-          console.log(`[evaluateAssignmentAnswer] LLM evaluation result:`, { isCorrect, feedback });
+          console.log(`[evaluateAssignmentAnswer] LLM evaluation result:`, { 
+            exerciseType, 
+            outputModality, 
+            isCorrect, 
+            feedback 
+          });
         } catch (error) {
-          console.error("[evaluateAssignmentAnswer] Error evaluating audio:", error);
+          console.error("[evaluateAssignmentAnswer] Error evaluating with LLM:", error);
           isCorrect = false;
           feedback = "Error evaluating answer";
         }
       } else {
-        // For text/choice answers, simple string comparison
+        // For other text/choice answers, simple string comparison
         const normalizedAnswer = userAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
         const normalizedCorrect = correctAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
         isCorrect = normalizedAnswer === normalizedCorrect;
