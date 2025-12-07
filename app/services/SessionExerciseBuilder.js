@@ -2,8 +2,11 @@
  * SessionExerciseBuilder
  * 
  * Creates exercises for practice sessions WITHOUT requiring LLM calls.
- * Uses the exercise scoring system to select optimal exercise types
- * based on student proficiency and progress.
+ * Uses the exercise scoring system with:
+ * - Spaced repetition for item selection
+ * - Stage-based gating for exercise types
+ * - Variety penalty to avoid repetition
+ * - Softmax sampling for probabilistic selection
  */
 
 import { getBestExerciseForItem } from '../utils/exerciseScoring.js';
@@ -11,6 +14,14 @@ import {
   buildProficiencyProfile, 
   determineVocabItemStage 
 } from '../utils/exerciseScoringIntegration.js';
+import { 
+  selectSessionItems,
+  categorizeItemsBySRS 
+} from '../utils/spacedRepetition.js';
+import { 
+  selectExerciseForItem,
+  countRecentExerciseTypes 
+} from '../utils/exerciseSelection.js';
 import axios from 'axios';
 
 class SessionExerciseBuilder {
@@ -24,23 +35,70 @@ class SessionExerciseBuilder {
 
   /**
    * Build exercises for selected vocabulary items using scoring system
+   * with SRS-based item selection and improved exercise selection.
    * 
    * @param {Array} vocabularyItems - Array of vocabulary items from assignment
    * @param {Object} studentProgress - StudentAssignmentProgress document
+   * @param {Object} options - Additional options
+   * @param {boolean} [options.useSRS] - Whether to use SRS for item selection
+   * @param {number} [options.sessionSize] - Target session size
+   * @param {number} [options.varietyAlpha] - Variety penalty coefficient
+   * @param {number} [options.temperature] - Softmax temperature
    * @returns {Promise<Array>} Array of exercise objects
    */
-  async buildExercises(vocabularyItems, studentProgress = null) {
+  async buildExercises(vocabularyItems, studentProgress = null, options = {}) {
+    const {
+      useSRS = false, // Enable SRS selection when ready
+      sessionSize = 20,
+      varietyAlpha = 0.4,
+      temperature = 0.7
+    } = options;
+    
     console.log('[SessionExerciseBuilder] Building exercises for', vocabularyItems.length, 'items');
 
     if (!vocabularyItems || vocabularyItems.length === 0) {
       throw new Error('No vocabulary items provided');
     }
 
+    // PART 2: SRS-based item selection (optional for now)
+    let selectedItems = vocabularyItems;
+    
+    if (useSRS && studentProgress && studentProgress.vocabularyProgress) {
+      console.log('[SessionExerciseBuilder] Using SRS for item selection');
+      
+      // Map vocabulary items to include their progress/SRS state
+      const itemsWithProgress = vocabularyItems.map(vocabItem => {
+        const progress = studentProgress.vocabularyProgress.find(
+          vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
+        );
+        
+        return {
+          ...vocabItem,
+          vocabularyItemId: vocabItem._id,
+          srs: progress?.srs,
+          ...progress
+        };
+      });
+      
+      // Select items based on SRS state
+      const selected = selectSessionItems(itemsWithProgress, {
+        sessionSize,
+        now: new Date()
+      });
+      
+      // Map back to vocabulary items
+      selectedItems = selected.map(item => {
+        return vocabularyItems.find(v => v._id.toString() === item.vocabularyItemId.toString());
+      }).filter(Boolean);
+      
+      console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length}`);
+    }
+
     const sessionId = `session-${Date.now()}`;
-
     const exercises = [];
+    const recentExercises = []; // Track exercise types for variety penalty
 
-    for (const vocabItem of vocabularyItems) {
+    for (const vocabItem of selectedItems) {
       try {
         // Get proficiency profile for this item
         const proficiency = this.getProficiencyForItem(vocabItem._id, studentProgress);
@@ -53,26 +111,35 @@ class SessionExerciseBuilder {
         // Determine stage for this specific vocabulary item
         const currentStage = determineVocabItemStage(vocabProgress);
         
-        // Get best exercise type using scoring system
-        const { bestExercise } = getBestExerciseForItem({
+        // PART 3: Improved exercise selection with stage gating, variety penalty, and softmax
+        const selection = selectExerciseForItem({
           proficiency,
           currentStage,
           skillWeights: this.skillWeights,
-          studentSkillPrefs: this.studentSkillPrefs
+          studentSkillPrefs: this.studentSkillPrefs,
+          recentExercises,
+          varietyAlpha,
+          temperature
         });
 
-        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) -> ${bestExercise}`);
+        const selectedExercise = selection.selectedExercise;
+
+        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) -> ${selectedExercise}`, {
+          allowed: selection.allowedTypes.length,
+          recentCounts: selection.recentCounts[selectedExercise] || 0
+        });
 
         // Build the exercise
         const exercise = await this.buildExerciseForType(
-          bestExercise,
+          selectedExercise,
           vocabItem,
-          vocabularyItems,
+          selectedItems,
           sessionId
         );
 
         if (exercise) {
           exercises.push(exercise);
+          recentExercises.push(selectedExercise);
         }
       } catch (error) {
         console.error(`[SessionExerciseBuilder] Error building exercise for item ${vocabItem._id}:`, error);
@@ -305,17 +372,65 @@ class SessionExerciseBuilder {
   /**
    * Build grouped exercises based on skill filter
    * Groups multiple vocab items per exercise type
+   * Uses improved selection with stage gating and variety penalty
    * 
    * @param {Array} vocabularyItems - Array of vocabulary items from assignment
    * @param {Object} studentProgress - StudentAssignmentProgress document
    * @param {String} skillFilter - Skill to focus on: 'translating', 'listening', 'reading', 'speaking', 'writing', or 'mixed'
+   * @param {Object} options - Additional options
+   * @param {boolean} [options.useSRS] - Whether to use SRS for item selection
+   * @param {number} [options.sessionSize] - Target session size
+   * @param {number} [options.varietyAlpha] - Variety penalty coefficient
+   * @param {number} [options.temperature] - Softmax temperature
    * @returns {Promise<Array>} Array of exercise objects grouped by type
    */
-  async buildGroupedExercises(vocabularyItems, studentProgress = null, skillFilter = 'mixed') {
+  async buildGroupedExercises(vocabularyItems, studentProgress = null, skillFilter = 'mixed', options = {}) {
+    const {
+      useSRS = false,
+      sessionSize = 20,
+      varietyAlpha = 0.4,
+      temperature = 0.7
+    } = options;
+    
     console.log('[SessionExerciseBuilder] Building grouped exercises for', vocabularyItems.length, 'items with skill filter:', skillFilter);
+    console.log('[SessionExerciseBuilder] Options:', { useSRS, sessionSize, varietyAlpha, temperature });
 
     if (!vocabularyItems || vocabularyItems.length === 0) {
       throw new Error('No vocabulary items provided');
+    }
+
+    // PART 2: SRS-based item selection (optional)
+    let selectedItems = vocabularyItems;
+    
+    if (useSRS && studentProgress && studentProgress.vocabularyProgress) {
+      console.log('[SessionExerciseBuilder] Using SRS for item selection in buildGroupedExercises');
+      
+      // Map vocabulary items to include their progress/SRS state
+      const itemsWithProgress = vocabularyItems.map(vocabItem => {
+        const progress = studentProgress.vocabularyProgress.find(
+          vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
+        );
+        
+        return {
+          ...vocabItem,
+          vocabularyItemId: vocabItem._id,
+          srs: progress?.srs,
+          ...progress
+        };
+      });
+      
+      // Select items based on SRS state
+      const selected = selectSessionItems(itemsWithProgress, {
+        sessionSize,
+        now: new Date()
+      });
+      
+      // Map back to vocabulary items
+      selectedItems = selected.map(item => {
+        return vocabularyItems.find(v => v._id.toString() === item.vocabularyItemId.toString());
+      }).filter(Boolean);
+      
+      console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length}`);
     }
 
     const sessionId = `session-${Date.now()}`;
@@ -333,10 +448,11 @@ class SessionExerciseBuilder {
     const allowedExerciseTypes = skillToExerciseTypes[skillFilter] || skillToExerciseTypes.mixed;
     console.log('[SessionExerciseBuilder] Allowed exercise types for', skillFilter + ':', allowedExerciseTypes);
 
-    // Group vocab items by their best exercise type (filtered by skill)
+    // Track recent exercises for variety penalty
+    const recentExercises = [];
     const vocabByExerciseType = {};
 
-    for (const vocabItem of vocabularyItems) {
+    for (const vocabItem of selectedItems) {
       try {
         // Get proficiency profile for this item
         const proficiency = this.getProficiencyForItem(vocabItem._id, studentProgress);
@@ -349,26 +465,36 @@ class SessionExerciseBuilder {
         // Determine stage for this specific vocabulary item
         const currentStage = determineVocabItemStage(vocabProgress);
         
-        // Get best exercise type using scoring system
-        const { bestExercise, allScores } = getBestExerciseForItem({
+        // Use improved exercise selection with stage gating and variety penalty
+        const selection = selectExerciseForItem({
           proficiency,
           currentStage,
           skillWeights: this.skillWeights,
-          studentSkillPrefs: this.studentSkillPrefs
+          studentSkillPrefs: this.studentSkillPrefs,
+          recentExercises,
+          varietyAlpha,
+          temperature
         });
 
-        // If best exercise is not in allowed types, find next best that is
-        let selectedExerciseType = bestExercise;
-        if (!allowedExerciseTypes.includes(bestExercise)) {
-          // Sort all scores and find the highest-scoring allowed exercise type
-          const sortedScores = Object.entries(allScores)
-            .filter(([type]) => allowedExerciseTypes.includes(type))
-            .sort((a, b) => b[1] - a[1]);
+        let selectedExerciseType = selection.selectedExercise;
+
+        // If selected exercise is not in allowed types (due to skill filter), find next best
+        if (!allowedExerciseTypes.includes(selectedExerciseType)) {
+          // Get base scores for all allowed types
+          const allowedScores = {};
+          for (const type of allowedExerciseTypes) {
+            if (selection.baseScores[type] !== undefined) {
+              allowedScores[type] = selection.baseScores[type];
+            }
+          }
           
-          if (sortedScores.length > 0) {
-            selectedExerciseType = sortedScores[0][0];
+          // If we have allowed types with scores, pick the best one
+          if (Object.keys(allowedScores).length > 0) {
+            const sortedAllowed = Object.entries(allowedScores)
+              .sort((a, b) => b[1] - a[1]);
+            selectedExerciseType = sortedAllowed[0][0];
           } else {
-            // Fallback to first allowed type if no scoring available
+            // Fallback to first allowed type
             selectedExerciseType = allowedExerciseTypes[0];
           }
         }
@@ -380,6 +506,7 @@ class SessionExerciseBuilder {
           vocabByExerciseType[selectedExerciseType] = [];
         }
         vocabByExerciseType[selectedExerciseType].push(vocabItem);
+        recentExercises.push(selectedExerciseType);
       } catch (error) {
         console.error(`[SessionExerciseBuilder] Error processing item ${vocabItem._id}:`, error);
         // Continue with other items

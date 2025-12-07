@@ -1,6 +1,50 @@
 import mongoose from "mongoose";
 
 /**
+ * Spaced Repetition State schema (SM-2 algorithm)
+ * Tracks when a vocabulary item should be reviewed next
+ */
+const spacedRepetitionSchema = new mongoose.Schema({
+  repetitions: {
+    type: Number,
+    default: 0,
+    comment: "Number of successful reviews (quality >= 3)"
+  },
+  intervalDays: {
+    type: Number,
+    default: 0,
+    comment: "Last assigned interval in days"
+  },
+  easeFactor: {
+    type: Number,
+    default: 2.5,
+    comment: "SM-2 difficulty factor, starts at 2.5"
+  },
+  nextReviewAt: {
+    type: Date,
+    default: null,
+    comment: "When the item becomes 'due' for review"
+  },
+  lastReviewAt: {
+    type: Date,
+    default: null,
+    comment: "Timestamp of last review"
+  },
+  lastResultQuality: {
+    type: Number,
+    default: null,
+    min: 0,
+    max: 5,
+    comment: "Last quality score (0-5)"
+  },
+  consecutiveFails: {
+    type: Number,
+    default: 0,
+    comment: "Count of consecutive low-quality reviews (q < 3)"
+  }
+}, { _id: false });
+
+/**
  * Schema to track individual vocabulary item progress for each student in an assignment
  */
 const vocabularyProgressSchema = new mongoose.Schema({
@@ -41,6 +85,19 @@ const vocabularyProgressSchema = new mongoose.Schema({
     }, { _id: false }),
     default: {},
   },
+  // Spaced Repetition System state
+  srs: {
+    type: spacedRepetitionSchema,
+    default: () => ({
+      repetitions: 0,
+      intervalDays: 0,
+      easeFactor: 2.5,
+      nextReviewAt: null,
+      lastReviewAt: null,
+      lastResultQuality: null,
+      consecutiveFails: 0
+    })
+  }
 }, { _id: false });
 
 /**
@@ -130,6 +187,7 @@ studentAssignmentProgressSchema.methods.updateVocabularyProgress = function(
       incorrectCount: isCorrect ? 0 : 1,
       lastAttemptAt: new Date(),
       exerciseTypePerformance,
+      // SRS state is initialized with defaults by schema
     });
   } else {
     vocabProgress.attemptsCount += 1;
@@ -173,6 +231,64 @@ studentAssignmentProgressSchema.methods.updateVocabularyProgress = function(
   if (!this.startedAt) {
     this.startedAt = new Date();
   }
+};
+
+/**
+ * Method to update SRS (Spaced Repetition System) state for a vocabulary item
+ * Uses SM-2 algorithm to calculate next review interval
+ */
+studentAssignmentProgressSchema.methods.updateSRSState = async function(
+  vocabularyItemId,
+  isCorrect,
+  exerciseType,
+  options = {}
+) {
+  // Import SRS utilities (dynamic import to avoid circular dependencies)
+  const { deriveQualityScore, updateSRS, initializeSRS } = await import('../../utils/spacedRepetition.js');
+  
+  console.log(`[updateSRSState] vocabId: ${vocabularyItemId}, exerciseType: ${exerciseType}, isCorrect: ${isCorrect}`);
+  
+  let vocabProgress = this.vocabularyProgress.find(
+    vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+  );
+
+  if (!vocabProgress) {
+    console.warn(`[updateSRSState] Vocab progress not found for ${vocabularyItemId}, skipping SRS update`);
+    return;
+  }
+  
+  // Ensure SRS state exists
+  if (!vocabProgress.srs) {
+    vocabProgress.srs = initializeSRS();
+  }
+  
+  // Derive quality score from result
+  const q = deriveQualityScore({
+    isCorrect,
+    exerciseType,
+    usedHint: options.usedHint
+  });
+  
+  console.log(`[updateSRSState] Derived quality score: ${q} for exercise ${exerciseType}`);
+  
+  // Update SRS state using SM-2 algorithm
+  const updatedSRS = updateSRS(vocabProgress.srs, q, new Date());
+  
+  // Apply updated state
+  vocabProgress.srs.repetitions = updatedSRS.repetitions;
+  vocabProgress.srs.intervalDays = updatedSRS.intervalDays;
+  vocabProgress.srs.easeFactor = updatedSRS.easeFactor;
+  vocabProgress.srs.nextReviewAt = updatedSRS.nextReviewAt;
+  vocabProgress.srs.lastReviewAt = updatedSRS.lastReviewAt;
+  vocabProgress.srs.lastResultQuality = updatedSRS.lastResultQuality;
+  vocabProgress.srs.consecutiveFails = updatedSRS.consecutiveFails;
+  
+  console.log(`[updateSRSState] Updated SRS:`, {
+    repetitions: vocabProgress.srs.repetitions,
+    intervalDays: vocabProgress.srs.intervalDays,
+    easeFactor: vocabProgress.srs.easeFactor.toFixed(2),
+    nextReviewAt: vocabProgress.srs.nextReviewAt
+  });
 };
 
 /**

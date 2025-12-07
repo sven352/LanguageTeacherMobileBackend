@@ -35,6 +35,11 @@ import topicUpload from "../services/tutor/nodes/topicUpload.js";
 const transcriptionService = new TranscriptionService();
 
 // TODO Avoid Data Leakage Between Users: Ensure that user-specific data is properly isolated, especially in socket handlers!!!!!
+
+// Cache for getClassifiedVocabulary to prevent duplicate rapid-fire calls
+const classifiedVocabCache = new Map();
+const CACHE_TTL = 2000; // 2 seconds
+
 const chatSocketHandler = (socket) => {
   socket.use(verifyTokenSocket(socket));
   // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
@@ -275,316 +280,316 @@ const chatSocketHandler = (socket) => {
 
 
 
-socket.on("requestExercisesNew", async (data) => {
-  try {
-    const {
-      array, // Array of full UserCorpusItem objects with selectedTranslations
-      topics,
-      cefr_levels,
-      studyLanguage,
-      contentType,
-      user_id,
-      tasks = [],
-      inputModalities = [],
-      outputModalities = [],
-      sessionId,
-      username,
-    } = data || {};
+// socket.on("requestExercisesNew", async (data) => {
+//   try {
+//     const {
+//       array, // Array of full UserCorpusItem objects with selectedTranslations
+//       topics,
+//       cefr_levels,
+//       studyLanguage,
+//       contentType,
+//       user_id,
+//       tasks = [],
+//       inputModalities = [],
+//       outputModalities = [],
+//       sessionId,
+//       username,
+//     } = data || {};
 
-    // Validate required fields
-    if (!array || !studyLanguage || !contentType || !user_id) {
-      throw new Error("Missing required fields: array, studyLanguage, contentType, or user_id");
-    }
+//     // Validate required fields
+//     if (!array || !studyLanguage || !contentType || !user_id) {
+//       throw new Error("Missing required fields: array, studyLanguage, contentType, or user_id");
+//     }
 
-    console.log("Selected items comming from Frontend:", JSON.stringify(array, null, 2));
+//     console.log("Selected items comming from Frontend:", JSON.stringify(array, null, 2));
 
-    // Initialize ExerciseBuilderNew
-    const exerciseBuilder = new ExerciseBuilderNew(socket.uiLanguage || "en", studyLanguage, {user_id});
+//     // Initialize ExerciseBuilderNew
+//     const exerciseBuilder = new ExerciseBuilderNew(socket.uiLanguage || "en", studyLanguage, {user_id});
 
-    // Build exercises
-    const generatedExercises = await exerciseBuilder.buildExercises(array, {
-      tasks,
-      inputModalities,
-      outputModalities,
-      user_id
-    });
+//     // Build exercises
+//     const generatedExercises = await exerciseBuilder.buildExercises(array, {
+//       tasks,
+//       inputModalities,
+//       outputModalities,
+//       user_id
+//     });
 
-    // console.log("Generated exercises:", JSON.stringify(generatedExercises, null, 2));
+//     // console.log("Generated exercises:", JSON.stringify(generatedExercises, null, 2));
 
-    // Save exercises to database
-    const savedExercises = [];
-    for (const ex of generatedExercises) {
-      const newExercise = new Exercise({
-        user_id,
-        username: username || socket.decoded?.username,
-        exercise_session_id: ex.exercise_session_id,
-        corpus_id: array.find((item) => item.content.text === ex.question.text)?.corpus_id,
-        vocab_topic_id: contentType === "vocabulary" ? array[0].topic_ids[0] : null, // Use topic_ids instead
-        grammar_topic_id: contentType === "grammar" ? array[0].topic_ids[0] : null, // Use topic_ids instead
-        task: ex.task,
-        inputModality: ex.inputModality,
-        outputModality: ex.outputModality,
-        question: ex.question,
-      });
-      const savedDoc = await newExercise.save();
-      savedExercises.push(savedDoc);
-      // console.log("newExercise:", JSON.stringify(newExercise, null, 2));
-    }
+//     // Save exercises to database
+//     const savedExercises = [];
+//     for (const ex of generatedExercises) {
+//       const newExercise = new Exercise({
+//         user_id,
+//         username: username || socket.decoded?.username,
+//         exercise_session_id: ex.exercise_session_id,
+//         corpus_id: array.find((item) => item.content.text === ex.question.text)?.corpus_id,
+//         vocab_topic_id: contentType === "vocabulary" ? array[0].topic_ids[0] : null, // Use topic_ids instead
+//         grammar_topic_id: contentType === "grammar" ? array[0].topic_ids[0] : null, // Use topic_ids instead
+//         task: ex.task,
+//         inputModality: ex.inputModality,
+//         outputModality: ex.outputModality,
+//         question: ex.question,
+//       });
+//       const savedDoc = await newExercise.save();
+//       savedExercises.push(savedDoc);
+//       // console.log("newExercise:", JSON.stringify(newExercise, null, 2));
+//     }
    
 
-    // Send response
-    socket.emit("exercisesNew", {
-      message: "Exercises created successfully",
-      exercises: savedExercises,
-    });
-  } catch (error) {
-    console.error("Error generating exercises session:", error);
-    socket.emit("error", { message: `Error generating exercises: ${error.message}` });
-  }
-});
+//     // Send response
+//     socket.emit("exercisesNew", {
+//       message: "Exercises created successfully",
+//       exercises: savedExercises,
+//     });
+//   } catch (error) {
+//     console.error("Error generating exercises session:", error);
+//     socket.emit("error", { message: `Error generating exercises: ${error.message}` });
+//   }
+// });
 
 
 
-  socket.on("requestExercises", async (data) => {
-    try {
-      // Extract parameters from client request
-      // const { topics, tasks, inputModalities, outputModalities, sessionId, user_id, username } = data || {};
+  // socket.on("requestExercises", async (data) => {
+  //   try {
+  //     // Extract parameters from client request
+  //     // const { topics, tasks, inputModalities, outputModalities, sessionId, user_id, username } = data || {};
 
-      const {
-        // arrays
-        tasks = [],
-        inputModalities = [],
-        outputModalities = [],
-        // strings
-        from,
-        to,
-      } = data;
+  //     const {
+  //       // arrays
+  //       tasks = [],
+  //       inputModalities = [],
+  //       outputModalities = [],
+  //       // strings
+  //       from,
+  //       to,
+  //     } = data;
 
-      console.log("data", data);
+  //     console.log("data", data);
 
 
-      // Initialize your database service to fetch the vocabulary corpus
-      const dbServiceInstance = new dbService();
-      // Create an instance of the ExerciseGenerator
-      const exerciseBuilder = new ExerciseBuilder(
-        socket.uiLanguage,
-        socket.studyLanguage,
-      );
+  //     // Initialize your database service to fetch the vocabulary corpus
+  //     const dbServiceInstance = new dbService();
+  //     // Create an instance of the ExerciseGenerator
+  //     const exerciseBuilder = new ExerciseBuilder(
+  //       socket.uiLanguage,
+  //       socket.studyLanguage,
+  //     );
 
-      // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
-      const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
-      console.log("userVocabAndPerformanceData", userVocabAndPerformanceData);
-      let mergedItems;
+  //     // const vocabList = vocabularyList.filter(item => lectures.includes(Number(item.vocab_topic_id))); // this will give
+  //     const userVocabAndPerformanceData = await dbServiceInstance.joinUserCorpusWithCorpus(1, socket.studyLanguage, socket.uiLanguage);
+  //     console.log("userVocabAndPerformanceData", userVocabAndPerformanceData);
+  //     let mergedItems;
 
-      const hasExplicitConfig =
-      tasks.length > 0 &&
-      inputModalities.length > 0 &&
-      outputModalities.length > 0 &&
-      (from === "foreign" || from === "native") &&
-      (to === "foreign" || to === "native");
+  //     const hasExplicitConfig =
+  //     tasks.length > 0 &&
+  //     inputModalities.length > 0 &&
+  //     outputModalities.length > 0 &&
+  //     (from === "foreign" || from === "native") &&
+  //     (to === "foreign" || to === "native");
       
 
-      if (hasExplicitConfig) {
-        //------------------------------------------------------
-        //   (A) Skip chunking & generation. 
-        //       Directly set the fields for each item.
-        //------------------------------------------------------
+  //     if (hasExplicitConfig) {
+  //       //------------------------------------------------------
+  //       //   (A) Skip chunking & generation. 
+  //       //       Directly set the fields for each item.
+  //       //------------------------------------------------------
   
-        mergedItems = userVocabAndPerformanceData.map((item) => ({
-          ...item,
-          task: tasks[0],                   // e.g. 'translateSentence'
-          inputModality: inputModalities[0],// e.g. 'text'
-          outputModality: outputModalities[0], // e.g. 'keyboard' or 'audio'
-          from,                             // e.g. 'native'
-          to,                               // e.g. 'foreign'
-        }));
+  //       mergedItems = userVocabAndPerformanceData.map((item) => ({
+  //         ...item,
+  //         task: tasks[0],                   // e.g. 'translateSentence'
+  //         inputModality: inputModalities[0],// e.g. 'text'
+  //         outputModality: outputModalities[0], // e.g. 'keyboard' or 'audio'
+  //         from,                             // e.g. 'native'
+  //         to,                               // e.g. 'foreign'
+  //       }));
   
-      } else {
-        //------------------------------------------------------
-        //   (B) Generate exercises with AI
-        //      
-        //------------------------------------------------------
+  //     } else {
+  //       //------------------------------------------------------
+  //       //   (B) Generate exercises with AI
+  //       //      
+  //       //------------------------------------------------------
   
       
-      //////// -------------------------- LET AI GENERATE EXERCISE CONFIGURATIONS ------------------------------------------
-      //// ****** Step 3 to 9 is used for generating exercise configs like taks, inputModality, from, to, outputModality and answerOptions for the exercises ******
-      // 3) Separate word items from sentence items
+  //     //////// -------------------------- LET AI GENERATE EXERCISE CONFIGURATIONS ------------------------------------------
+  //     //// ****** Step 3 to 9 is used for generating exercise configs like taks, inputModality, from, to, outputModality and answerOptions for the exercises ******
+  //     // 3) Separate word items from sentence items
 
 
-      const wordItems = userVocabAndPerformanceData.filter(
-        (item) => item.is_sentence === false
-      );
-      const sentenceItems = userVocabAndPerformanceData.filter(
-        (item) => item.is_sentence === true
-      );
+  //     const wordItems = userVocabAndPerformanceData.filter(
+  //       (item) => item.is_sentence === false
+  //     );
+  //     const sentenceItems = userVocabAndPerformanceData.filter(
+  //       (item) => item.is_sentence === true
+  //     );
   
-      // 4) Chunk both arrays
-      const chunkSize = 2; // or 10, 20, etc.
-      const wordDataChunks = chunkArray(wordItems, chunkSize);
-      const sentenceDataChunks = chunkArray(sentenceItems, chunkSize);
-      console.time("Exercise Generation Time");
+  //     // 4) Chunk both arrays
+  //     const chunkSize = 2; // or 10, 20, etc.
+  //     const wordDataChunks = chunkArray(wordItems, chunkSize);
+  //     const sentenceDataChunks = chunkArray(sentenceItems, chunkSize);
+  //     console.time("Exercise Generation Time");
 
-      // 5) Prepare array of promises for WORDS
-      const wordPromises = wordDataChunks.map((chunk) =>
-        generateWordExercises(chunk, {
-          configurable: {
-            uiLanguage: socket.uiLanguage,
-            studyLanguage: socket.studyLanguage,
-            userId: socket.decoded._id,
-          },
-        })
-      );
+  //     // 5) Prepare array of promises for WORDS
+  //     const wordPromises = wordDataChunks.map((chunk) =>
+  //       generateWordExercises(chunk, {
+  //         configurable: {
+  //           uiLanguage: socket.uiLanguage,
+  //           studyLanguage: socket.studyLanguage,
+  //           userId: socket.decoded._id,
+  //         },
+  //       })
+  //     );
 
-      // 6) Prepare array of promises for SENTENCES
-      const sentencePromises = sentenceDataChunks.map((chunk) =>
-        generateSentenceExercises(chunk, {
-          configurable: {
-            uiLanguage: socket.uiLanguage,
-            studyLanguage: socket.studyLanguage,
-            userId: socket.decoded._id,
-          },
-        })
-      );
+  //     // 6) Prepare array of promises for SENTENCES
+  //     const sentencePromises = sentenceDataChunks.map((chunk) =>
+  //       generateSentenceExercises(chunk, {
+  //         configurable: {
+  //           uiLanguage: socket.uiLanguage,
+  //           studyLanguage: socket.studyLanguage,
+  //           userId: socket.decoded._id,
+  //         },
+  //       })
+  //     );
 
 
-      // 7) Run them in parallel
-      //    - wordPromises run in parallel among themselves
-      //    - sentencePromises run in parallel among themselves
-      // Then combine both arrays
-      const [wordChunkResults, sentenceChunkResults] = await Promise.all([
-        Promise.all(wordPromises),       // array of arrays for words
-        Promise.all(sentencePromises),   // array of arrays for sentences
-      ]);
+  //     // 7) Run them in parallel
+  //     //    - wordPromises run in parallel among themselves
+  //     //    - sentencePromises run in parallel among themselves
+  //     // Then combine both arrays
+  //     const [wordChunkResults, sentenceChunkResults] = await Promise.all([
+  //       Promise.all(wordPromises),       // array of arrays for words
+  //       Promise.all(sentencePromises),   // array of arrays for sentences
+  //     ]);
 
-      // 8) Flatten
-      const allWordNewFields = wordChunkResults.flat();       // all word-level exercises
-      const allSentenceNewFields = sentenceChunkResults.flat(); // all sentence-level exercises
-      const allNewFields = [...allWordNewFields, ...allSentenceNewFields];
+  //     // 8) Flatten
+  //     const allWordNewFields = wordChunkResults.flat();       // all word-level exercises
+  //     const allSentenceNewFields = sentenceChunkResults.flat(); // all sentence-level exercises
+  //     const allNewFields = [...allWordNewFields, ...allSentenceNewFields];
 
-      console.timeEnd("Exercise Generation Time");
+  //     console.timeEnd("Exercise Generation Time");
 
-      // 9) Merge new fields back into original data
-      mergedItems = userVocabAndPerformanceData.map((originalItem) => {
-        const newFields = allNewFields.find(
-          (nf) => nf.user_corpus_id === originalItem.user_corpus_id
-        );
-        if (!newFields) {
-          // If no new fields found, return the original item
-          return originalItem;
-        }
-        // Merge new fields except user_corpus_id
-        const { user_corpus_id, ...rest } = newFields;
-        return { ...originalItem, ...rest };
-      });
-    }
+  //     // 9) Merge new fields back into original data
+  //     mergedItems = userVocabAndPerformanceData.map((originalItem) => {
+  //       const newFields = allNewFields.find(
+  //         (nf) => nf.user_corpus_id === originalItem.user_corpus_id
+  //       );
+  //       if (!newFields) {
+  //         // If no new fields found, return the original item
+  //         return originalItem;
+  //       }
+  //       // Merge new fields except user_corpus_id
+  //       const { user_corpus_id, ...rest } = newFields;
+  //       return { ...originalItem, ...rest };
+  //     });
+  //   }
 
-    const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
+  //   const generatedExercises = await exerciseBuilder.BuildExercises(mergedItems);
 
-      //////// --------------------------------------------------------------------------------------------
+  //     //////// --------------------------------------------------------------------------------------------
       
       
-      // // ------------ TEST A SPECIFIC EXERCISE CONFIGURATION -------------------------
-      // const testItem = [
-      //   {
-      //     user_corpus_id: 1,
-      //     user_id: 1,
-      //     attempts_easy: 0,
-      //     attempts_medium: 0,
-      //     attempts_hard: 0,
-      //     score_easy: 0,
-      //     score_medium: 0,
-      //     score_hard: 0,
-      //     overall_score: 0,
-      //     report: null,
-      //     status: 'not_started',
-      //     last_review: null,
-      //     study_language: 'fr',
-      //     corpus_id: 1,
-      //     vocab_topic_id: 1,
-      //     grammar_topic_id: null,
-      //     ui_vocabulary: 'Ich esse eine Pizza',
-      //     study_vocabulary: 'Je mange une pizza',
-      //     // ui_vocabulary: 'essen',
-      //     // study_vocabulary: 'manger',
-      //     audio: null,
-      //     audio_translation: null,
-      //     is_sentence: true,
-      //     difficulty: 'easy',
-      //     task: 'translateSentence',
-      //     from: 'native',
-      //     inputModality: 'text',
-      //     to: 'foreign',
-      //     outputModality: 'keyboard',
+  //     // // ------------ TEST A SPECIFIC EXERCISE CONFIGURATION -------------------------
+  //     // const testItem = [
+  //     //   {
+  //     //     user_corpus_id: 1,
+  //     //     user_id: 1,
+  //     //     attempts_easy: 0,
+  //     //     attempts_medium: 0,
+  //     //     attempts_hard: 0,
+  //     //     score_easy: 0,
+  //     //     score_medium: 0,
+  //     //     score_hard: 0,
+  //     //     overall_score: 0,
+  //     //     report: null,
+  //     //     status: 'not_started',
+  //     //     last_review: null,
+  //     //     study_language: 'fr',
+  //     //     corpus_id: 1,
+  //     //     vocab_topic_id: 1,
+  //     //     grammar_topic_id: null,
+  //     //     ui_vocabulary: 'Ich esse eine Pizza',
+  //     //     study_vocabulary: 'Je mange une pizza',
+  //     //     // ui_vocabulary: 'essen',
+  //     //     // study_vocabulary: 'manger',
+  //     //     audio: null,
+  //     //     audio_translation: null,
+  //     //     is_sentence: true,
+  //     //     difficulty: 'easy',
+  //     //     task: 'translateSentence',
+  //     //     from: 'native',
+  //     //     inputModality: 'text',
+  //     //     to: 'foreign',
+  //     //     outputModality: 'keyboard',
 
-      //   }]
+  //     //   }]
 
     
-      // const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
+  //     // const generatedExercises = await exerciseBuilder.BuildExercises(testItem);
 
-      // function mergeExercises(testItem, generatedExercises) {
-      //   return testItem.map((item) => {
-      //     // Find the matching generated exercise by `corpus_id`
-      //     const generated = generatedExercises.find((ex) => ex.corpus_id === item.corpus_id);
+  //     // function mergeExercises(testItem, generatedExercises) {
+  //     //   return testItem.map((item) => {
+  //     //     // Find the matching generated exercise by `corpus_id`
+  //     //     const generated = generatedExercises.find((ex) => ex.corpus_id === item.corpus_id);
       
-      //     if (!generated) return item; // No match found, return original item
+  //     //     if (!generated) return item; // No match found, return original item
       
-      //     // Merge generated exercise fields into testItem without duplicating primitive fields
-      //     return {
-      //       ...item,
-      //       task: item.task || generated.task,
-      //       inputModality: item.inputModality || generated.inputModality,
-      //       outputModality: item.outputModality || generated.outputModality,
-      //       question: generated.question, // Replace question entirely
-      //       exercise_session_id: generated.exercise_session_id, // Replace session ID
-      //     };
-      //   });
-      // }
+  //     //     // Merge generated exercise fields into testItem without duplicating primitive fields
+  //     //     return {
+  //     //       ...item,
+  //     //       task: item.task || generated.task,
+  //     //       inputModality: item.inputModality || generated.inputModality,
+  //     //       outputModality: item.outputModality || generated.outputModality,
+  //     //       question: generated.question, // Replace question entirely
+  //     //       exercise_session_id: generated.exercise_session_id, // Replace session ID
+  //     //     };
+  //     //   });
+  //     // }
       
-      // const generatedExercisesMerged = mergeExercises(testItem, generatedExercises);
+  //     // const generatedExercisesMerged = mergeExercises(testItem, generatedExercises);
 
-      //     // Deep copy the exercises array into a new variable
-      // const FullExercisesCopy = JSON.parse(JSON.stringify(generatedExercisesMerged));
-      // // only keep the first 20 characters of the base64 audio data
-      // FullExercisesCopy.forEach(exercise => {
-      //   if (exercise.question.audio) {
-      //     exercise.question.audio = exercise.question.audio.slice(0, 30);
-      //   }
-      // });
-      // // ------------------------------------------------------------------------------------------
+  //     //     // Deep copy the exercises array into a new variable
+  //     // const FullExercisesCopy = JSON.parse(JSON.stringify(generatedExercisesMerged));
+  //     // // only keep the first 20 characters of the base64 audio data
+  //     // FullExercisesCopy.forEach(exercise => {
+  //     //   if (exercise.question.audio) {
+  //     //     exercise.question.audio = exercise.question.audio.slice(0, 30);
+  //     //   }
+  //     // });
+  //     // // ------------------------------------------------------------------------------------------
 
 
 
-      // 2) For each generated exercise, create a DB doc and save
-      const savedExercises = [];
+  //     // 2) For each generated exercise, create a DB doc and save
+  //     const savedExercises = [];
      
-      for (const ex of generatedExercises) {
-        const newExercise = new Exercise({
-          user_id: socket.decoded._id,
-          username: socket.decoded.username,
-          exercise_session_id: ex.exercise_session_id,
-          corpus_id: ex.corpus_id,
-          vocab_topic_id: ex.vocab_topic_id,
-          grammar_topic_id: ex.grammar_topic_id,
-          task: ex.task,
-          inputModality: ex.inputModality,
-          outputModality: ex.outputModality,
-          question: ex.question,
-        });
+  //     for (const ex of generatedExercises) {
+  //       const newExercise = new Exercise({
+  //         user_id: socket.decoded._id,
+  //         username: socket.decoded.username,
+  //         exercise_session_id: ex.exercise_session_id,
+  //         corpus_id: ex.corpus_id,
+  //         vocab_topic_id: ex.vocab_topic_id,
+  //         grammar_topic_id: ex.grammar_topic_id,
+  //         task: ex.task,
+  //         inputModality: ex.inputModality,
+  //         outputModality: ex.outputModality,
+  //         question: ex.question,
+  //       });
 
-      //   // The newly saved doc will have its `_id`
-        const savedDoc = await newExercise.save();
+  //     //   // The newly saved doc will have its `_id`
+  //       const savedDoc = await newExercise.save();
 
-      //   // console.log("savedDoc", savedDoc);
-        savedExercises.push(savedDoc);
-      }
+  //     //   // console.log("savedDoc", savedDoc);
+  //       savedExercises.push(savedDoc);
+  //     }
 
-        // 3) Send the *saved* exercises (which include _id) to the frontend
-        socket.emit("exercises", { exercises: savedExercises });
-    } catch (error) {
-      console.error("Error generating exercises session:", error);
-      socket.emit("error", { message: "Error generating exercises session." });
-    }
-  });
+  //       // 3) Send the *saved* exercises (which include _id) to the frontend
+  //       socket.emit("exercises", { exercises: savedExercises });
+  //   } catch (error) {
+  //     console.error("Error generating exercises session:", error);
+  //     socket.emit("error", { message: "Error generating exercises session." });
+  //   }
+  // });
 
   socket.on("evaluateAnswer", async (data) => {
     try {
@@ -1261,7 +1266,7 @@ socket.on("requestExercisesNew", async (data) => {
     try {
       const { classId, appMode } = data;
       const userId = socket.decoded._id;
-      console.log("loadAssignments:", classId, "userId:", userId, "appMode:", appMode);
+      console.log("loadAssignments: classId:", classId, "userId:", userId, "appMode:", appMode);
       
       const assignments = await databaseService.loadAssignments(classId);
       
@@ -1321,7 +1326,7 @@ socket.on("requestExercisesNew", async (data) => {
     try {
       const { assignmentId, appMode } = data;
       const userId = socket.decoded._id;
-      console.log("loadAssignment:", assignmentId, "userId:", userId, "appMode:", appMode);
+      console.log("loadAssignment: assignmentId", assignmentId, "userId:", userId, "appMode:", appMode);
       
       const assignment = await databaseService.loadAssignment(assignmentId);
       if (!assignment) {
@@ -1355,13 +1360,29 @@ socket.on("requestExercisesNew", async (data) => {
           assignmentId
         });
         
+        console.log(`[loadAssignment] Found progress for student:`, progress ? 'YES' : 'NO');
+        if (progress) {
+          console.log(`[loadAssignment] Progress summary:`, {
+            vocabularyProgressCount: progress.vocabularyProgress.length,
+            totalExercisesCompleted: progress.totalExercisesCompleted,
+            overallProgress: progress.overallProgress
+          });
+        }
+        
         // Add stats to assignment and vocabulary items
+        const vocabularyWithStats = progress 
+          ? getVocabularyItemsWithStats(progress, assignment.vocabulary)
+          : assignment.vocabulary;
+        
+        console.log(`[loadAssignment] Vocabulary items with stats:`, {
+          totalItems: vocabularyWithStats.length,
+          firstItemStats: vocabularyWithStats[0]?.stats
+        });
+        
         const assignmentWithStats = {
           ...assignment,
           stats: progress ? calculateAssignmentStats(progress) : null,
-          vocabulary: progress 
-            ? getVocabularyItemsWithStats(progress, assignment.vocabulary)
-            : assignment.vocabulary
+          vocabulary: vocabularyWithStats
         };
         
         socket.emit("assignmentLoaded", { assignment: assignmentWithStats });
@@ -1373,12 +1394,71 @@ socket.on("requestExercisesNew", async (data) => {
   });
 
   /**
+   * Get classified vocabulary buckets for student assignment
+   */
+  socket.on("getClassifiedVocabulary", async (data) => {
+    try {
+      const { assignmentId } = data;
+      const studentId = socket.decoded._id;
+      const cacheKey = `${studentId}-${assignmentId}`;
+      
+      // Check cache to prevent duplicate rapid-fire calls
+      const cached = classifiedVocabCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+        console.log("[getClassifiedVocabulary] Using cached result (duplicate call prevented)");
+        socket.emit("classifiedVocabulary", cached.data);
+        return;
+      }
+      
+      console.log("[getClassifiedVocabulary]", { assignmentId, studentId });
+      
+      const assignment = await databaseService.loadAssignment(assignmentId);
+      if (!assignment) {
+        console.error("[getClassifiedVocabulary] Assignment not found");
+        return;
+      }
+      
+      // Import helper function
+      const { getClassifiedVocabularyForUI } = await import('../utils/assignmentProgressHelpers.js');
+      
+      // Get classified vocabulary
+      const classified = await getClassifiedVocabularyForUI(studentId, assignmentId, assignment);
+      
+      console.log("[getClassifiedVocabulary] Buckets:", classified.summary);
+      
+      // Cache the result
+      classifiedVocabCache.set(cacheKey, {
+        data: classified,
+        timestamp: Date.now()
+      });
+      
+      // Clean up old cache entries after a delay
+      setTimeout(() => {
+        classifiedVocabCache.delete(cacheKey);
+      }, CACHE_TTL);
+      
+      socket.emit("classifiedVocabulary", classified);
+    } catch (error) {
+      console.error("[getClassifiedVocabulary] Error:", error);
+    }
+  });
+
+  /**
    * Start practice session for an assignment
    * Creates exercises for selected vocabulary items using the scoring system
    */
   socket.on("startPracticeSession", async (data) => {
     try {
-      const { assignmentId, selectedVocabularyIds, skillFilter } = data;
+      const { 
+        assignmentId, 
+        selectedVocabularyIds, 
+        skillFilter,
+        // SRS and exercise selection options
+        useSRS = false,
+        sessionSize = 20,
+        varietyAlpha = 0.4,
+        temperature = 0.7
+      } = data;
       const studentId = socket.decoded._id;
       const username = socket.decoded.username;
       
@@ -1386,7 +1466,11 @@ socket.on("requestExercisesNew", async (data) => {
         assignmentId, 
         studentId, 
         selectedCount: selectedVocabularyIds?.length,
-        skillFilter: skillFilter || 'mixed'
+        skillFilter: skillFilter || 'mixed',
+        useSRS,
+        sessionSize,
+        varietyAlpha,
+        temperature
       });
 
       // Load assignment
@@ -1442,11 +1526,17 @@ socket.on("requestExercisesNew", async (data) => {
         }
       );
 
-      // Build grouped exercises based on skill filter
+      // Build grouped exercises based on skill filter with options
       const exercises = await exerciseBuilder.buildGroupedExercises(
         selectedVocabulary,
         studentProgress,
-        skillFilter || 'mixed'
+        skillFilter || 'mixed',
+        {
+          useSRS,
+          sessionSize,
+          varietyAlpha,
+          temperature
+        }
       );
 
       if (!exercises || exercises.length === 0) {
@@ -1582,28 +1672,75 @@ socket.on("requestExercisesNew", async (data) => {
         
         console.log(`[evaluateAssignmentAnswer] Updating progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
         
+        // Update vocabulary progress (existing logic)
         studentProgress.updateVocabularyProgress(
           vocabularyItemId, 
           isCorrect, 
           progressExerciseType
         );
+        
+        // Update SRS state (NEW: spaced repetition)
+        await studentProgress.updateSRSState(
+          vocabularyItemId,
+          isCorrect,
+          progressExerciseType,
+          {
+            usedHint: data.usedHint
+          }
+        );
+        
         studentProgress.totalExercisesCompleted += 1;
         if (timeSpentSeconds) {
           studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
         }
         studentProgress.recalculateOverallProgress();
+        
+        console.log(`[evaluateAssignmentAnswer] Saving studentProgress...`);
         await studentProgress.save();
+        console.log(`[evaluateAssignmentAnswer] StudentProgress saved successfully`);
+        
+        // Verify the save by re-fetching from database
+        const verifyProgress = await StudentAssignmentProgress.findOne({
+          studentId,
+          assignmentId
+        });
+        const verifyVocabProgress = verifyProgress.vocabularyProgress.find(
+          vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+        );
+        console.log(`[evaluateAssignmentAnswer] VERIFICATION after save:`, {
+          vocabularyItemId,
+          attemptsCount: verifyVocabProgress?.attemptsCount,
+          correctCount: verifyVocabProgress?.correctCount,
+          status: verifyVocabProgress?.status,
+          srsRepetitions: verifyVocabProgress?.srs?.repetitions
+        });
+        
+        // Invalidate the classified vocabulary cache for this student/assignment
+        const cacheKey = `${studentId}-${assignmentId}`;
+        if (classifiedVocabCache.has(cacheKey)) {
+          classifiedVocabCache.delete(cacheKey);
+          console.log(`[evaluateAssignmentAnswer] Invalidated classification cache for ${cacheKey}`);
+        }
         
         // Log the updated vocab progress
         const updatedVocabProgress = studentProgress.vocabularyProgress.find(
           vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
         );
         console.log(`[evaluateAssignmentAnswer] Updated vocab progress:`, {
+          vocabularyItemId,
           attemptsCount: updatedVocabProgress?.attemptsCount,
           correctCount: updatedVocabProgress?.correctCount,
           incorrectCount: updatedVocabProgress?.incorrectCount,
-          exerciseTypePerformance: updatedVocabProgress?.exerciseTypePerformance?.get(progressExerciseType)
+          status: updatedVocabProgress?.status,
+          srsState: {
+            repetitions: updatedVocabProgress?.srs?.repetitions,
+            nextReviewAt: updatedVocabProgress?.srs?.nextReviewAt,
+            easeFactor: updatedVocabProgress?.srs?.easeFactor,
+            lastResultQuality: updatedVocabProgress?.srs?.lastResultQuality
+          }
         });
+      } else {
+        console.warn(`[evaluateAssignmentAnswer] No student progress found for student ${studentId}, assignment ${assignmentId}`);
       }
 
       // Store exercise result
