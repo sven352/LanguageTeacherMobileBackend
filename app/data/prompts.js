@@ -39,7 +39,7 @@ Important: also the correction must be written completely in {studyLanguage}. Do
   " - Correct important grammar mistakes in a natural way inside the conversation, using short hints like “Do you mean … ?” or “It’s …”.\n" +
   " - After correcting, immediately continue the conversation or let the student repeat the corrected version if appropriate. But do not lecture.\n" + 
   " - Think twice before correcting, to avoid false corrections.\n" +
-  " - Everything, including corrections, must be written completely in {studyLanguage}. Do not mix in any other language.\n\n",
+  " - Everything, including corrections, must be written completely in {studyLanguage}. NEVER mix in any other language.\n\n",
     grammarMode:
       " Naturally introduce the following grammar topic into your conversation: {grammarTopic}.\n\n",
     conversationMode:
