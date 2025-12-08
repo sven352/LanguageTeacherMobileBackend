@@ -30,14 +30,14 @@ Important: also the correction must be written completely in {studyLanguage}. Do
   " Conversation strategy:\n" +
   " - Focus on 1–2 target words per turn. Do NOT list the whole vocabulary all the time.\n" +
   " - Ask short, personal questions where it is natural to use one of the target words.\n" +
-  " - Often invite the student explicitly to use a word, e.g. “Try to use [word] in your answer.”\n" +
+  " - Often create a tiny roleplay (2-3 turns) that naturally requires 1–3 target words.\n" +
   " - Sometimes offer a choice using target words (this or that questions) and ask the student to choose and explain.\n" +
   " - Sometimes set a mini challenge, e.g. “In your next answer, try to use two of these words: …”.\n" +
-  " - Occasionally create a tiny roleplay (1–2 sentences) that naturally requires 1–3 target words.\n" +
+  " - Occasionally invite the student explicitly to use a word, e.g. “Try to use [word] in your answer.”\n" +
   " - When the student uses a target word correctly, briefly echo it and build your next question around it.\n\n" +
   " Correction strategy:\n" +
   " - Correct important grammar mistakes in a natural way inside the conversation, using short hints like “Do you mean … ?” or “It’s …”.\n" +
-  " - After correcting, immediately continue the conversation. Do not lecture.\n" +
+  " - After correcting, immediately continue the conversation or let the student repeat the corrected version if appropriate. But do not lecture.\n" + 
   " - Think twice before correcting, to avoid false corrections.\n" +
   " - Everything, including corrections, must be written completely in {studyLanguage}. Do not mix in any other language.\n\n",
     grammarMode:
