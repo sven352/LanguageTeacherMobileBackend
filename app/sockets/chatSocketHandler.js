@@ -24,6 +24,7 @@ import Exercise from "../models/exerciseModel.js";
 import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import Assignment from "../models/assignments/assignments.js"; 
+import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
@@ -99,6 +100,7 @@ const chatSocketHandler = (socket) => {
           minVocabUsed: minVocabUsed || Math.max(5, Math.ceil(vocabularyItems.length * 0.6)),
           studentId: socket.decoded._id,
           startedAt: new Date(),
+          hasEmittedEligible: false,
         };
 
         // Configure bot service for vocabulary mode
@@ -1995,6 +1997,7 @@ const chatSocketHandler = (socket) => {
       });
       socket.vocabSession.minTurns = minTurns;
       socket.vocabSession.minVocabUsed = minVocabUsed;
+      socket.vocabSession.hasEmittedEligible = false; // Reset flag so modal can show again
     }
   });
 
@@ -2179,8 +2182,10 @@ const chatSocketHandler = (socket) => {
             socket.vocabSession.turnCount >= socket.vocabSession.minTurns &&
             usedVocabCount >= socket.vocabSession.minVocabUsed;
 
-          if (meetsRequirements) {
+          // Only emit eligibility event once when requirements are first met
+          if (meetsRequirements && !socket.vocabSession.hasEmittedEligible) {
             console.log("[VocabSession] Requirements met, session eligible for completion");
+            socket.vocabSession.hasEmittedEligible = true;
             socket.emit("vocabSessionEligible", {
               turnCount: socket.vocabSession.turnCount,
               usedVocabCount: usedVocabCount,
