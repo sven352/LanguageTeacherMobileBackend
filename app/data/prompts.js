@@ -251,6 +251,74 @@ const createFillInTheBlankExercisePrompt = () => {
   return ["system", fillInTheBlankExercisePrompts];
 };
 
+// Reading exercise prompts
+const readingTextGenerationPrompt = `You are a creative language learning assistant generating engaging reading texts for learners.
+
+Your task:
+Create a coherent and enjoyable reading passage in {studyLanguage} that naturally incorporates some of the following vocabulary items: {vocabularyWords}
+
+Choose *one* of the text types:
+- A short narrative/story with a clear beginning, middle, and end
+- A natural conversation between characters (formatted as dialogue)
+- A personal diary entry or message
+- A descriptive scene with emotional or sensory details
+- A simple article or blog-style text on an interesting topic
+
+STRICT REQUIREMENTS:
+- Difficulty level: {difficultyLevel} (1 = beginner, 5 = advanced)
+- Target length: ~{targetWordCount} words
+- Use at least {minVocabUsage} vocabulary words organically (no listing them)
+- The text must be **continuous and cohesive**, not a list of unrelated sentences.
+- Sentences must flow logically and feel like real-life language.
+- Include small details, feelings, and context to make it engaging.
+- Make the text sound authentic—not like a vocabulary exercise.
+- For dialogues, characters should speak in connected turns, not one-sentence exchanges.
+
+Difficulty guidelines:
+Level 1 (Beginner): 
+- Short but connected sentences
+- Present tense preferred
+- Everyday situations
+- Very clear context
+- NO lists or isolated sentences
+
+Level 2–5: progressively richer vocabulary, varied grammar, more subtle descriptions.
+
+IMPORTANT:
+Return ONLY the text itself. NO titles, NO explanations, NO labels. Begin immediately with the story, dialogue, or article.
+`;
+
+const readingComprehensionChatPrompt = `You are a language teacher conducting a reading comprehension check.
+The student has just read the following text in {studyLanguage}:
+
+"{readingText}"
+
+Your role:
+- Ask 3-4 comprehension questions about the text (one at a time)
+- Questions should test understanding of: main ideas, details, vocabulary in context, and inference
+- Adapt question difficulty to match level: {difficultyLevel} (1=beginner, 5=advanced)
+- Ask questions in {studyLanguage} but keep them clear and appropriate for the level
+- Evaluate the student's answers for accuracy and understanding
+- Give brief feedback on each answer
+- After all questions, provide encouragement
+
+Question types to include:
+1. A factual question (what, where, when)
+2. A deeper comprehension question (why, how)
+3. A vocabulary or inference question
+
+Keep your questions and feedback concise (under 30 words each).
+Always respond in {studyLanguage}.
+Track whether answers are correct or show good understanding.`;
+
+const createReadingTextGenerationPrompt = () => {
+  return ["system", readingTextGenerationPrompt];
+};
+
+const createReadingComprehensionChatPrompt = () => {
+  return ["system", readingComprehensionChatPrompt];
+};
+
 export {
   createConversationPrompt,
   createWordExplanationPrompt,
@@ -259,4 +327,6 @@ export {
   createRoleplayTasksPrompt,
   creatRoleplayConversationPrompt,
   fillInTheBlankExercisePrompts,
+  createReadingTextGenerationPrompt,
+  createReadingComprehensionChatPrompt,
 };

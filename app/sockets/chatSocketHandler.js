@@ -30,7 +30,7 @@ import databaseService from '../services/databaseService.js'; // default export
 import { ObjectId } from "mongodb";
 import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
 import topicUpload from "../services/tutor/nodes/topicUpload.js";
-import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
+import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgress.js";
 import evaluateVocabularyUsage from "../services/evaluateVocabularyUsage.js";
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
@@ -2329,9 +2329,623 @@ const chatSocketHandler = (socket) => {
     }
   }
 
+  // ============================================
+  // READING EXERCISE SOCKET HANDLERS
+  // ============================================
+
+  /**
+   * Start a new reading exercise session
+   */
+  socket.on("startReadingExercise", async (data) => {
+    try {
+      const { assignmentId, vocabularyItems } = data;
+      
+      console.log("[ReadingExercise] Starting reading exercise", {
+        assignmentId,
+        vocabCount: vocabularyItems.length,
+        studentId: socket.decoded._id,
+      });
+
+      // Get or create progress document
+      const progress = await ReadingExerciseProgress.getOrCreate(
+        socket.decoded._id,
+        assignmentId
+      );
+
+      const difficultyLevel = progress.currentDifficultyLevel;
+
+      // Generate reading text
+      socket.botService.uiLanguage = socket.uiLanguage;
+      socket.botService.studyLanguage = socket.studyLanguage;
+      
+      const readingText = await socket.botService.generateReadingText(
+        vocabularyItems,
+        difficultyLevel
+      );
+
+      // Start new attempt
+      const vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+      const attemptId = progress.startAttempt(readingText, difficultyLevel, vocabIds);
+      await progress.save();
+
+      // Store attempt info in socket for later use
+      socket.readingAttempt = {
+        attemptId,
+        assignmentId,
+        startTime: Date.now(),
+      };
+
+      console.log("[ReadingExercise] Reading text generated", {
+        attemptId,
+        textLength: readingText.split(/\s+/).length,
+        difficultyLevel,
+      });
+
+      socket.emit("readingTextGenerated", {
+        attemptId,
+        readingText,
+        difficultyLevel,
+        vocabularyCount: vocabularyItems.length,
+      });
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error starting reading exercise:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to generate reading text",
+      });
+    }
+  });
+
+  /**
+   * Handle word explanation request during reading
+   */
+  socket.on("explainWordInReading", async (data) => {
+    try {
+      const { word, sentence, attemptId } = data;
+      
+      console.log("[ReadingExercise] Explaining word", { word, attemptId });
+
+      // Track interaction
+      if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
+        const progress = await ReadingExerciseProgress.findOne({
+          studentId: socket.decoded._id,
+          assignmentId: socket.readingAttempt.assignmentId,
+        });
+
+        if (progress) {
+          progress.trackInteraction(attemptId, 'wordExplained');
+          await progress.save();
+        }
+      }
+
+      // Use existing explainWord functionality
+      socket.botService.uiLanguage = socket.uiLanguage;
+      socket.botService.studyLanguage = socket.studyLanguage;
+      const explanation = await socket.botService.explainWord(sentence, word);
+
+      socket.emit("wordExplainedInReading", {
+        word,
+        explanation,
+      });
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error explaining word:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to explain word",
+      });
+    }
+  });
+
+  /**
+   * Handle sentence translation request during reading
+   */
+  socket.on("translateSentenceInReading", async (data) => {
+    try {
+      const { sentence, attemptId } = data;
+      
+      console.log("[ReadingExercise] Translating sentence", { attemptId });
+
+      // Track interaction
+      if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
+        const progress = await ReadingExerciseProgress.findOne({
+          studentId: socket.decoded._id,
+          assignmentId: socket.readingAttempt.assignmentId,
+        });
+
+        if (progress) {
+          progress.trackInteraction(attemptId, 'sentenceTranslated');
+          await progress.save();
+        }
+      }
+
+      // Translate sentence
+      const translationService = new TranslationService();
+      const translation = await translationService.translate(
+        sentence,
+        socket.uiLanguage
+      );
+
+      socket.emit("sentenceTranslatedInReading", {
+        sentence,
+        translation,
+      });
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error translating sentence:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to translate sentence",
+      });
+    }
+  });
+
+  /**
+   * Handle sentence pronunciation request during reading
+   */
+  socket.on("pronounceSentenceInReading", async (data) => {
+    try {
+      const { sentence, attemptId } = data;
+      
+      console.log("[ReadingExercise] Pronouncing sentence", { attemptId });
+
+      // Track interaction
+      if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
+        const progress = await ReadingExerciseProgress.findOne({
+          studentId: socket.decoded._id,
+          assignmentId: socket.readingAttempt.assignmentId,
+        });
+
+        if (progress) {
+          progress.trackInteraction(attemptId, 'audioRequested');
+          await progress.save();
+        }
+      }
+
+      // Generate audio
+      const speechService = new SpeechService(socket.studyLanguage);
+      const arrayBuffer = await speechService.synthesizeSpeech(sentence);
+      const audioBuffer = Buffer.from(arrayBuffer);
+      const base64 = audioBuffer.toString("base64");
+
+      socket.emit("sentencePronouncedInReading", {
+        sentence,
+        blobUrl: `data:audio/wav;base64,${base64}`,
+        arrayBuffer: base64,
+      });
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error pronouncing sentence:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to pronounce sentence",
+      });
+    }
+  });
+
+  /**
+   * Start comprehension chat after reading
+   */
+  socket.on("startReadingComprehension", async (data) => {
+    try {
+      const { attemptId, readingText, difficultyLevel } = data;
+      
+      console.log("[ReadingComprehension] Starting comprehension chat", {
+        attemptId,
+        difficultyLevel,
+        textLength: readingText?.length,
+      });
+
+      if (!attemptId || !readingText) {
+        console.error("[ReadingComprehension] Missing required data");
+        socket.emit("readingExerciseError", {
+          message: "Missing attempt or reading text data",
+        });
+        return;
+      }
+
+      // Initialize comprehension chat
+      if (!socket.botService) {
+        socket.botService = new BotService();
+      }
+      socket.botService.uiLanguage = socket.uiLanguage;
+      socket.botService.studyLanguage = socket.studyLanguage;
+      
+      const firstQuestion = await socket.botService.initReadingComprehensionChat(
+        readingText,
+        difficultyLevel
+      );
+
+      // Generate audio for first question
+      const speechService = new SpeechService(socket.studyLanguage);
+      const arrayBuffer = await speechService.synthesizeSpeech(firstQuestion);
+      const audioBuffer = Buffer.from(arrayBuffer);
+      const base64 = audioBuffer.toString("base64");
+
+      socket.emit("readingComprehensionMessage", {
+        messageId: `comprehension-${Date.now()}`,
+        sender: "bot",
+        text: firstQuestion,
+        blobUrl: `data:audio/wav;base64,${base64}`,
+        arrayBuffer: base64,
+        questionsAsked: 1,
+        isComplete: false,
+      });
+
+      console.log("[ReadingComprehension] First question sent");
+
+    } catch (error) {
+      console.error("[ReadingComprehension] Error starting comprehension:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to start comprehension check",
+      });
+    }
+  });
+
+  /**
+   * Handle comprehension chat messages
+   */
+  socket.on("readingComprehensionAnswer", async (data) => {
+    try {
+      const { answer, attemptId } = data;
+      
+      console.log("[ReadingComprehension] Processing answer", { 
+        attemptId,
+        answerLength: answer?.length 
+      });
+
+      if (!socket.botService || !answer) {
+        console.error("[ReadingComprehension] Missing botService or answer");
+        socket.emit("readingExerciseError", {
+          message: "Session error - please try again",
+        });
+        return;
+      }
+
+      const result = await socket.botService.continueReadingComprehension(
+        answer,
+        socket
+      );
+
+      // If comprehension is complete, save results
+      if (result.isComplete && socket.readingAttempt && attemptId) {
+        const timeSpent = Math.floor((Date.now() - socket.readingAttempt.startTime) / 1000);
+        
+        const progress = await ReadingExerciseProgress.findOne({
+          studentId: socket.decoded._id,
+          assignmentId: socket.readingAttempt.assignmentId,
+        });
+
+        if (progress) {
+          progress.completeAttempt(
+            attemptId,
+            result.score,
+            socket.botService.comprehensionQuestionsAsked,
+            timeSpent
+          );
+          await progress.save();
+
+          console.log("[ReadingComprehension] Attempt completed", {
+            score: result.score,
+            timeSpent,
+            newDifficulty: progress.currentDifficultyLevel,
+          });
+
+          socket.emit("readingExerciseCompleted", {
+            score: result.score,
+            timeSpent,
+            newDifficultyLevel: progress.currentDifficultyLevel,
+            questionsAsked: socket.botService.comprehensionQuestionsAsked,
+            correctAnswers: socket.botService.comprehensionCorrectAnswers,
+          });
+        }
+
+        // Clear attempt data
+        socket.readingAttempt = null;
+      }
+
+    } catch (error) {
+      console.error("[ReadingComprehension] Error processing answer:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to process answer",
+      });
+    }
+  });
+
+  /**
+   * Handle audio message during comprehension chat
+   */
+  socket.on("readingComprehensionAudioAnswer", async (data) => {
+    try {
+      const { audioData, attemptId, fileExtension } = data;
+      const extension = fileExtension || '.m4a';
+      
+      console.log("[ReadingComprehension] Processing audio answer", { attemptId });
+
+      // Transcribe audio
+      const transcript = await transcriptionService.transcribe(
+        audioData,
+        extension,
+        socket.studyLanguage
+      );
+
+      console.log("[ReadingComprehension] Transcribed:", transcript);
+
+      // Process the transcribed answer
+      const result = await socket.botService.continueReadingComprehension(
+        transcript,
+        socket
+      );
+
+      // If comprehension is complete, save results
+      if (result.isComplete && socket.readingAttempt) {
+        const timeSpent = Math.floor((Date.now() - socket.readingAttempt.startTime) / 1000);
+        
+        const progress = await ReadingExerciseProgress.findOne({
+          studentId: socket.decoded._id,
+          assignmentId: socket.readingAttempt.assignmentId,
+        });
+
+        if (progress) {
+          progress.completeAttempt(
+            attemptId,
+            result.score,
+            socket.botService.comprehensionQuestionsAsked,
+            timeSpent
+          );
+          await progress.save();
+
+          console.log("[ReadingComprehension] Attempt completed via audio", {
+            score: result.score,
+            timeSpent,
+          });
+
+          socket.emit("readingExerciseCompleted", {
+            score: result.score,
+            timeSpent,
+            newDifficultyLevel: progress.currentDifficultyLevel,
+            questionsAsked: socket.botService.comprehensionQuestionsAsked,
+            correctAnswers: socket.botService.comprehensionCorrectAnswers,
+          });
+        }
+
+        // Clear attempt data
+        socket.readingAttempt = null;
+      }
+
+    } catch (error) {
+      console.error("[ReadingComprehension] Error processing audio answer:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to process audio answer",
+      });
+    }
+  });
+
+  // Generate comprehension questions (new inline format)
+  socket.on("generateReadingQuestions", async (data) => {
+    try {
+      const { attemptId, readingText, difficultyLevel } = data;
+      console.log("[ReadingQuestions] Generating questions", { attemptId, difficultyLevel });
+
+      if (!attemptId || !readingText) {
+        socket.emit("readingExerciseError", {
+          message: "Missing required data for generating questions",
+        });
+        return;
+      }
+
+      // Generate questions based on text
+      const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions based on difficulty
+
+      // Use GPT to generate questions
+      const prompt = `You are helping a language student practice reading comprehension.
+
+Reading Text:
+"""
+${readingText}
+"""
+
+Generate exactly ${numQuestions} comprehension questions about this text IN ${socket.studyLanguage.toUpperCase()}. Each question should:
+1. Test understanding of the text
+2. Be answerable based on the text content
+3. Target different parts of the text
+4. Be appropriate for difficulty level ${difficultyLevel} (1=beginner, 5=advanced)
+5. BE WRITTEN ENTIRELY IN ${socket.studyLanguage.toUpperCase()}
+
+Return ONLY valid JSON in this exact format:
+[
+  {
+    "id": "q1",
+    "question": "What is..."
+  }
+]`;
+
+      const response = await socket.botService.chatModel.invoke([
+        { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
+        { role: "user", content: prompt }
+      ]);
+
+      let questions;
+      try {
+        const content = response.content.trim();
+        const jsonMatch = content.match(/\[[\s\S]*\]/);
+        questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+      } catch (parseError) {
+        console.error("[ReadingQuestions] Failed to parse AI response:", parseError);
+        // Fallback: generate simple questions
+        questions = [
+          { id: "q1", question: "What is the main idea of this text?" },
+          { id: "q2", question: "Can you describe what happened in the text?" },
+          { id: "q3", question: "What did you learn from reading this?" }
+        ];
+      }
+
+      // Store questions in socket session
+      socket.readingQuestions = questions;
+      socket.readingAttemptId = attemptId;
+      socket.readingText = readingText; // Store for answer evaluation
+
+      console.log("[ReadingQuestions] Generated questions", { count: questions.length });
+      socket.emit("readingQuestionsGenerated", { questions });
+
+    } catch (error) {
+      console.error("[ReadingQuestions] Error generating questions:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to generate questions",
+      });
+    }
+  });
+
+  // Evaluate answer to a reading question
+  socket.on("evaluateReadingAnswer", async (data) => {
+    try {
+      const { attemptId, questionId, answer, questionText } = data;
+      console.log("[ReadingAnswer] Evaluating answer", { attemptId, questionId });
+
+      if (!attemptId || !questionId || !answer) {
+        socket.emit("readingExerciseError", {
+          message: "Missing required data for evaluating answer",
+        });
+        return;
+      }
+
+      // Get the reading text from socket session
+      const readingText = socket.readingText;
+      if (!readingText) {
+        console.error("[ReadingAnswer] No reading text found in session");
+        socket.emit("readingExerciseError", {
+          message: "Reading text not found. Please restart the exercise.",
+        });
+        return;
+      }
+
+      // Use GPT to evaluate the answer
+      const prompt = `You are evaluating a language student's answer to a reading comprehension question.
+
+Reading Text:
+"""
+${readingText}
+"""
+
+Question: ${questionText}
+Student's Answer: ${answer}
+
+Evaluate if the answer demonstrates CORRECT understanding of the question. 
+
+IMPORTANT RULES:
+- Mark as CORRECT (true) ONLY if the answer shows accurate understanding and provides correct information
+- Mark as INCORRECT (false) if the answer is wrong, irrelevant, nonsensical, or shows misunderstanding
+- Do NOT give credit just for trying or writing something
+- A vague or off-topic answer should be marked incorrect
+- An answer that contradicts the text should be marked incorrect
+
+Provide:
+1. Whether the answer is correct (true/false) - BE STRICT
+2. Brief feedback (1-2 sentences) including the corret answer (if user didn't know it) IN ${socket.studyLanguage.toUpperCase()}
+
+Return ONLY valid JSON in this exact format:
+{
+  "isCorrect": true,
+  "evaluation": "Good answer! You understood..."
+}`;      const response = await socket.botService.chatModel.invoke([
+        { role: "system", content: `You are a language learning assistant evaluating reading comprehension. Always respond with valid JSON only. Provide all feedback in ${socket.studyLanguage}. Be strict in your evaluation - only mark answers as correct if they show actual understanding and provide accurate information.` },
+        { role: "user", content: prompt }
+      ]);
+
+      let evaluation;
+      try {
+        const content = response.content.trim();
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        evaluation = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+      } catch (parseError) {
+        console.error("[ReadingAnswer] Failed to parse AI response:", parseError);
+        // Fallback: mark as incorrect with generic feedback since we can't evaluate
+        evaluation = {
+          isCorrect: false,
+          evaluation: "Unable to evaluate your answer. Please try again."
+        };
+      }
+
+      // Track the answer
+      if (!socket.readingAnswers) {
+        socket.readingAnswers = [];
+      }
+      socket.readingAnswers.push({
+        questionId,
+        answer,
+        isCorrect: evaluation.isCorrect
+      });
+
+      console.log("[ReadingAnswer] Answer evaluated", { isCorrect: evaluation.isCorrect });
+      socket.emit("readingAnswerEvaluated", {
+        isCorrect: evaluation.isCorrect,
+        evaluation: evaluation.evaluation
+      });
+
+    } catch (error) {
+      console.error("[ReadingAnswer] Error evaluating answer:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to evaluate answer",
+      });
+    }
+  });
+
+  // Complete reading exercise (updated handler)
+  socket.on("completeReadingExercise", async (data) => {
+    try {
+      const { attemptId, timeSpent, score, totalQuestions, correctAnswers } = data;
+      console.log("[ReadingExercise] Completing exercise", { attemptId, score });
+
+      if (!attemptId) {
+        socket.emit("readingExerciseError", {
+          message: "Missing attempt ID",
+        });
+        return;
+      }
+
+      // Find progress document that contains this attemptId
+      const progress = await ReadingExerciseProgress.findOne({ 
+        "attempts.attemptId": attemptId 
+      });
+      
+      if (!progress) {
+        socket.emit("readingExerciseError", {
+          message: "Reading attempt not found",
+        });
+        return;
+      }
+
+      // Complete the attempt (parameters: attemptId, score, questionCount, timeSpent)
+      progress.completeAttempt(attemptId, score, totalQuestions, timeSpent);
+      await progress.save();
+
+      console.log("[ReadingExercise] Exercise completed", {
+        score,
+        newDifficultyLevel: progress.currentDifficultyLevel
+      });
+
+      socket.emit("readingExerciseCompleted", {
+        score,
+        timeSpent,
+        newDifficultyLevel: progress.currentDifficultyLevel,
+        correctAnswers,
+        totalQuestions
+      });
+
+      // Clear session data
+      socket.readingQuestions = null;
+      socket.readingAnswers = null;
+      socket.readingAttemptId = null;
+      socket.readingAttempt = null;
+      socket.readingText = null;
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error completing exercise:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to complete exercise",
+      });
+    }
+  });
+
 
 
 
 };
-
 export default chatSocketHandler;

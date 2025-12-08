@@ -25,6 +25,8 @@ import {
   createRoleplayTasksPrompt,
   creatRoleplayConversationPrompt,
   fillInTheBlankExercisePrompts,
+  createReadingTextGenerationPrompt,
+  createReadingComprehensionChatPrompt,
 } from "../data/prompts.js";
 
 dotenv.config();
@@ -509,6 +511,257 @@ class BotService {
       console.error("Error during generateFillInBlankSentence:", error);
       throw error;
     }
+  }
+
+  /**
+   * Generate reading text based on vocabulary and difficulty level
+   */
+  async generateReadingText(vocabularyItems, difficultyLevel) {
+    try {
+      console.log("[BotService] Generating reading text", {
+        vocabCount: vocabularyItems.length,
+        difficultyLevel,
+      });
+
+      // Calculate target word count based on difficulty
+      const baseWordCount = 40;
+      const targetWordCount = baseWordCount + (difficultyLevel - 1) * 20; // 40, 60, 80, 100, 120
+
+      // Calculate minimum vocabulary usage (use more vocab at higher levels)
+      const minVocabPercentage = 0.5 + (difficultyLevel - 1) * 0.1; // 50%, 60%, 70%, 80%, 90%
+      const minVocabUsage = 3 //Math.ceil(vocabularyItems.length * minVocabPercentage);
+
+      // Format vocabulary words
+      const vocabularyWords = vocabularyItems
+        .map((item) => item.studyLanguageText)
+        .join(", ");
+
+      const readingPrompt = createReadingTextGenerationPrompt();
+      const chatPrompt = ChatPromptTemplate.fromMessages([readingPrompt]);
+      const chain = chatPrompt.pipe(this.chatModel);
+
+      const response = await chain.invoke({
+        studyLanguage: languageMapper[this.studyLanguage],
+        vocabularyWords,
+        difficultyLevel,
+        targetWordCount,
+        minVocabUsage,
+      });
+
+      const generatedText = response.content.trim();
+      
+      console.log("[BotService] Generated reading text", {
+        textLength: generatedText.split(/\s+/).length,
+        targetLength: targetWordCount,
+      });
+
+      return generatedText;
+    } catch (error) {
+      console.error("[BotService] Error generating reading text:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Initialize reading comprehension chat session
+   */
+  async initReadingComprehensionChat(readingText, difficultyLevel) {
+    try {
+      console.log("[BotService] Initializing reading comprehension chat", {
+        textLength: readingText.split(/\s+/).length,
+        difficultyLevel,
+      });
+
+      // Set mode to reading comprehension
+      this.mode = "readingComprehension";
+      this.readingText = readingText;
+      this.readingDifficulty = difficultyLevel;
+      this.comprehensionQuestionsAsked = 0;
+      this.comprehensionCorrectAnswers = 0;
+
+      // Reset chat history for comprehension session
+      this.resetHistory();
+
+      const comprehensionPrompt = createReadingComprehensionChatPrompt();
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        comprehensionPrompt,
+        new MessagesPlaceholder("chat_history"),
+        ["human", "{input}"],
+      ]);
+
+      const chain = chatPrompt.pipe(this.chatModel);
+
+      // Generate first question
+      const response = await chain.invoke({
+        studyLanguage: languageMapper[this.studyLanguage],
+        readingText,
+        difficultyLevel,
+        chat_history: this.chatHistory,
+        input: "Start the comprehension check with the first question.",
+      });
+
+      const firstQuestion = response.content;
+      this.chatHistory.push(new HumanMessage("Start the comprehension check with the first question."));
+      this.chatHistory.push(new AIMessage(firstQuestion));
+      this.comprehensionQuestionsAsked = 1;
+
+      console.log("[BotService] First comprehension question generated");
+
+      return firstQuestion;
+    } catch (error) {
+      console.error("[BotService] Error initializing reading comprehension:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Continue reading comprehension chat
+   */
+  async continueReadingComprehension(userAnswer, socket) {
+    try {
+      console.log("[BotService] Processing comprehension answer", {
+        questionsAsked: this.comprehensionQuestionsAsked,
+        answerLength: userAnswer?.length,
+      });
+
+      if (!userAnswer || !this.readingText) {
+        throw new Error("Missing user answer or reading text");
+      }
+
+      const comprehensionPrompt = createReadingComprehensionChatPrompt();
+      const chatPrompt = ChatPromptTemplate.fromMessages([
+        comprehensionPrompt,
+        new MessagesPlaceholder("chat_history"),
+        ["human", "{input}"],
+      ]);
+
+      const chain = chatPrompt.pipe(this.chatModel);
+
+      const response = await chain.invoke({
+        studyLanguage: languageMapper[this.studyLanguage],
+        readingText: this.readingText,
+        difficultyLevel: this.readingDifficulty,
+        chat_history: this.chatHistory,
+        input: userAnswer,
+      });
+
+      const botResponse = response.content;
+      
+      // Track if answer was correct (simple heuristic based on response)
+      const isCorrect = this.evaluateComprehensionResponse(botResponse);
+      if (isCorrect) {
+        this.comprehensionCorrectAnswers += 1;
+      }
+
+      this.chatHistory.push(new HumanMessage(userAnswer));
+      this.chatHistory.push(new AIMessage(botResponse));
+
+      // Check if bot is asking another question
+      if (botResponse.includes("?")) {
+        this.comprehensionQuestionsAsked += 1;
+      }
+
+      // Generate audio for the response
+      const speechService = new SpeechService(this.studyLanguage);
+      const arrayBuffer = await speechService.synthesizeSpeech(botResponse);
+      const audioBuffer = Buffer.from(arrayBuffer);
+      const base64 = audioBuffer.toString("base64");
+
+      // Send response with audio
+      socket.emit("readingComprehensionMessage", {
+        messageId: `comprehension-${Date.now()}`,
+        sender: "bot",
+        text: botResponse,
+        blobUrl: `data:audio/wav;base64,${base64}`,
+        arrayBuffer: base64,
+        questionsAsked: this.comprehensionQuestionsAsked,
+        isComplete: this.comprehensionQuestionsAsked >= 4 && !botResponse.includes("?"),
+      });
+
+      console.log("[BotService] Comprehension response sent", {
+        questionsAsked: this.comprehensionQuestionsAsked,
+        correctAnswers: this.comprehensionCorrectAnswers,
+      });
+
+      return {
+        text: botResponse,
+        isComplete: this.comprehensionQuestionsAsked >= 4 && !botResponse.includes("?"),
+        score: this.calculateComprehensionScore(),
+      };
+    } catch (error) {
+      console.error("[BotService] Error in reading comprehension:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Simple heuristic to evaluate if answer was correct
+   */
+  evaluateComprehensionResponse(botResponse) {
+    const positiveIndicators = [
+      "correct",
+      "right",
+      "exactly",
+      "good",
+      "well done",
+      "perfect",
+      "yes",
+      "great",
+      "richtig",
+      "genau",
+      "gut",
+      "perfekt",
+      "ja",
+      "correcto",
+      "bien",
+      "sí",
+      "exactement",
+      "oui",
+      "esatto",
+      "bene",
+    ];
+
+    const negativeIndicators = [
+      "not quite",
+      "not exactly",
+      "incorrect",
+      "wrong",
+      "no",
+      "nicht ganz",
+      "falsch",
+      "nein",
+      "no es",
+      "incorrecto",
+      "pas tout à fait",
+      "non",
+      "non esatto",
+    ];
+
+    const lowerResponse = botResponse.toLowerCase();
+    
+    const hasPositive = positiveIndicators.some(indicator => 
+      lowerResponse.includes(indicator)
+    );
+    
+    const hasNegative = negativeIndicators.some(indicator => 
+      lowerResponse.includes(indicator)
+    );
+
+    // If has positive and no negative, consider correct
+    return hasPositive && !hasNegative;
+  }
+
+  /**
+   * Calculate comprehension score
+   */
+  calculateComprehensionScore() {
+    if (this.comprehensionQuestionsAsked === 0) return 0;
+    
+    const score = Math.round(
+      (this.comprehensionCorrectAnswers / Math.min(this.comprehensionQuestionsAsked, 4)) * 100
+    );
+    
+    return Math.min(100, Math.max(0, score));
   }
 }
 
