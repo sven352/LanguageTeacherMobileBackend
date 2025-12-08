@@ -155,7 +155,8 @@ class BotService {
       let conversationPrompt = createConversationPrompt(
         this.character,
         this.mode,
-        true
+        true,
+        this.vocabWords
       );
       let input = {
         input: userMessage,
@@ -276,6 +277,7 @@ class BotService {
           }
         }
       }
+      return response;
     } catch (error) {
       console.error("Error during chat completion: ", error);
       throw error;

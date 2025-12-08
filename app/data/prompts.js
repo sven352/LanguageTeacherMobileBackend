@@ -180,11 +180,16 @@ Here is the input sentence: {sentence}
 Please return the JSON data for the cloze game.
 `;
 
-const createConversationPrompt = (character, mode, latin) => {
+const createConversationPrompt = (character, mode, latin, vocabWords = "") => {
   let prompt =
     userContext["conversation"] + conversationPrompts.characters[character];
   if (mode) {
-    prompt += conversationPrompts.modes[mode];
+    let modePrompt = conversationPrompts.modes[mode];
+    // Replace {vocabWords} placeholder if provided
+    if (vocabWords) {
+      modePrompt = modePrompt.replace("{vocabWords}", vocabWords);
+    }
+    prompt += modePrompt;
   }
   if (!latin) {
     prompt += conversationPrompts.outputInstructions[nonLatin];
