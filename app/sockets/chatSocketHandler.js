@@ -96,7 +96,7 @@ const chatSocketHandler = (socket) => {
           usedVocabIds: new Set(),
           turnCount: 0,
           minTurns: minTurns || 10,
-          minVocabUsed: minVocabUsed || Math.ceil(vocabularyItems.length * 0.6),
+          minVocabUsed: minVocabUsed || Math.max(5, Math.ceil(vocabularyItems.length * 0.6)),
           studentId: socket.decoded._id,
           startedAt: new Date(),
         };
@@ -114,6 +114,18 @@ const chatSocketHandler = (socket) => {
           vocabCount: vocabularyItems.length,
           vocabWords: vocabWords.substring(0, 100) + "...",
         });
+
+        // Send bot greeting message to start the conversation
+        try {
+          const greetingPrompt = `Hello! Ready to practice your vocabulary? Let's have a natural conversation using the words you're learning. What would you like to talk about?`;
+          
+          // Use conversation method to generate greeting
+          await socket.botService.conversation(greetingPrompt, socket);
+          
+          console.log("[VocabSession] Sent greeting message");
+        } catch (error) {
+          console.error("[VocabSession] Error sending greeting:", error);
+        }
       } catch (error) {
         console.error("[VocabSession] Error starting session:", error);
         socket.emit("practiceSessionError", { 
@@ -1969,6 +1981,23 @@ const chatSocketHandler = (socket) => {
   // A request to get the user's vocabulary items 
   socket.on
     
+  /**
+   * Update vocabulary session thresholds when user continues after completion
+   */
+  socket.on("updateVocabSessionThresholds", (data) => {
+    if (socket.vocabSession) {
+      const { minTurns, minVocabUsed } = data;
+      console.log("[VocabSession] Updating thresholds:", {
+        oldMinTurns: socket.vocabSession.minTurns,
+        newMinTurns: minTurns,
+        oldMinVocabUsed: socket.vocabSession.minVocabUsed,
+        newMinVocabUsed: minVocabUsed,
+      });
+      socket.vocabSession.minTurns = minTurns;
+      socket.vocabSession.minVocabUsed = minVocabUsed;
+    }
+  });
+
   /**
    * End vocabulary practice session
    */
