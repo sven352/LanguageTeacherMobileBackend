@@ -191,8 +191,10 @@ const chatSocketHandler = (socket) => {
     });
     
     // Only continue with bot conversation if not just transcribing for exercises
+    let botResponse = null;
     if (!getTranscription) {
-      await socket.botService.conversation(transcript, socket);
+      botResponse = await socket.botService.conversation(transcript, socket);
+      console.log("[audioMessage] Bot response received, length:", botResponse?.length);
     }
 
     // Only save messages for chat (not for exercise transcriptions)
@@ -221,6 +223,16 @@ const chatSocketHandler = (socket) => {
       await message.save();
       await audioMessage.save();
       console.log("saved ************");
+    }
+
+    // Evaluate vocabulary usage if in vocab practice mode (same as textMessage)
+    console.log("[audioMessage] Checking vocab session:", {
+      hasVocabSession: !!socket.vocabSession,
+      hasBotResponse: !!botResponse,
+    });
+    if (socket.vocabSession && botResponse) {
+      console.log("[audioMessage] Calling evaluateAndTrackVocabUsage...");
+      await evaluateAndTrackVocabUsage(transcript, botResponse, socket);
     }
   });
 
@@ -2016,121 +2028,275 @@ const chatSocketHandler = (socket) => {
     try {
       console.log("[VocabEval] Starting evaluation for turn", socket.vocabSession.turnCount + 1);
       
-      // Increment turn counter
+      // Increment turn counter immediately
       socket.vocabSession.turnCount++;
+      const currentTurnCount = socket.vocabSession.turnCount;
 
-      // Evaluate vocabulary usage using LLM
-      const evaluation = await evaluateVocabularyUsage(
+      // Emit immediate turn count update to frontend
+      socket.emit("vocabUsed", {
+        vocabularyItemId: null,
+        skill: "speaking",
+        turnCount: currentTurnCount,
+        usedVocabIds: Array.from(socket.vocabSession.usedVocabIds),
+        evaluation: null, // Will be updated when LLM completes
+      });
+
+      // Run vocabulary evaluation in the background (non-blocking)
+      evaluateVocabularyUsage(
         socket.vocabSession.vocabularyItems,
         studentMessage,
         botMessage,
         socket.studyLanguage,
         socket.uiLanguage
-      );
+      ).then(async (evaluation) => {
+        try {
+          console.log("[VocabEval] Background evaluation results:", evaluation);
 
-      console.log("[VocabEval] Evaluation results:", evaluation);
+          // Track correct usages
+          for (const vocabId of evaluation.studentUsedCorrect) {
+            const vocabItem = socket.vocabSession.vocabularyItems.find(
+              (item) => item._id.toString() === vocabId
+            );
+            if (vocabItem) {
+              socket.vocabSession.usedVocabIds.add(vocabId);
+              
+              // Save usage log
+              await VocabularyUsageLog.create({
+                studentId: socket.vocabSession.studentId,
+                assignmentId: socket.vocabSession.assignmentId,
+                vocabularyItemId: vocabId,
+                sessionType: "vocabChat",
+                usageType: "studentUsedCorrect",
+                skill: "speaking",
+                messageText: studentMessage,
+                vocabTextMatched: vocabItem.studyLanguageText,
+                turnNumber: currentTurnCount,
+                sessionId: socket.vocabSession.sessionId,
+              });
+            }
+          }
 
-      // Track correct usages
-      for (const vocabId of evaluation.studentUsedCorrect) {
-        const vocabItem = socket.vocabSession.vocabularyItems.find(
-          (item) => item._id.toString() === vocabId
-        );
-        if (vocabItem) {
-          socket.vocabSession.usedVocabIds.add(vocabId);
-          
-          // Save usage log
-          await VocabularyUsageLog.create({
-            studentId: socket.vocabSession.studentId,
-            assignmentId: socket.vocabSession.assignmentId,
-            vocabularyItemId: vocabId,
-            sessionType: "vocabChat",
-            usageType: "studentUsedCorrect",
+          // Track incorrect usages
+          for (const vocabId of evaluation.studentUsedIncorrect) {
+            const vocabItem = socket.vocabSession.vocabularyItems.find(
+              (item) => item._id.toString() === vocabId
+            );
+            if (vocabItem) {
+              // Still count as "used" for progress tracking
+              socket.vocabSession.usedVocabIds.add(vocabId);
+              
+              // Save usage log
+              await VocabularyUsageLog.create({
+                studentId: socket.vocabSession.studentId,
+                assignmentId: socket.vocabSession.assignmentId,
+                vocabularyItemId: vocabId,
+                sessionType: "vocabChat",
+                usageType: "studentUsedIncorrect",
+                skill: "speaking",
+                messageText: studentMessage,
+                vocabTextMatched: vocabItem.studyLanguageText,
+                turnNumber: currentTurnCount,
+                sessionId: socket.vocabSession.sessionId,
+              });
+            }
+          }
+
+          // Track bot exposures
+          for (const vocabId of evaluation.botExposed) {
+            const vocabItem = socket.vocabSession.vocabularyItems.find(
+              (item) => item._id.toString() === vocabId
+            );
+            if (vocabItem) {
+              // Save exposure log
+              await VocabularyUsageLog.create({
+                studentId: socket.vocabSession.studentId,
+                assignmentId: socket.vocabSession.assignmentId,
+                vocabularyItemId: vocabId,
+                sessionType: "vocabChat",
+                usageType: "botExposed",
+                skill: "speaking",
+                messageText: botMessage,
+                vocabTextMatched: vocabItem.studyLanguageText,
+                turnNumber: currentTurnCount,
+                sessionId: socket.vocabSession.sessionId,
+              });
+            }
+          }
+
+          // Update StudentAssignmentProgress with vocab usage
+          await updateAssignmentProgressFromVocabChat(
+            socket.vocabSession.studentId,
+            socket.vocabSession.assignmentId,
+            evaluation,
+            currentTurnCount
+          );
+
+          // Emit progress update to frontend with evaluation results
+          socket.emit("vocabUsed", {
+            vocabularyItemId: null, // deprecated, use usedVocabIds
             skill: "speaking",
-            messageText: studentMessage,
-            vocabTextMatched: vocabItem.studyLanguageText,
-            turnNumber: socket.vocabSession.turnCount,
-            sessionId: socket.vocabSession.sessionId,
+            turnCount: currentTurnCount,
+            usedVocabIds: Array.from(socket.vocabSession.usedVocabIds),
+            evaluation: {
+              correct: evaluation.studentUsedCorrect.length,
+              incorrect: evaluation.studentUsedIncorrect.length,
+              exposed: evaluation.botExposed.length,
+            },
           });
-        }
-      }
 
-      // Track incorrect usages
-      for (const vocabId of evaluation.studentUsedIncorrect) {
-        const vocabItem = socket.vocabSession.vocabularyItems.find(
-          (item) => item._id.toString() === vocabId
-        );
-        if (vocabItem) {
-          // Still count as "used" for progress tracking
-          socket.vocabSession.usedVocabIds.add(vocabId);
-          
-          // Save usage log
-          await VocabularyUsageLog.create({
-            studentId: socket.vocabSession.studentId,
-            assignmentId: socket.vocabSession.assignmentId,
-            vocabularyItemId: vocabId,
-            sessionType: "vocabChat",
-            usageType: "studentUsedIncorrect",
-            skill: "speaking",
-            messageText: studentMessage,
-            vocabTextMatched: vocabItem.studyLanguageText,
-            turnNumber: socket.vocabSession.turnCount,
-            sessionId: socket.vocabSession.sessionId,
-          });
-        }
-      }
+          // Check if session requirements are met
+          const usedVocabCount = socket.vocabSession.usedVocabIds.size;
+          const meetsRequirements =
+            socket.vocabSession.turnCount >= socket.vocabSession.minTurns &&
+            usedVocabCount >= socket.vocabSession.minVocabUsed;
 
-      // Track bot exposures
-      for (const vocabId of evaluation.botExposed) {
-        const vocabItem = socket.vocabSession.vocabularyItems.find(
-          (item) => item._id.toString() === vocabId
-        );
-        if (vocabItem) {
-          // Save exposure log
-          await VocabularyUsageLog.create({
-            studentId: socket.vocabSession.studentId,
-            assignmentId: socket.vocabSession.assignmentId,
-            vocabularyItemId: vocabId,
-            sessionType: "vocabChat",
-            usageType: "botExposed",
-            skill: "speaking",
-            messageText: botMessage,
-            vocabTextMatched: vocabItem.studyLanguageText,
-            turnNumber: socket.vocabSession.turnCount,
-            sessionId: socket.vocabSession.sessionId,
-          });
+          if (meetsRequirements) {
+            console.log("[VocabSession] Requirements met, session eligible for completion");
+            socket.emit("vocabSessionEligible", {
+              turnCount: socket.vocabSession.turnCount,
+              usedVocabCount: usedVocabCount,
+              totalVocabCount: socket.vocabSession.vocabularyItems.length,
+            });
+          }
+        } catch (error) {
+          console.error("[VocabEval] Error in background evaluation handler:", error);
         }
-      }
-
-      // Emit progress update to frontend
-      socket.emit("vocabUsed", {
-        vocabularyItemId: null, // deprecated, use usedVocabIds
-        skill: "speaking",
-        turnCount: socket.vocabSession.turnCount,
-        usedVocabIds: Array.from(socket.vocabSession.usedVocabIds),
-        evaluation: {
-          correct: evaluation.studentUsedCorrect.length,
-          incorrect: evaluation.studentUsedIncorrect.length,
-          exposed: evaluation.botExposed.length,
-        },
+      }).catch((error) => {
+        console.error("[VocabEval] Error in vocabulary evaluation:", error);
       });
 
-      // Check if session requirements are met
-      const usedVocabCount = socket.vocabSession.usedVocabIds.size;
-      const meetsRequirements =
-        socket.vocabSession.turnCount >= socket.vocabSession.minTurns &&
-        usedVocabCount >= socket.vocabSession.minVocabUsed;
+    } catch (error) {
+      console.error("[VocabEval] Error starting vocabulary evaluation:", error);
+    }
+  }
 
-      if (meetsRequirements) {
-        console.log("[VocabSession] Requirements met, session eligible for completion");
-        socket.emit("vocabSessionEligible", {
-          turnCount: socket.vocabSession.turnCount,
-          usedVocabCount: usedVocabCount,
-          totalVocabCount: socket.vocabSession.vocabularyItems.length,
+  /**
+   * Update StudentAssignmentProgress based on vocabulary usage in chat
+   */
+  async function updateAssignmentProgressFromVocabChat(
+    studentId,
+    assignmentId,
+    evaluation,
+    turnCount
+  ) {
+    try {
+      console.log("[ProgressUpdate] Updating assignment progress for vocab chat");
+
+      // Find or create progress document
+      let progress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId,
+      });
+
+      if (!progress) {
+        console.log("[ProgressUpdate] Creating new progress document");
+        // Get assignment to initialize progress
+        const assignment = await Assignment.findById(assignmentId);
+        if (!assignment) {
+          console.error("[ProgressUpdate] Assignment not found:", assignmentId);
+          return;
+        }
+
+        progress = new StudentAssignmentProgress({
+          studentId,
+          assignmentId,
+          classId: assignment.classId,
+          vocabularyProgress: assignment.vocabulary.map((item) => ({
+            vocabularyItemId: item._id,
+            status: "not_started",
+            attemptsCount: 0,
+            correctCount: 0,
+            incorrectCount: 0,
+          })),
+          overallProgress: {
+            totalItems: assignment.vocabulary.length,
+            masteredItems: 0,
+            inProgressItems: 0,
+            notStartedItems: assignment.vocabulary.length,
+          },
         });
       }
 
+      // Update each correctly used vocabulary item
+      for (const vocabId of evaluation.studentUsedCorrect) {
+        const vocabProgress = progress.vocabularyProgress.find(
+          (vp) => vp.vocabularyItemId.toString() === vocabId
+        );
+
+        if (vocabProgress) {
+          vocabProgress.attemptsCount += 1;
+          vocabProgress.correctCount += 1;
+          vocabProgress.lastAttemptAt = new Date();
+
+          // Update status based on performance
+          if (vocabProgress.status === "not_started") {
+            vocabProgress.status = "in_progress";
+          }
+
+          // Track performance by exercise type (speaking)
+          if (!vocabProgress.exerciseTypePerformance) {
+            vocabProgress.exerciseTypePerformance = new Map();
+          }
+          const speakingPerf = vocabProgress.exerciseTypePerformance.get("speaking") || {
+            attempts: 0,
+            correct: 0,
+            lastAttempt: new Date(),
+          };
+          speakingPerf.attempts += 1;
+          speakingPerf.correct += 1;
+          speakingPerf.lastAttempt = new Date();
+          vocabProgress.exerciseTypePerformance.set("speaking", speakingPerf);
+
+          console.log(`[ProgressUpdate] Updated vocab ${vocabId}: correct usage`);
+        }
+      }
+
+      // Update each incorrectly used vocabulary item
+      for (const vocabId of evaluation.studentUsedIncorrect) {
+        const vocabProgress = progress.vocabularyProgress.find(
+          (vp) => vp.vocabularyItemId.toString() === vocabId
+        );
+
+        if (vocabProgress) {
+          vocabProgress.attemptsCount += 1;
+          vocabProgress.incorrectCount += 1;
+          vocabProgress.lastAttemptAt = new Date();
+
+          if (vocabProgress.status === "not_started") {
+            vocabProgress.status = "in_progress";
+          }
+
+          // Track performance by exercise type (speaking)
+          if (!vocabProgress.exerciseTypePerformance) {
+            vocabProgress.exerciseTypePerformance = new Map();
+          }
+          const speakingPerf = vocabProgress.exerciseTypePerformance.get("speaking") || {
+            attempts: 0,
+            correct: 0,
+            lastAttempt: new Date(),
+          };
+          speakingPerf.attempts += 1;
+          speakingPerf.lastAttempt = new Date();
+          vocabProgress.exerciseTypePerformance.set("speaking", speakingPerf);
+
+          console.log(`[ProgressUpdate] Updated vocab ${vocabId}: incorrect usage`);
+        }
+      }
+
+      // Update overall progress
+      progress.lastPracticeAt = new Date();
+      if (!progress.startedAt) {
+        progress.startedAt = new Date();
+      }
+
+      // Recalculate overall progress
+      progress.recalculateOverallProgress();
+
+      await progress.save();
+      console.log("[ProgressUpdate] Progress saved successfully");
+
     } catch (error) {
-      console.error("[VocabEval] Error evaluating vocabulary usage:", error);
+      console.error("[ProgressUpdate] Error updating assignment progress:", error);
     }
   }
 
