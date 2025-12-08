@@ -83,7 +83,7 @@ const chatSocketHandler = (socket) => {
           return;
         }
 
-        // Filter selected vocabulary items
+        // Filter vocabulary items (includes all assignment vocabulary)
         const vocabularyItems = assignment.vocabulary.filter((item) =>
           selectedVocabularyIds.includes(item._id.toString())
         );
