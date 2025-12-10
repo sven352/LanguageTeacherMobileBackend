@@ -1407,7 +1407,7 @@ const chatSocketHandler = (socket) => {
               assignmentId: assignment._id
             });
             
-            const stats = progress ? calculateAssignmentStats(progress) : null;
+            const stats = progress ? await calculateAssignmentStats(progress, userId, assignment._id.toString()) : null;
             
             const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
             
@@ -1485,7 +1485,7 @@ const chatSocketHandler = (socket) => {
         
         const assignmentWithStats = {
           ...assignment,
-          stats: progress ? calculateAssignmentStats(progress) : null,
+          stats: progress ? await calculateAssignmentStats(progress, userId, assignmentId) : null,
           vocabulary: vocabularyWithStats
         };
         

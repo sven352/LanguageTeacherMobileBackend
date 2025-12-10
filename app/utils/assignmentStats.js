@@ -123,9 +123,11 @@ export function getVocabularyItemStatus(vocabProgress) {
  * Calculate aggregated statistics for an entire assignment
  * 
  * @param {Object} progressDoc - StudentAssignmentProgress document
+ * @param {string} studentId - Student ID for conversation/reading stats lookup
+ * @param {string} assignmentId - Assignment ID for conversation/reading stats lookup
  * @returns {Object} Aggregated statistics
  */
-export function calculateAssignmentStats(progressDoc) {
+export async function calculateAssignmentStats(progressDoc, studentId = null, assignmentId = null) {
   if (!progressDoc || !progressDoc.vocabularyProgress) {
     return {
       totalItems: 0,
@@ -137,7 +139,9 @@ export function calculateAssignmentStats(progressDoc) {
       averageSkills: {},
       skillDistribution: {},
       lastPracticeAt: null,
-      totalExercisesCompleted: 0
+      totalExercisesCompleted: 0,
+      conversationTurns: 0,
+      readingsCompleted: 0
     };
   }
 
@@ -208,6 +212,35 @@ export function calculateAssignmentStats(progressDoc) {
     ? Math.round((correctAttempts / totalAttempts) * 100) 
     : 0;
 
+  // Calculate conversation and reading stats if IDs provided
+  let conversationTurns = 0;
+  let readingsCompleted = 0;
+
+  if (studentId && assignmentId) {
+    try {
+      // Import models dynamically to avoid circular dependencies
+      const { default: VocabularyUsageLog } = await import('../models/VocabularyUsageLog.js');
+      const { default: ReadingExerciseProgress } = await import('../models/assignments/ReadingExerciseProgress.js');
+      
+      // Count unique conversation turns from VocabularyUsageLog
+      const conversationLogs = await VocabularyUsageLog.find({
+        studentId,
+        assignmentId,
+        sessionType: 'vocabChat'
+      }).distinct('turnNumber');
+      conversationTurns = conversationLogs.length;
+      
+      // Count completed reading exercises
+      const readingProgress = await ReadingExerciseProgress.findOne({
+        studentId,
+        assignmentId
+      });
+      readingsCompleted = readingProgress?.attempts?.filter(a => a.completedAt).length || 0;
+    } catch (error) {
+      console.error('[calculateAssignmentStats] Error fetching conversation/reading stats:', error);
+    }
+  }
+
   return {
     totalItems: progressDoc.vocabularyProgress.length,
     itemsStarted: progressDoc.overallProgress?.inProgressItems || 0,
@@ -221,7 +254,9 @@ export function calculateAssignmentStats(progressDoc) {
     totalExercisesCompleted: progressDoc.totalExercisesCompleted || 0,
     completionPercentage: progressDoc.vocabularyProgress.length > 0
       ? Math.round(((progressDoc.overallProgress?.masteredItems || 0) / progressDoc.vocabularyProgress.length) * 100)
-      : 0
+      : 0,
+    conversationTurns,
+    readingsCompleted
   };
 }
 
