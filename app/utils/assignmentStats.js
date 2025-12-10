@@ -214,6 +214,22 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
     ? Math.round((correctAttempts / totalAttempts) * 100) 
     : 0;
 
+  // Calculate vocabulary status distribution
+  const vocabStatusCounts = {
+    mastered: 0,
+    proficient: 0,
+    developing: 0,
+    beginner: 0,
+    notStarted: 0
+  };
+  
+  if (progressDoc.vocabularyProgress) {
+    for (const vocabProgress of progressDoc.vocabularyProgress) {
+      const status = getVocabularyItemStatus(vocabProgress);
+      vocabStatusCounts[status] = (vocabStatusCounts[status] || 0) + 1;
+    }
+  }
+
   // Calculate conversation and reading stats if IDs provided
   let conversationTurns = 0;
   let readingsCompleted = 0;
@@ -252,6 +268,7 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
     accuracy,
     averageSkills,
     skillDistribution,
+    vocabStatusCounts,
     lastPracticeAt: progressDoc.lastPracticeAt,
     totalExercisesCompleted: progressDoc.totalExercisesCompleted || 0,
     completionPercentage: progressDoc.vocabularyProgress.length > 0
