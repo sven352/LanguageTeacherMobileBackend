@@ -6,6 +6,7 @@
  */
 
 import { SKILLS, GAIN_MATRIX } from './exerciseScoring.js';
+import Class from '../models/classRoomManagement/Classes.js';
 
 /**
  * Calculate proficiency for a specific skill based on exercise performance history
@@ -346,12 +347,28 @@ export function getVocabularyItemsWithStats(progressDoc, vocabularyItems) {
  * Calculate class-wide aggregated statistics across all students for an assignment
  * 
  * @param {Array} progressDocs - Array of StudentAssignmentProgress documents for all students
+ * @param {Object} assignment - Assignment object containing classId
  * @returns {Object} Aggregated class statistics
  */
-export function calculateClassAssignmentStats(progressDocs) {
+export async function calculateClassAssignmentStats(progressDocs, assignment) {
+  // Fetch the class to get the actual total number of students
+  let actualTotalStudents = progressDocs.length;
+  
+  if (assignment && assignment.classId) {
+    try {
+      const classDoc = await Class.findById(assignment.classId);
+      if (classDoc && classDoc.studentIds) {
+        actualTotalStudents = classDoc.studentIds.length;
+      }
+    } catch (error) {
+      console.error('Error fetching class for student count:', error);
+      // Fall back to progressDocs length if error occurs
+    }
+  }
+  
   if (!progressDocs || progressDocs.length === 0) {
     return {
-      totalStudents: 0,
+      totalStudents: actualTotalStudents,
       studentsStarted: 0,
       studentsCompleted: 0,
       totalItems: 0,
@@ -368,7 +385,6 @@ export function calculateClassAssignmentStats(progressDocs) {
     };
   }
 
-  let totalStudents = progressDocs.length;
   let studentsStarted = 0;
   let studentsCompleted = 0;
   let totalAttempts = 0;
@@ -530,8 +546,8 @@ export function calculateClassAssignmentStats(progressDocs) {
     ? Math.round((correctAttempts / totalAttempts) * 100) 
     : 0;
 
-  const averageCompletionPercentage = totalStudents > 0
-    ? Math.round(totalCompletionPercentage / totalStudents)
+  const averageCompletionPercentage = actualTotalStudents > 0
+    ? Math.round(totalCompletionPercentage / actualTotalStudents)
     : 0;
 
   // Get aggregate item counts from first student (items are same for all)
@@ -539,7 +555,7 @@ export function calculateClassAssignmentStats(progressDocs) {
   const totalItems = firstProgress?.vocabularyProgress?.length || 0;
 
   return {
-    totalStudents,
+    totalStudents: actualTotalStudents,
     studentsStarted,
     studentsCompleted,
     totalItems,
@@ -566,9 +582,24 @@ export function calculateClassAssignmentStats(progressDocs) {
  * @param {Array} vocabularyItems - Array of vocabulary item objects with full details
  * @returns {Array} Array of vocabulary items with aggregated class stats
  */
-export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) {
+export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems, assignment) {
   if (!vocabularyItems || vocabularyItems.length === 0) {
     return [];
+  }
+
+  // Fetch the class to get the actual total number of students
+  let actualTotalStudents = progressDocs.length;
+  
+  if (assignment && assignment.classId) {
+    try {
+      const classDoc = await Class.findById(assignment.classId);
+      if (classDoc && classDoc.studentIds) {
+        actualTotalStudents = classDoc.studentIds.length;
+      }
+    } catch (error) {
+      console.error('Error fetching class for student count:', error);
+      // Fall back to progressDocs length if error occurs
+    }
   }
 
   return vocabularyItems.map(item => {
@@ -592,6 +623,15 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
     for (const skill of SKILLS) {
       studentSkillData[skill] = [];
     }
+    
+    // Status distribution counters
+    const statusCounts = {
+      mastered: 0,
+      proficient: 0,
+      developing: 0,
+      beginner: 0,
+      notStarted: 0
+    };
 
     // Aggregate across all students
     for (const progressDoc of progressDocs) {
@@ -609,6 +649,10 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
         const itemCorrect = vocabProgress.correctCount || 0;
         totalAttempts += itemAttempts;
         correctAttempts += itemCorrect;
+        
+        // Calculate status for this student for this vocabulary item
+        const itemStatus = getVocabularyItemStatus(vocabProgress);
+        statusCounts[itemStatus]++;
         
         if (vocabProgress.status !== 'not_started') {
           studentsStarted++;
@@ -650,6 +694,8 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
         }
       } else {
         // Student hasn't started this item yet
+        statusCounts.notStarted++;
+        
         studentAccuracyData.push({
           studentId,
           studentName,
@@ -691,7 +737,7 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
     return {
       ...item.toObject ? item.toObject() : item,
       stats: {
-        status: studentsMastered === progressDocs.length ? 'mastered' : 
+        status: studentsMastered === actualTotalStudents ? 'mastered' : 
                 studentsStarted > 0 ? 'in_progress' : 'not_started',
         attemptsCount: totalAttempts,
         correctCount: correctAttempts,
@@ -699,10 +745,11 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
         skills: averageSkills,
         studentsStarted,
         studentsMastered,
-        totalStudents: progressDocs.length,
+        totalStudents: actualTotalStudents,
         studentDistribution: {
           accuracy: studentAccuracyData,
-          skills: studentSkillData
+          skills: studentSkillData,
+          statusCounts: statusCounts
         }
       }
     };

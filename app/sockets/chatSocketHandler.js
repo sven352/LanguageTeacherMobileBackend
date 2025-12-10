@@ -1430,11 +1430,11 @@ const chatSocketHandler = (socket) => {
               assignmentId: assignment._id
             });
             
-            const stats = allProgress.length > 0 
-              ? calculateClassAssignmentStats(allProgress) 
-              : null;
-            
             const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
+            
+            const stats = allProgress.length > 0 
+              ? await calculateClassAssignmentStats(allProgress, assignmentObj) 
+              : null;
             
             return {
               ...assignmentObj,
@@ -1495,10 +1495,10 @@ const chatSocketHandler = (socket) => {
         const assignmentWithStats = {
           ...assignment,
           stats: allProgress.length > 0 
-            ? calculateClassAssignmentStats(allProgress) 
+            ? await calculateClassAssignmentStats(allProgress, assignment) 
             : null,
           vocabulary: allProgress.length > 0
-            ? getVocabularyItemsWithClassStats(allProgress, assignment.vocabulary)
+            ? await getVocabularyItemsWithClassStats(allProgress, assignment.vocabulary, assignment)
             : assignment.vocabulary
         };
         
