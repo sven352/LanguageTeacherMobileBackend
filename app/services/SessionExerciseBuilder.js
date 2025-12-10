@@ -60,10 +60,20 @@ class SessionExerciseBuilder {
       throw new Error('No vocabulary items provided');
     }
 
-    // PART 2: SRS-based item selection (optional for now)
+    // PART 2: SRS-based item selection (optional)
+    // Note: SRS item selection should only be used when ALL vocabulary items are provided
+    // and we want the system to decide which ones to practice. If specific items are
+    // already selected (e.g., from frontend bucket filtering), skip this step.
     let selectedItems = vocabularyItems;
     
-    if (useSRS && studentProgress && studentProgress.vocabularyProgress) {
+    // Only apply SRS filtering if we have many items and useSRS is explicitly enabled
+    // This prevents double-filtering when items are already selected by the frontend
+    const shouldApplySRSSelection = useSRS && 
+                                     studentProgress && 
+                                     studentProgress.vocabularyProgress &&
+                                     vocabularyItems.length > sessionSize;
+    
+    if (shouldApplySRSSelection) {
       console.log('[SessionExerciseBuilder] Using SRS for item selection');
       
       // Map vocabulary items to include their progress/SRS state
@@ -92,6 +102,8 @@ class SessionExerciseBuilder {
       }).filter(Boolean);
       
       console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length}`);
+    } else {
+      console.log('[SessionExerciseBuilder] Skipping SRS item selection (items already pre-selected or count <= sessionSize)');
     }
 
     const sessionId = `session-${Date.now()}`;
@@ -400,9 +412,19 @@ class SessionExerciseBuilder {
     }
 
     // PART 2: SRS-based item selection (optional)
+    // Note: SRS item selection should only be used when ALL vocabulary items are provided
+    // and we want the system to decide which ones to practice. If specific items are
+    // already selected (e.g., from frontend bucket filtering), skip this step.
     let selectedItems = vocabularyItems;
     
-    if (useSRS && studentProgress && studentProgress.vocabularyProgress) {
+    // Only apply SRS filtering if we have many items and useSRS is explicitly enabled
+    // This prevents double-filtering when items are already selected by the frontend
+    const shouldApplySRSSelection = useSRS && 
+                                     studentProgress && 
+                                     studentProgress.vocabularyProgress &&
+                                     vocabularyItems.length > sessionSize;
+    
+    if (shouldApplySRSSelection) {
       console.log('[SessionExerciseBuilder] Using SRS for item selection in buildGroupedExercises');
       
       // Map vocabulary items to include their progress/SRS state
@@ -431,6 +453,8 @@ class SessionExerciseBuilder {
       }).filter(Boolean);
       
       console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length}`);
+    } else {
+      console.log('[SessionExerciseBuilder] Skipping SRS item selection (items already pre-selected or count <= sessionSize)');
     }
 
     const sessionId = `session-${Date.now()}`;
