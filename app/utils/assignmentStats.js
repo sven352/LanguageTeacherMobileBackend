@@ -49,7 +49,7 @@ function calculateSkillProficiency(vocabProgress, skill) {
   
   // Apply a learning curve - early successes shouldn't immediately indicate mastery
   // Require more attempts to reach higher proficiency
-  const confidenceFactor = Math.min(totalAttempts / 10, 1); // Max confidence at 10 attempts
+  const confidenceFactor = Math.min(totalAttempts / 3, 1); // Max confidence at 10 attempts
   
   return accuracy * confidenceFactor;
 }
@@ -87,6 +87,36 @@ function getProficiencyLevel(proficiency) {
   if (proficiency >= 0.4) return 'developing';
   if (proficiency >= 0.2) return 'beginner';
   return 'not_started';
+}
+
+/**
+ * Calculate overall status for a vocabulary item based on average proficiency across all skills
+ * 
+ * @param {Object} vocabProgress - Vocabulary progress object
+ * @returns {string} Status level: 'mastered', 'proficient', 'developing', 'beginner', or 'notStarted'
+ */
+export function getVocabularyItemStatus(vocabProgress) {
+  if (!vocabProgress || vocabProgress.attemptsCount === 0) {
+    return 'notStarted';
+  }
+  
+  const skillStats = buildSkillStats(vocabProgress);
+  const skills = Object.values(skillStats);
+  console.log("vocabProgress:", vocabProgress)
+  console.log("skillStats:", skillStats)
+  console.log("skills:", skills);
+  // Calculate average proficiency across all skills
+  const avgProficiency = skills.reduce((sum, skill) => sum + skill.proficiency, 0) / skills.length;
+  const numberOfAttempts = vocabProgress.attemptsCount;
+  
+  // Convert to percentage (0-100) for threshold comparison
+  const avgPercentage = avgProficiency * 100;
+  console.log('Avg Percentage:', avgPercentage, 'Attempts:', numberOfAttempts);
+  if (avgPercentage >= 90) return 'mastered';
+  if (avgPercentage >= 70) return 'proficient';
+  if (avgPercentage >= 40) return 'developing';
+  if (avgPercentage < 40 && numberOfAttempts > 0) return 'beginner';
+  return 'notStarted';
 }
 
 /**
@@ -204,7 +234,7 @@ export function calculateAssignmentStats(progressDoc) {
 export function getVocabularyItemStats(vocabProgress) {
   if (!vocabProgress) {
     return {
-      status: 'not_started',
+      status: 'notStarted',
       attemptsCount: 0,
       correctCount: 0,
       incorrectCount: 0,
@@ -237,8 +267,11 @@ export function getVocabularyItemStats(vocabProgress) {
     }
   }
 
+  // Calculate status based on average proficiency across all skills
+  const calculatedStatus = getVocabularyItemStatus(vocabProgress);
+
   return {
-    status: vocabProgress.status,
+    status: calculatedStatus,
     attemptsCount: vocabProgress.attemptsCount,
     correctCount: vocabProgress.correctCount,
     incorrectCount: vocabProgress.incorrectCount,
@@ -639,4 +672,64 @@ export function getVocabularyItemsWithClassStats(progressDocs, vocabularyItems) 
       }
     };
   });
+}
+
+/**
+ * Calculate the distribution of vocabulary items across status categories
+ * for progress visualization
+ * 
+ * @param {Object} progressDoc - StudentAssignmentProgress document
+ * @returns {Object} Distribution counts and percentages for each status
+ */
+export function getStatusDistribution(progressDoc) {
+  if (!progressDoc || !progressDoc.vocabularyProgress || progressDoc.vocabularyProgress.length === 0) {
+    return {
+      counts: {
+        mastered: 0,
+        proficient: 0,
+        developing: 0,
+        beginner: 0,
+        notStarted: 0
+      },
+      percentages: {
+        mastered: 0,
+        proficient: 0,
+        developing: 0,
+        beginner: 0,
+        notStarted: 0
+      },
+      total: 0
+    };
+  }
+
+  const distribution = {
+    mastered: 0,
+    proficient: 0,
+    developing: 0,
+    beginner: 0,
+    notStarted: 0
+  };
+
+  // Count items in each status category
+  for (const vocabProgress of progressDoc.vocabularyProgress) {
+    const status = getVocabularyItemStatus(vocabProgress);
+    distribution[status]++;
+  }
+
+  const total = progressDoc.vocabularyProgress.length;
+  
+  // Calculate percentages
+  const percentages = {
+    mastered: Math.round((distribution.mastered / total) * 100),
+    proficient: Math.round((distribution.proficient / total) * 100),
+    developing: Math.round((distribution.developing / total) * 100),
+    beginner: Math.round((distribution.beginner / total) * 100),
+    notStarted: Math.round((distribution.notStarted / total) * 100)
+  };
+
+  return {
+    counts: distribution,
+    percentages,
+    total
+  };
 }
