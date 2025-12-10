@@ -161,8 +161,22 @@ export function categorizeItemsBySRS(items, now = new Date()) {
   const learningItems = [];
   const newItems = [];
   
-  for (const item of items) {
+  console.log(`[SRS categorizeItemsBySRS] Processing ${items.length} items`);
+  
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
     const srs = item.srs || initializeSRS();
+    
+    // Log first item for debugging
+    if (i === 0) {
+      console.log('[SRS categorizeItemsBySRS] First item:', {
+        hasItem: !!item,
+        hasSRS: !!item.srs,
+        srsState: srs,
+        vocabularyItemId: item.vocabularyItemId,
+        _id: item._id
+      });
+    }
     
     if (!srs.lastReviewAt && srs.repetitions === 0) {
       // Never practiced
@@ -170,20 +184,26 @@ export function categorizeItemsBySRS(items, now = new Date()) {
     } else if (srs.nextReviewAt && srs.nextReviewAt <= now) {
       // Due for review
       dueItems.push(item);
-    } else if (srs.repetitions > 0 && srs.repetitions < 2) {
-      // Early learning phase (after first success but not yet stable)
+    } else if (srs.repetitions > 0 && srs.repetitions < 8) {
+      // Learning phase (items with some practice but not yet well-established)
+      // Increased threshold from 2 to 8 to include more items for practice
       learningItems.push(item);
     } else if (srs.nextReviewAt && srs.nextReviewAt > now) {
-      // Scheduled for future, but check if unstable
+      // Scheduled for future, but check if unstable OR just include for maintenance practice
       if (shouldIncludeUnstableItem(srs)) {
         learningItems.push(item);
+      } else {
+        // Well-learned items - could still be practiced for maintenance
+        // Add to learning pool so they can be selected if needed
+        learningItems.push(item);
       }
-      // Otherwise skip - not due yet and performing well
     } else {
       // Default to learning category if unclear
       learningItems.push(item);
     }
   }
+  
+  console.log(`[SRS categorizeItemsBySRS] Categorized: ${newItems.length} new, ${learningItems.length} learning, ${dueItems.length} due`);
   
   return { dueItems, learningItems, newItems };
 }

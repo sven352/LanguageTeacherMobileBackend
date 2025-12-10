@@ -416,13 +416,13 @@ class SessionExerciseBuilder {
     // and we want the system to decide which ones to practice. If specific items are
     // already selected (e.g., from frontend bucket filtering), skip this step.
     let selectedItems = vocabularyItems;
+    let exercisesPerItem = 1; // Default: 1 exercise per item
     
     // Only apply SRS filtering if we have many items and useSRS is explicitly enabled
     // This prevents double-filtering when items are already selected by the frontend
     const shouldApplySRSSelection = useSRS && 
                                      studentProgress && 
-                                     studentProgress.vocabularyProgress &&
-                                     vocabularyItems.length > sessionSize;
+                                     studentProgress.vocabularyProgress;
     
     if (shouldApplySRSSelection) {
       console.log('[SessionExerciseBuilder] Using SRS for item selection in buildGroupedExercises');
@@ -433,17 +433,24 @@ class SessionExerciseBuilder {
           vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
         );
         
-        return {
+        // Ensure SRS state is initialized if it doesn't exist
+        const srsState = progress?.srs || null;
+        
+        const mappedItem = {
           ...vocabItem,
           vocabularyItemId: vocabItem._id,
-          srs: progress?.srs,
-          ...progress
+          srs: srsState,
+          status: progress?.status || 'not_started',
         };
+        
+        return mappedItem;
       });
       
-      // Select items based on SRS state
+      console.log('[SessionExerciseBuilder] Sample item for SRS:', JSON.stringify(itemsWithProgress[0], null, 2));
+      
+      // Select items based on SRS state - request sessionSize items
       const selected = selectSessionItems(itemsWithProgress, {
-        sessionSize,
+        sessionSize: sessionSize,
         now: new Date()
       });
       
@@ -452,9 +459,16 @@ class SessionExerciseBuilder {
         return vocabularyItems.find(v => v._id.toString() === item.vocabularyItemId.toString());
       }).filter(Boolean);
       
-      console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length}`);
+      // Always use 1 exercise per item for SRS
+      // The sessionSize parameter controls how many items are selected, not exercises per item
+      exercisesPerItem = 1;
+      
+      console.log(`[SessionExerciseBuilder] SRS selected ${selectedItems.length} items from ${vocabularyItems.length} (requested ${sessionSize})`);
     } else {
-      console.log('[SessionExerciseBuilder] Skipping SRS item selection (items already pre-selected or count <= sessionSize)');
+      console.log('[SessionExerciseBuilder] Skipping SRS item selection (items already pre-selected)');
+      // For custom practice (non-SRS), always use 1 exercise per item
+      // Users manually select items and expect each item to appear once
+      exercisesPerItem = 1;
     }
 
     const sessionId = `session-${Date.now()}`;
@@ -489,48 +503,51 @@ class SessionExerciseBuilder {
         // Determine stage for this specific vocabulary item
         const currentStage = determineVocabItemStage(vocabProgress);
         
-        // Use improved exercise selection with stage gating and variety penalty
-        const selection = selectExerciseForItem({
-          proficiency,
-          currentStage,
-          skillWeights: this.skillWeights,
-          studentSkillPrefs: this.studentSkillPrefs,
-          recentExercises,
-          varietyAlpha,
-          temperature
-        });
+        // Generate multiple exercises per item if needed
+        for (let i = 0; i < exercisesPerItem; i++) {
+          // Use improved exercise selection with stage gating and variety penalty
+          const selection = selectExerciseForItem({
+            proficiency,
+            currentStage,
+            skillWeights: this.skillWeights,
+            studentSkillPrefs: this.studentSkillPrefs,
+            recentExercises,
+            varietyAlpha,
+            temperature
+          });
 
-        let selectedExerciseType = selection.selectedExercise;
+          let selectedExerciseType = selection.selectedExercise;
 
-        // If selected exercise is not in allowed types (due to skill filter), find next best
-        if (!allowedExerciseTypes.includes(selectedExerciseType)) {
-          // Get base scores for all allowed types
-          const allowedScores = {};
-          for (const type of allowedExerciseTypes) {
-            if (selection.baseScores[type] !== undefined) {
-              allowedScores[type] = selection.baseScores[type];
+          // If selected exercise is not in allowed types (due to skill filter), find next best
+          if (!allowedExerciseTypes.includes(selectedExerciseType)) {
+            // Get base scores for all allowed types
+            const allowedScores = {};
+            for (const type of allowedExerciseTypes) {
+              if (selection.baseScores[type] !== undefined) {
+                allowedScores[type] = selection.baseScores[type];
+              }
+            }
+            
+            // If we have allowed types with scores, pick the best one
+            if (Object.keys(allowedScores).length > 0) {
+              const sortedAllowed = Object.entries(allowedScores)
+                .sort((a, b) => b[1] - a[1]);
+              selectedExerciseType = sortedAllowed[0][0];
+            } else {
+              // Fallback to first allowed type
+              selectedExerciseType = allowedExerciseTypes[0];
             }
           }
-          
-          // If we have allowed types with scores, pick the best one
-          if (Object.keys(allowedScores).length > 0) {
-            const sortedAllowed = Object.entries(allowedScores)
-              .sort((a, b) => b[1] - a[1]);
-            selectedExerciseType = sortedAllowed[0][0];
-          } else {
-            // Fallback to first allowed type
-            selectedExerciseType = allowedExerciseTypes[0];
+
+          console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) #${i+1}/${exercisesPerItem} -> ${selectedExerciseType}`);
+
+          // Group by exercise type
+          if (!vocabByExerciseType[selectedExerciseType]) {
+            vocabByExerciseType[selectedExerciseType] = [];
           }
+          vocabByExerciseType[selectedExerciseType].push(vocabItem);
+          recentExercises.push(selectedExerciseType);
         }
-
-        console.log(`[SessionExerciseBuilder] Item "${vocabItem.studyLanguageText}" (stage ${currentStage}) -> ${selectedExerciseType}`);
-
-        // Group by exercise type
-        if (!vocabByExerciseType[selectedExerciseType]) {
-          vocabByExerciseType[selectedExerciseType] = [];
-        }
-        vocabByExerciseType[selectedExerciseType].push(vocabItem);
-        recentExercises.push(selectedExerciseType);
       } catch (error) {
         console.error(`[SessionExerciseBuilder] Error processing item ${vocabItem._id}:`, error);
         // Continue with other items
