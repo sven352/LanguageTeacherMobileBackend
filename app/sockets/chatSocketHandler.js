@@ -2432,26 +2432,41 @@ const chatSocketHandler = (socket) => {
         difficultyLevel = preGenerated.difficultyLevel;
         vocabIds = preGenerated.vocabularyUsedIds;
         
-        console.log("[ReadingExercise] Pre-generated content loaded instantly", {
-          textLength: readingText.split(/\s+/).length,
-          questionsCount: questions.length,
-          difficultyLevel,
+        // Double-check that questions exist (safety check)
+        if (!questions || questions.length === 0) {
+          console.warn("[ReadingExercise] Pre-generated content missing questions, regenerating");
+          questions = null; // Force question generation in the else block
+        } else {
+          console.log("[ReadingExercise] Pre-generated content loaded instantly", {
+            textLength: readingText.split(/\s+/).length,
+            questionsCount: questions.length,
+            difficultyLevel,
+          });
+        }
+      }
+      
+      if (!questions) {
+        console.log("[ReadingExercise] Generating content", {
+          reason: !readingText ? 'No pre-generated content' : 'Pre-generated missing questions'
         });
-      } else {
-        console.log("[ReadingExercise] No pre-generated content available, generating now");
         
-        difficultyLevel = progress.currentDifficultyLevel;
+        // If we don't have reading text yet, we need to set difficulty and generate it
+        if (!readingText) {
+          difficultyLevel = progress.currentDifficultyLevel;
 
-        // Generate reading text
-        socket.botService.uiLanguage = socket.uiLanguage;
-        socket.botService.studyLanguage = socket.studyLanguage;
-        
-        readingText = await socket.botService.generateReadingText(
-          vocabularyItems,
-          difficultyLevel
-        );
+          // Generate reading text
+          socket.botService.uiLanguage = socket.uiLanguage;
+          socket.botService.studyLanguage = socket.studyLanguage;
+          
+          readingText = await socket.botService.generateReadingText(
+            vocabularyItems,
+            difficultyLevel
+          );
+          
+          vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+        }
 
-        // Generate comprehension questions immediately
+        // Generate comprehension questions
         const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions based on difficulty
 
         const questionsPrompt = `You are helping a language student practice reading comprehension.
@@ -2494,8 +2509,6 @@ Return ONLY valid JSON in this exact format:
             { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 }
           ];
         }
-
-        vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
       }
 
       // Start new attempt

@@ -289,6 +289,11 @@ readingExerciseProgressSchema.methods.hasValidPreGenerated = function() {
     return false;
   }
   
+  // Check if questions exist and are not empty
+  if (!this.preGenerated.questions || this.preGenerated.questions.length === 0) {
+    return false;
+  }
+  
   // Check if difficulty level matches current level
   if (this.preGenerated.difficultyLevel !== this.currentDifficultyLevel) {
     return false;
