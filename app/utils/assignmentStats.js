@@ -7,6 +7,7 @@
 
 import { SKILLS, GAIN_MATRIX } from './exerciseScoring.js';
 import Class from '../models/classRoomManagement/Classes.js';
+import User from '../models/User.js';
 
 /**
  * Calculate proficiency for a specific skill based on exercise performance history
@@ -351,14 +352,17 @@ export function getVocabularyItemsWithStats(progressDoc, vocabularyItems) {
  * @returns {Object} Aggregated class statistics
  */
 export async function calculateClassAssignmentStats(progressDocs, assignment) {
-  // Fetch the class to get the actual total number of students
+  // Fetch the class to get all students and their details
   let actualTotalStudents = progressDocs.length;
+  let allStudents = [];
   
   if (assignment && assignment.classId) {
     try {
       const classDoc = await Class.findById(assignment.classId);
       if (classDoc && classDoc.studentIds) {
         actualTotalStudents = classDoc.studentIds.length;
+        // Fetch all student details from the class
+        allStudents = await User.find({ _id: { $in: classDoc.studentIds } }).lean();
       }
     } catch (error) {
       console.error('Error fetching class for student count:', error);
@@ -554,6 +558,56 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   const firstProgress = progressDocs.find(p => p && p.vocabularyProgress);
   const totalItems = firstProgress?.vocabularyProgress?.length || 0;
 
+  // Build student list with individual progress data - include ALL students from the class
+  const progressMap = new Map();
+  progressDocs.forEach(progressDoc => {
+    if (progressDoc && progressDoc.studentId) {
+      progressMap.set(progressDoc.studentId.toString(), progressDoc);
+    }
+  });
+
+  // Map all students from the class (not just those with progress)
+  const studentList = allStudents.map(student => {
+    const studentId = student._id.toString();
+    const progressDoc = progressMap.get(studentId);
+    
+    // Use username or email as fallback for student name
+    const studentName = student.username || student.email || 'Unknown';
+    
+    // Get vocabulary status distribution for this student
+    const vocabStatusCounts = {
+      mastered: 0,
+      proficient: 0,
+      developing: 0,
+      beginner: 0,
+      notStarted: totalItems // Default to all not started
+    };
+    
+    if (progressDoc && progressDoc.vocabularyProgress) {
+      // Reset notStarted count and calculate actual status
+      vocabStatusCounts.notStarted = 0;
+      for (const vocabProgress of progressDoc.vocabularyProgress) {
+        const status = getVocabularyItemStatus(vocabProgress);
+        vocabStatusCounts[status] = (vocabStatusCounts[status] || 0) + 1;
+      }
+    }
+    
+    return {
+      studentId,
+      studentName,
+      vocabStatusCounts,
+      totalVocabItems: totalItems,
+      speakingWords: progressDoc?.rankMetrics?.speakingWordsProduced || 0,
+      readingWords: progressDoc?.rankMetrics?.readingWordsRead || 0,
+      overallProgress: progressDoc?.overallProgress || {
+        totalItems: totalItems,
+        masteredItems: 0,
+        inProgressItems: 0,
+        notStartedItems: totalItems
+      }
+    };
+  });
+
   return {
     totalStudents: actualTotalStudents,
     studentsStarted,
@@ -570,7 +624,8 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
       completion: studentCompletionData,
       accuracy: studentAccuracyData,
       skills: studentSkillData
-    }
+    },
+    studentList
   };
 }
 
