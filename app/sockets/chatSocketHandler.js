@@ -237,6 +237,29 @@ const chatSocketHandler = (socket) => {
       await message.save();
       await audioMessage.save();
       console.log("saved ************");
+      
+      // Track speaking words for rank system if in vocab session (speaking practice)
+      if (socket.vocabSession && socket.vocabSession.assignmentId) {
+        try {
+          const { countWords, capWordCount } = await import('../utils/rankSystem.js');
+          const wordCount = capWordCount(countWords(transcript));
+          
+          if (wordCount > 0) {
+            const studentProgress = await StudentAssignmentProgress.findOne({
+              studentId: socket.vocabSession.studentId,
+              assignmentId: socket.vocabSession.assignmentId
+            });
+            
+            if (studentProgress) {
+              studentProgress.addSpeakingWords(wordCount);
+              await studentProgress.save();
+              console.log(`[audioMessage] Tracked ${wordCount} speaking words for rank system`);
+            }
+          }
+        } catch (error) {
+          console.error("[audioMessage] Error tracking speaking words:", error);
+        }
+      }
     }
 
     // Evaluate vocabulary usage if in vocab practice mode (same as textMessage)
@@ -269,6 +292,29 @@ const chatSocketHandler = (socket) => {
     });
     console.log("******************* to save message");
     await message.save();
+
+    // Track speaking words for rank system if in vocab session (speaking practice)
+    if (socket.vocabSession && socket.vocabSession.assignmentId) {
+      try {
+        const { countWords, capWordCount } = await import('../utils/rankSystem.js');
+        const wordCount = capWordCount(countWords(text));
+        
+        if (wordCount > 0) {
+          const studentProgress = await StudentAssignmentProgress.findOne({
+            studentId: socket.vocabSession.studentId,
+            assignmentId: socket.vocabSession.assignmentId
+          });
+          
+          if (studentProgress) {
+            studentProgress.addSpeakingWords(wordCount);
+            await studentProgress.save();
+            console.log(`[textMessage] Tracked ${wordCount} speaking words for rank system`);
+          }
+        }
+      } catch (error) {
+        console.error("[textMessage] Error tracking speaking words:", error);
+      }
+    }
 
     // Evaluate vocabulary usage if in vocab practice mode
     console.log("[textMessage] Checking vocab session:", {
@@ -2917,12 +2963,32 @@ Return ONLY valid JSON in this exact format:
         return;
       }
 
+      // Get the attempt to retrieve textLength
+      const attempt = progress.attempts.find(a => a.attemptId === attemptId);
+      const wordsRead = attempt?.textLength || 0;
+
       // Complete the attempt (parameters: attemptId, score, questionCount, timeSpent)
       progress.completeAttempt(attemptId, score, totalQuestions, timeSpent);
       await progress.save();
 
+      // Update StudentAssignmentProgress with reading words for rank tracking
+      const studentProgress = await StudentAssignmentProgress.findOne({
+        studentId: progress.studentId,
+        assignmentId: progress.assignmentId
+      });
+
+      if (studentProgress && wordsRead > 0) {
+        studentProgress.addReadingWords(wordsRead);
+        await studentProgress.save();
+        console.log("[ReadingExercise] Updated reading words for rank tracking:", {
+          wordsRead,
+          totalReadingWords: studentProgress.rankMetrics?.readingWordsRead
+        });
+      }
+
       console.log("[ReadingExercise] Exercise completed", {
         score,
+        wordsRead,
         newDifficultyLevel: progress.currentDifficultyLevel
       });
 
@@ -2945,6 +3011,218 @@ Return ONLY valid JSON in this exact format:
       console.error("[ReadingExercise] Error completing exercise:", error);
       socket.emit("readingExerciseError", {
         message: "Failed to complete exercise",
+      });
+    }
+  });
+
+  /**
+   * Complete vocabulary practice session
+   * Increments the vocabGamesPlayed counter for rank tracking
+   */
+  socket.on("completeVocabPracticeSession", async (data) => {
+    try {
+      const { assignmentId, sessionId } = data;
+      const studentId = socket.decoded._id;
+
+      console.log("[completeVocabPracticeSession]", {
+        assignmentId,
+        sessionId,
+        studentId
+      });
+
+      // Load student progress
+      const studentProgress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId,
+      });
+
+      if (!studentProgress) {
+        console.warn(`[completeVocabPracticeSession] No student progress found for student ${studentId}, assignment ${assignmentId}`);
+        socket.emit("vocabSessionCompleteError", {
+          message: "Student progress not found"
+        });
+        return;
+      }
+
+      // Increment vocabulary games played
+      studentProgress.incrementVocabGames();
+      await studentProgress.save();
+
+      // Get updated rank info
+      const rankInfo = await studentProgress.getRankInfo();
+
+      console.log("[completeVocabPracticeSession] Session completed, rank info:", {
+        vocabGamesPlayed: studentProgress.rankMetrics?.vocabGamesPlayed,
+        vocabularyRank: rankInfo.vocabulary.currentRank
+      });
+
+      socket.emit("vocabSessionCompleted", {
+        rankMetrics: studentProgress.rankMetrics,
+        rankInfo
+      });
+
+    } catch (error) {
+      console.error("[completeVocabPracticeSession] Error:", error);
+      socket.emit("vocabSessionCompleteError", {
+        message: "Failed to complete vocabulary session"
+      });
+    }
+  });
+
+  /**
+   * Get rank information for a specific assignment
+   */
+  socket.on("getRankInfo", async (data) => {
+    try {
+      console.log("[getRankInfo] 📥 Request received:", {
+        data,
+        hasDecoded: !!socket.decoded,
+        decodedId: socket.decoded?._id,
+        socketId: socket.id
+      });
+      
+      const { assignmentId } = data;
+      
+      // Check if user is authenticated
+      if (!socket.decoded || !socket.decoded._id) {
+        console.error("[getRankInfo] ❌ User not authenticated - socket.decoded:", socket.decoded);
+        socket.emit("rankInfoError", {
+          message: "User not authenticated"
+        });
+        return;
+      }
+      
+      const studentId = socket.decoded._id;
+
+      console.log("[getRankInfo] ✅ Authenticated user:", { assignmentId, studentId });
+
+      const studentProgress = await StudentAssignmentProgress.findOne({
+        studentId,
+        assignmentId,
+      });
+
+      if (!studentProgress) {
+        // Return default rank info if no progress exists
+        const { getAllRankInfo } = await import('../utils/rankSystem.js');
+        const rankInfo = getAllRankInfo({
+          vocabGamesPlayed: 0,
+          readingWordsRead: 0,
+          speakingWordsProduced: 0
+        });
+        
+        console.log("[getRankInfo] No progress found, sending default rank info");
+        socket.emit("rankInfo", { rankInfo });
+        return;
+      }
+
+      const rankInfo = await studentProgress.getRankInfo();
+      
+      console.log("[getRankInfo] Sending rank info:", {
+        rankInfo,
+        rankMetrics: studentProgress.rankMetrics
+      });
+      
+      socket.emit("rankInfo", { rankInfo });
+
+    } catch (error) {
+      console.error("[getRankInfo] Error:", error);
+      console.error("[getRankInfo] Error stack:", error.stack);
+      socket.emit("rankInfoError", {
+        message: "Failed to retrieve rank information"
+      });
+    }
+  });
+
+  /**
+   * Get overall rank information across all assignments
+   */
+  socket.on("getOverallRankInfo", async () => {
+    try {
+      const studentId = socket.decoded._id;
+
+      console.log("[getOverallRankInfo]", { studentId });
+
+      const allProgress = await StudentAssignmentProgress.find({ studentId });
+
+      // Aggregate metrics across all assignments
+      const aggregatedMetrics = allProgress.reduce((acc, progress) => {
+        if (progress.rankMetrics) {
+          acc.vocabGamesPlayed += progress.rankMetrics.vocabGamesPlayed || 0;
+          acc.readingWordsRead += progress.rankMetrics.readingWordsRead || 0;
+          acc.speakingWordsProduced += progress.rankMetrics.speakingWordsProduced || 0;
+        }
+        return acc;
+      }, {
+        vocabGamesPlayed: 0,
+        readingWordsRead: 0,
+        speakingWordsProduced: 0
+      });
+
+      const { getAllRankInfo } = await import('../utils/rankSystem.js');
+      const rankInfo = getAllRankInfo(aggregatedMetrics);
+
+      socket.emit("overallRankInfo", {
+        metrics: aggregatedMetrics,
+        rankInfo,
+        assignmentCount: allProgress.length
+      });
+
+    } catch (error) {
+      console.error("[getOverallRankInfo] Error:", error);
+      socket.emit("rankInfoError", {
+        message: "Failed to retrieve overall rank information"
+      });
+    }
+  });
+
+  /**
+   * Get rank leaderboard for an assignment
+   */
+  socket.on("getRankLeaderboard", async (data) => {
+    try {
+      const { assignmentId, competency = 'vocabulary', limit = 10 } = data;
+
+      console.log("[getRankLeaderboard]", { assignmentId, competency, limit });
+
+      const metricField = {
+        vocabulary: 'rankMetrics.vocabGamesPlayed',
+        reading: 'rankMetrics.readingWordsRead',
+        speaking: 'rankMetrics.speakingWordsProduced'
+      }[competency];
+
+      if (!metricField) {
+        socket.emit("rankLeaderboardError", {
+          message: `Invalid competency: ${competency}`
+        });
+        return;
+      }
+
+      const leaderboard = await StudentAssignmentProgress.find({ assignmentId })
+        .sort({ [metricField]: -1 })
+        .limit(limit)
+        .populate('studentId', 'username firstName lastName')
+        .lean();
+
+      const { getAllRankInfo } = await import('../utils/rankSystem.js');
+      const leaderboardWithRanks = leaderboard.map(progress => ({
+        student: progress.studentId,
+        metrics: progress.rankMetrics,
+        rankInfo: getAllRankInfo(progress.rankMetrics || {
+          vocabGamesPlayed: 0,
+          readingWordsRead: 0,
+          speakingWordsProduced: 0
+        })
+      }));
+
+      socket.emit("rankLeaderboard", {
+        competency,
+        leaderboard: leaderboardWithRanks
+      });
+
+    } catch (error) {
+      console.error("[getRankLeaderboard] Error:", error);
+      socket.emit("rankLeaderboardError", {
+        message: "Failed to retrieve leaderboard"
       });
     }
   });

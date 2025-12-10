@@ -146,6 +146,24 @@ const studentAssignmentProgressSchema = new mongoose.Schema(
     completedAt: {
       type: Date,
     },
+    // Rank system metrics (cumulative across assignments for this student)
+    rankMetrics: {
+      vocabGamesPlayed: {
+        type: Number,
+        default: 0,
+        comment: "Cumulative number of vocabulary games/practice sessions completed"
+      },
+      readingWordsRead: {
+        type: Number,
+        default: 0,
+        comment: "Cumulative number of words read across all reading exercises"
+      },
+      speakingWordsProduced: {
+        type: Number,
+        default: 0,
+        comment: "Cumulative number of words produced by user in speaking practice"
+      }
+    },
   },
   {
     timestamps: true,
@@ -312,6 +330,71 @@ studentAssignmentProgressSchema.methods.recalculateOverallProgress = function() 
     this.completedAt = new Date();
   }
 };
+
+/**
+ * Method to increment vocabulary games played
+ */
+studentAssignmentProgressSchema.methods.incrementVocabGames = function() {
+  if (!this.rankMetrics) {
+    this.rankMetrics = {
+      vocabGamesPlayed: 0,
+      readingWordsRead: 0,
+      speakingWordsProduced: 0
+    };
+  }
+  this.rankMetrics.vocabGamesPlayed += 1;
+  console.log(`[incrementVocabGames] New count: ${this.rankMetrics.vocabGamesPlayed}`);
+};
+
+/**
+ * Method to add words read
+ * @param {number} wordCount - Number of words to add
+ */
+studentAssignmentProgressSchema.methods.addReadingWords = function(wordCount) {
+  if (!this.rankMetrics) {
+    this.rankMetrics = {
+      vocabGamesPlayed: 0,
+      readingWordsRead: 0,
+      speakingWordsProduced: 0
+    };
+  }
+  this.rankMetrics.readingWordsRead += wordCount;
+  console.log(`[addReadingWords] Added ${wordCount} words. New total: ${this.rankMetrics.readingWordsRead}`);
+};
+
+/**
+ * Method to add words produced in speaking practice
+ * @param {number} wordCount - Number of words to add
+ */
+studentAssignmentProgressSchema.methods.addSpeakingWords = function(wordCount) {
+  if (!this.rankMetrics) {
+    this.rankMetrics = {
+      vocabGamesPlayed: 0,
+      readingWordsRead: 0,
+      speakingWordsProduced: 0
+    };
+  }
+  this.rankMetrics.speakingWordsProduced += wordCount;
+  console.log(`[addSpeakingWords] Added ${wordCount} words. New total: ${this.rankMetrics.speakingWordsProduced}`);
+};
+
+/**
+ * Method to get rank information for all competencies
+ */
+studentAssignmentProgressSchema.methods.getRankInfo = async function() {
+  const { getAllRankInfo } = await import('../../utils/rankSystem.js');
+  
+  if (!this.rankMetrics) {
+    this.rankMetrics = {
+      vocabGamesPlayed: 0,
+      readingWordsRead: 0,
+      speakingWordsProduced: 0
+    };
+  }
+  
+  return getAllRankInfo(this.rankMetrics);
+};
+
 
 const StudentAssignmentProgress = mongoose.model(
   "StudentAssignmentProgress",
