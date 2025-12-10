@@ -1536,6 +1536,22 @@ const chatSocketHandler = (socket) => {
         };
         
         socket.emit("assignmentLoaded", { assignment: assignmentWithStats });
+        
+        // Trigger pre-generation for reading exercise if not already done (async, non-blocking)
+        console.log("[loadAssignment] Checking if reading exercise needs pre-generation");
+        const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+        preGenerateReadingExercise(
+          userId,
+          assignmentId,
+          socket.studyLanguage,
+          socket.uiLanguage
+        ).then((success) => {
+          if (success) {
+            console.log("[loadAssignment] Reading exercise pre-generated for future use");
+          }
+        }).catch((error) => {
+          console.error("[loadAssignment] Error pre-generating reading exercise:", error);
+        });
       }
     } catch (error) {
       console.error("Error loading assignment:", error);
@@ -2403,19 +2419,86 @@ const chatSocketHandler = (socket) => {
         assignmentId
       );
 
-      const difficultyLevel = progress.currentDifficultyLevel;
+      let readingText, questions, difficultyLevel, vocabIds;
 
-      // Generate reading text
-      socket.botService.uiLanguage = socket.uiLanguage;
-      socket.botService.studyLanguage = socket.studyLanguage;
-      
-      const readingText = await socket.botService.generateReadingText(
-        vocabularyItems,
-        difficultyLevel
-      );
+      // Check if we have valid pre-generated content
+      if (progress.hasValidPreGenerated()) {
+        console.log("[ReadingExercise] Using pre-generated content");
+        
+        // Consume pre-generated content
+        const preGenerated = progress.consumePreGenerated();
+        readingText = preGenerated.readingText;
+        questions = preGenerated.questions;
+        difficultyLevel = preGenerated.difficultyLevel;
+        vocabIds = preGenerated.vocabularyUsedIds;
+        
+        console.log("[ReadingExercise] Pre-generated content loaded instantly", {
+          textLength: readingText.split(/\s+/).length,
+          questionsCount: questions.length,
+          difficultyLevel,
+        });
+      } else {
+        console.log("[ReadingExercise] No pre-generated content available, generating now");
+        
+        difficultyLevel = progress.currentDifficultyLevel;
+
+        // Generate reading text
+        socket.botService.uiLanguage = socket.uiLanguage;
+        socket.botService.studyLanguage = socket.studyLanguage;
+        
+        readingText = await socket.botService.generateReadingText(
+          vocabularyItems,
+          difficultyLevel
+        );
+
+        // Generate comprehension questions immediately
+        const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions based on difficulty
+
+        const questionsPrompt = `You are helping a language student practice reading comprehension.
+
+Reading Text:
+"""
+${readingText}
+"""
+
+Generate exactly ${numQuestions} comprehension questions about this text IN ${socket.studyLanguage.toUpperCase()}. Each question should:
+1. Test understanding of the text
+2. Be answerable based on the text content
+3. Target different parts of the text
+4. Be appropriate for difficulty level ${difficultyLevel} (1=beginner, 5=advanced)
+5. BE WRITTEN ENTIRELY IN ${socket.studyLanguage.toUpperCase()}
+
+Return ONLY valid JSON in this exact format:
+[
+  {
+    "id": "q1",
+    "question": "What is...",
+    "relatedSectionIndex": 0
+  }
+]`;
+
+        const questionsResponse = await socket.botService.chatModel.invoke([
+          { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
+          { role: "user", content: questionsPrompt }
+        ]);
+
+        try {
+          const content = questionsResponse.content.trim();
+          const jsonMatch = content.match(/\[[\s\S]*\]/);
+          questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+        } catch (parseError) {
+          console.error("[ReadingExercise] Failed to parse questions, using fallback:", parseError);
+          questions = [
+            { id: "q1", question: "What is the main idea of this text?", relatedSectionIndex: 0 },
+            { id: "q2", question: "Can you describe what happened in the text?", relatedSectionIndex: 0 },
+            { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 }
+          ];
+        }
+
+        vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+      }
 
       // Start new attempt
-      const vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
       const attemptId = progress.startAttempt(readingText, difficultyLevel, vocabIds);
       await progress.save();
 
@@ -2425,11 +2508,14 @@ const chatSocketHandler = (socket) => {
         assignmentId,
         startTime: Date.now(),
       };
+      socket.readingQuestions = questions;
+      socket.readingText = readingText;
 
-      console.log("[ReadingExercise] Reading text generated", {
+      console.log("[ReadingExercise] Reading exercise ready", {
         attemptId,
         textLength: readingText.split(/\s+/).length,
         difficultyLevel,
+        questionsCount: questions.length,
       });
 
       socket.emit("readingTextGenerated", {
@@ -2437,6 +2523,7 @@ const chatSocketHandler = (socket) => {
         readingText,
         difficultyLevel,
         vocabularyCount: vocabularyItems.length,
+        questions, // Include pre-generated questions
       });
 
     } catch (error) {
@@ -2769,11 +2856,22 @@ const chatSocketHandler = (socket) => {
     }
   });
 
-  // Generate comprehension questions (new inline format)
+  // DEPRECATED: Questions are now generated together with reading text in startReadingExercise
+  // Keeping this handler for backwards compatibility, but it should not be called
   socket.on("generateReadingQuestions", async (data) => {
+    console.warn("[ReadingQuestions] DEPRECATED: generateReadingQuestions called. Questions should be pre-generated.");
     try {
       const { attemptId, readingText, difficultyLevel } = data;
-      console.log("[ReadingQuestions] Generating questions", { attemptId, difficultyLevel });
+
+      // If questions were already generated, just return them
+      if (socket.readingQuestions && socket.readingQuestions.length > 0) {
+        console.log("[ReadingQuestions] Returning pre-generated questions");
+        socket.emit("readingQuestionsGenerated", { questions: socket.readingQuestions });
+        return;
+      }
+
+      // Otherwise generate them (fallback)
+      console.log("[ReadingQuestions] Generating questions as fallback", { attemptId, difficultyLevel });
 
       if (!attemptId || !readingText) {
         socket.emit("readingExerciseError", {
@@ -3007,10 +3105,66 @@ Return ONLY valid JSON in this exact format:
       socket.readingAttempt = null;
       socket.readingText = null;
 
+      // Trigger pre-generation for next exercise (async, non-blocking)
+      console.log("[ReadingExercise] Triggering pre-generation for next exercise");
+      const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+      preGenerateReadingExercise(
+        progress.studentId,
+        progress.assignmentId,
+        socket.studyLanguage,
+        socket.uiLanguage
+      ).then((success) => {
+        if (success) {
+          console.log("[ReadingExercise] Next exercise pre-generated successfully");
+        } else {
+          console.warn("[ReadingExercise] Failed to pre-generate next exercise");
+        }
+      }).catch((error) => {
+        console.error("[ReadingExercise] Error pre-generating next exercise:", error);
+      });
+
     } catch (error) {
       console.error("[ReadingExercise] Error completing exercise:", error);
       socket.emit("readingExerciseError", {
         message: "Failed to complete exercise",
+      });
+    }
+  });
+
+  /**
+   * Manually pre-generate reading exercise
+   * Useful for preparing exercises in advance
+   */
+  socket.on("preGenerateReadingExercise", async (data) => {
+    try {
+      const { assignmentId } = data;
+      const studentId = socket.decoded._id;
+
+      console.log("[ReadingExercise] Manual pre-generation requested", {
+        assignmentId,
+        studentId
+      });
+
+      const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+
+      const success = await preGenerateReadingExercise(
+        studentId,
+        assignmentId,
+        socket.studyLanguage,
+        socket.uiLanguage
+      );
+
+      socket.emit("readingExercisePreGenerationComplete", {
+        success,
+        message: success 
+          ? "Reading exercise pre-generated successfully" 
+          : "Failed to pre-generate reading exercise"
+      });
+
+    } catch (error) {
+      console.error("[ReadingExercise] Error in manual pre-generation:", error);
+      socket.emit("readingExerciseError", {
+        message: "Failed to pre-generate reading exercise",
       });
     }
   });

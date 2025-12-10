@@ -105,6 +105,32 @@ const readingExerciseProgressSchema = new mongoose.Schema({
   lastAttemptAt: {
     type: Date,
   },
+  // Pre-generated reading exercise ready for next session
+  preGenerated: {
+    readingText: {
+      type: String,
+      comment: "Pre-generated reading text for next attempt"
+    },
+    questions: [{
+      id: String,
+      question: String,
+      relatedSectionIndex: Number
+    }],
+    difficultyLevel: {
+      type: Number,
+      min: 1,
+      max: 5,
+      comment: "Difficulty level of pre-generated content"
+    },
+    vocabularyUsedIds: [{
+      type: mongoose.Schema.Types.ObjectId,
+      comment: "Vocabulary items used in pre-generated text"
+    }],
+    generatedAt: {
+      type: Date,
+      comment: "When this content was pre-generated"
+    }
+  },
 }, {
   timestamps: true,
 });
@@ -235,6 +261,67 @@ readingExerciseProgressSchema.statics.getOrCreate = async function(studentId, as
   }
   
   return progress;
+};
+
+/**
+ * Method to store pre-generated reading exercise
+ */
+readingExerciseProgressSchema.methods.storePreGenerated = function(
+  readingText,
+  questions,
+  difficultyLevel,
+  vocabularyUsedIds
+) {
+  this.preGenerated = {
+    readingText,
+    questions,
+    difficultyLevel,
+    vocabularyUsedIds,
+    generatedAt: new Date()
+  };
+};
+
+/**
+ * Method to check if pre-generated content is available and valid
+ */
+readingExerciseProgressSchema.methods.hasValidPreGenerated = function() {
+  if (!this.preGenerated || !this.preGenerated.readingText) {
+    return false;
+  }
+  
+  // Check if difficulty level matches current level
+  if (this.preGenerated.difficultyLevel !== this.currentDifficultyLevel) {
+    return false;
+  }
+  
+  // Optional: Check if pre-generated content is not too old (e.g., 7 days)
+  const MAX_AGE_DAYS = 7;
+  const generatedAt = this.preGenerated.generatedAt;
+  if (generatedAt) {
+    const ageInDays = (Date.now() - generatedAt.getTime()) / (1000 * 60 * 60 * 24);
+    if (ageInDays > MAX_AGE_DAYS) {
+      return false;
+    }
+  }
+  
+  return true;
+};
+
+/**
+ * Method to consume and clear pre-generated content
+ */
+readingExerciseProgressSchema.methods.consumePreGenerated = function() {
+  const content = {
+    readingText: this.preGenerated.readingText,
+    questions: this.preGenerated.questions,
+    difficultyLevel: this.preGenerated.difficultyLevel,
+    vocabularyUsedIds: this.preGenerated.vocabularyUsedIds
+  };
+  
+  // Clear the pre-generated content since it's being used
+  this.preGenerated = undefined;
+  
+  return content;
 };
 
 const ReadingExerciseProgress = mongoose.model(
