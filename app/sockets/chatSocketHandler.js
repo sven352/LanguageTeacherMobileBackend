@@ -1856,6 +1856,9 @@ const chatSocketHandler = (socket) => {
         );
         
         studentProgress.totalExercisesCompleted += 1;
+        
+        // Increment vocab rank by 1 for each completed exercise
+        studentProgress.incrementVocabGames(1);
         if (timeSpentSeconds) {
           studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
         }
@@ -3178,60 +3181,6 @@ Return ONLY valid JSON in this exact format:
       console.error("[ReadingExercise] Error in manual pre-generation:", error);
       socket.emit("readingExerciseError", {
         message: "Failed to pre-generate reading exercise",
-      });
-    }
-  });
-
-  /**
-   * Complete vocabulary practice session
-   * Increments the vocabGamesPlayed counter for rank tracking
-   */
-  socket.on("completeVocabPracticeSession", async (data) => {
-    try {
-      const { assignmentId, sessionId } = data;
-      const studentId = socket.decoded._id;
-
-      console.log("[completeVocabPracticeSession]", {
-        assignmentId,
-        sessionId,
-        studentId
-      });
-
-      // Load student progress
-      const studentProgress = await StudentAssignmentProgress.findOne({
-        studentId,
-        assignmentId,
-      });
-
-      if (!studentProgress) {
-        console.warn(`[completeVocabPracticeSession] No student progress found for student ${studentId}, assignment ${assignmentId}`);
-        socket.emit("vocabSessionCompleteError", {
-          message: "Student progress not found"
-        });
-        return;
-      }
-
-      // Increment vocabulary games played
-      studentProgress.incrementVocabGames();
-      await studentProgress.save();
-
-      // Get updated rank info
-      const rankInfo = await studentProgress.getRankInfo();
-
-      console.log("[completeVocabPracticeSession] Session completed, rank info:", {
-        vocabGamesPlayed: studentProgress.rankMetrics?.vocabGamesPlayed,
-        vocabularyRank: rankInfo.vocabulary.currentRank
-      });
-
-      socket.emit("vocabSessionCompleted", {
-        rankMetrics: studentProgress.rankMetrics,
-        rankInfo
-      });
-
-    } catch (error) {
-      console.error("[completeVocabPracticeSession] Error:", error);
-      socket.emit("vocabSessionCompleteError", {
-        message: "Failed to complete vocabulary session"
       });
     }
   });

@@ -334,7 +334,11 @@ studentAssignmentProgressSchema.methods.recalculateOverallProgress = function() 
 /**
  * Method to increment vocabulary games played
  */
-studentAssignmentProgressSchema.methods.incrementVocabGames = function() {
+/**
+ * Method to increment vocabulary games played
+ * @param {number} sessionSize - Number of exercises completed in this session (default: 1)
+ */
+studentAssignmentProgressSchema.methods.incrementVocabGames = function(sessionSize = 1) {
   if (!this.rankMetrics) {
     this.rankMetrics = {
       vocabGamesPlayed: 0,
@@ -342,8 +346,8 @@ studentAssignmentProgressSchema.methods.incrementVocabGames = function() {
       speakingWordsProduced: 0
     };
   }
-  this.rankMetrics.vocabGamesPlayed += 1;
-  console.log(`[incrementVocabGames] New count: ${this.rankMetrics.vocabGamesPlayed}`);
+  this.rankMetrics.vocabGamesPlayed += sessionSize;
+  console.log(`[incrementVocabGames] Added ${sessionSize} exercises, new count: ${this.rankMetrics.vocabGamesPlayed}`);
 };
 
 /**
