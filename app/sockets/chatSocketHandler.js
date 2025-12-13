@@ -50,6 +50,20 @@ const chatSocketHandler = (socket) => {
     console.log("connection, creating botService");
     socket.botService = new BotService();
   });
+  
+  // Allow client to update study language dynamically
+  socket.on("updateStudyLanguage", (data) => {
+    const { studyLanguage } = data;
+    if (studyLanguage) {
+      console.log(`[updateStudyLanguage] Updating from ${socket.studyLanguage} to ${studyLanguage}`);
+      socket.studyLanguage = studyLanguage;
+      if (socket.botService) {
+        socket.botService.studyLanguage = studyLanguage;
+      }
+      socket.emit("studyLanguageUpdated", { studyLanguage });
+    }
+  });
+  
   socket.on("startSession", async (data) => {
     console.log("startSession", data);
     const { 

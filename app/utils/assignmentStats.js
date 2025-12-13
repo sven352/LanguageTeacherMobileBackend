@@ -104,16 +104,16 @@ export function getVocabularyItemStatus(vocabProgress) {
   
   const skillStats = buildSkillStats(vocabProgress);
   const skills = Object.values(skillStats);
-  console.log("vocabProgress:", vocabProgress)
-  console.log("skillStats:", skillStats)
-  console.log("skills:", skills);
+  // console.log("vocabProgress:", vocabProgress)
+  // console.log("skillStats:", skillStats)
+  // console.log("skills:", skills);
   // Calculate average proficiency across all skills
   const avgProficiency = skills.reduce((sum, skill) => sum + skill.proficiency, 0) / skills.length;
   const numberOfAttempts = vocabProgress.attemptsCount;
   
   // Convert to percentage (0-100) for threshold comparison
   const avgPercentage = avgProficiency * 100;
-  console.log('Avg Percentage:', avgPercentage, 'Attempts:', numberOfAttempts);
+  // console.log('Avg Percentage:', avgPercentage, 'Attempts:', numberOfAttempts);
   if (avgPercentage >= 90) return 'mastered';
   if (avgPercentage >= 70) return 'proficient';
   if (avgPercentage >= 40) return 'developing';

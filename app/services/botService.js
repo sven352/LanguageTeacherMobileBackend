@@ -206,6 +206,7 @@ class BotService {
 
       let textBuffer = ""; // buffer to hold words until punctuation is reached
       let response = "";
+      console.log('[BotService.conversation] Creating SpeechService with language:', this.studyLanguage);
       const speechService = new SpeechService(this.studyLanguage);
       for await (const chunk of stream) {
         if (chunk) {
