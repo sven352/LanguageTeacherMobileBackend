@@ -1472,6 +1472,63 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  // Optimized endpoint for loading assignment list (without vocabulary)
+  socket.on("loadAssignmentsList", async (data) => {
+    try {
+      const { classId, appMode } = data;
+      const userId = socket.decoded._id;
+      console.log("loadAssignmentsList: classId:", classId, "userId:", userId, "appMode:", appMode);
+      
+      const assignments = await databaseService.loadAssignmentsList(classId);
+      
+      // Check if user is a teacher viewing class stats
+      if (appMode === 'teacher') {
+        // Load all student progress for each assignment and aggregate
+        const assignmentsWithStats = await Promise.all(
+          assignments.map(async (assignment) => {
+            // Get all student progress documents for this assignment
+            const allProgress = await StudentAssignmentProgress.find({
+              assignmentId: assignment._id
+            });
+            
+            const stats = allProgress.length > 0 
+              ? await calculateClassAssignmentStats(allProgress, { ...assignment, vocabulary: [] }) 
+              : null;
+            
+            return {
+              ...assignment,
+              stats
+            };
+          })
+        );
+        
+        socket.emit("assignmentsListLoaded", { assignments: assignmentsWithStats });
+      } else {
+        // Student mode - show individual stats
+        const assignmentsWithStats = await Promise.all(
+          assignments.map(async (assignment) => {
+            const progress = await StudentAssignmentProgress.findOne({
+              studentId: userId,
+              assignmentId: assignment._id
+            });
+            
+            const stats = progress ? await calculateAssignmentStats(progress, userId, assignment._id.toString()) : null;
+            
+            return {
+              ...assignment,
+              stats
+            };
+          })
+        );
+        
+        socket.emit("assignmentsListLoaded", { assignments: assignmentsWithStats });
+      }
+    } catch (error) {
+      console.error("Error loading assignments list:", error);
+      socket.emit("loadAssignmentsListError", { message: error.message || "Failed to load assignments list" });
+    }
+  });
+
   socket.on("loadAssignment", async (data) => {
     try {
       const { assignmentId, appMode } = data;

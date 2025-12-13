@@ -1245,6 +1245,27 @@ const loadAssignments = async (classId) => {
     return await Assignment.find({ classId }).sort({ createdAt: -1 });
 };
 
+// Optimized endpoint: Load only essential fields for assignment list (without vocabulary)
+const loadAssignmentsList = async (classId) => {
+    const assignments = await Assignment.find({ classId })
+        .select('_id title startDate endDate status description studyLanguage knownLanguage')
+        .sort({ createdAt: -1 })
+        .lean();
+    
+    // Add vocabulary count without loading full vocabulary array
+    const assignmentsWithCount = await Promise.all(
+        assignments.map(async (assignment) => {
+            const fullAssignment = await Assignment.findById(assignment._id).select('vocabulary').lean();
+            return {
+                ...assignment,
+                vocabularyCount: fullAssignment?.vocabulary?.length || 0
+            };
+        })
+    );
+    
+    return assignmentsWithCount;
+};
+
 const loadAssignment = async (assignmentId) => {
     return await Assignment.findById(assignmentId).lean();
 };
@@ -1295,6 +1316,7 @@ export default {
     deleteVocabularyItem,
     assignLessonToClass,
     loadAssignments,
+    loadAssignmentsList,
     loadAssignment,
 };
 
