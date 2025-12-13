@@ -80,6 +80,7 @@ const chatSocketHandler = (socket) => {
     socket.botService.userName = socket.decoded.username;
     socket.botService.resetHistory();
     socket.botService.roleplay.active = roleplayActive;
+    console.log("chat session with languages: ui:", socket.uiLanguage, "study:", socket.studyLanguage); 
 
     // Initialize vocabulary practice session if in vocab mode
     if (assignmentVocabMode && assignmentId && selectedVocabularyIds) {

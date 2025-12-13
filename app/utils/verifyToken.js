@@ -28,8 +28,16 @@ const verifyTokenSocket = (socket) => (packet, next) => {
         console.log("Verify: studylanguage", studyLanguage, "uilanguage", uiLanguage)
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         socket.decoded = decoded;
-        socket.studyLanguage = studyLanguage;
-        socket.uiLanguage = uiLanguage;
+        
+        // Only set languages on first verification (when they don't exist yet)
+        // This prevents overwriting language changes made via updateStudyLanguage
+        if (!socket.studyLanguage) {
+            socket.studyLanguage = studyLanguage;
+        }
+        if (!socket.uiLanguage) {
+            socket.uiLanguage = uiLanguage;
+        }
+        
         return next();
     } catch (err) {
         console.log('Authentication error', err)
