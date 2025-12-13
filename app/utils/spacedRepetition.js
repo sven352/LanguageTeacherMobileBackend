@@ -93,6 +93,11 @@ export function deriveQualityScore({
 export function updateSRS(state, q, now = new Date()) {
   let { repetitions, intervalDays, easeFactor } = state;
   
+  // Ensure all values are valid numbers
+  repetitions = Number(repetitions) || 0;
+  intervalDays = Number(intervalDays) || 0;
+  easeFactor = Number(easeFactor) || 2.5;
+  
   // SM-2 Algorithm
   if (q < 3) {
     // Failed review - reset repetitions
@@ -114,8 +119,26 @@ export function updateSRS(state, q, now = new Date()) {
   easeFactor = easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
   easeFactor = Math.max(1.3, easeFactor); // Don't let it drop too low
   
-  // Calculate next review date
-  const nextReviewAt = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+  // Ensure intervalDays is a valid number
+  if (!Number.isFinite(intervalDays) || intervalDays < 0) {
+    intervalDays = 1;
+  }
+  
+  // Calculate next review date with validation
+  const timestamp = now.getTime();
+  if (!Number.isFinite(timestamp)) {
+    throw new Error('Invalid date provided to updateSRS');
+  }
+  const nextReviewTimestamp = timestamp + intervalDays * 24 * 60 * 60 * 1000;
+  const nextReviewAt = new Date(nextReviewTimestamp);
+  
+  // Validate the created date
+  if (isNaN(nextReviewAt.getTime())) {
+    throw new Error(`Invalid nextReviewAt created: timestamp=${timestamp}, intervalDays=${intervalDays}`);
+  }
+  
+  // Ensure consecutiveFails is a valid number
+  const consecutiveFails = Number(state.consecutiveFails) || 0;
   
   return {
     repetitions,
@@ -124,7 +147,7 @@ export function updateSRS(state, q, now = new Date()) {
     nextReviewAt,
     lastReviewAt: now,
     lastResultQuality: q,
-    consecutiveFails: q < 3 ? state.consecutiveFails + 1 : 0
+    consecutiveFails: q < 3 ? consecutiveFails + 1 : 0
   };
 }
 
