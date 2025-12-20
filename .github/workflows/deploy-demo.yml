@@ -28,8 +28,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/waljan/languageteachermobilebackend:demo
+          tags: ghcr.io/waljan/languageteachermobilebackend:demo
 
       - name: Trigger infra deploy (backend)
         run: |
