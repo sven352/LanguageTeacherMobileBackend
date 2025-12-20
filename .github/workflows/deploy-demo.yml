@@ -29,12 +29,12 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/<OWNER>/languageteachermobilebackend:demo
+            ghcr.io/waljan/languageteachermobilebackend:demo
 
       - name: Trigger infra deploy (backend)
         run: |
           curl -L -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${{ secrets.INFRA_DISPATCH_TOKEN }}" \
-            https://api.github.com/repos/<OWNER>/LanguageTeacherMobileInfra/dispatches \
+            https://api.github.com/repos/waljan/LanguageTeacherMobileInfra/dispatches \
             -d '{"event_type":"deploy-demo","client_payload":{"service":"backend"}}'
