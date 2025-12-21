@@ -7,7 +7,14 @@ import { registerUser, loginUser,
 import settingsService from "../../services/settingsService.js";
 const register = async (req, res) => {
     try {
-        const { username, email, password} = req.body; // Adjust as per your frontend structure
+        const { username, email, password, registrationPassword} = req.body; // Adjust as per your frontend structure
+        
+        // Validate registration password
+        const expectedRegistrationPassword = process.env.REGISTRATION_PASSWORD;
+        if (!registrationPassword || registrationPassword !== expectedRegistrationPassword) {
+            return res.status(403).json({ message: 'Invalid registration password' });
+        }
+        
         const user = await registerUser({ username, email, password });
         res.status(201).json({ _id: user._id, username: user.username, email: user.email, role: user.role });
     } catch (error) {
