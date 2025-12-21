@@ -5,6 +5,7 @@ import cors from "cors";
 import passport from "passport";
 import session from "express-session";
 import dotenv from "dotenv";
+import helmet from "helmet";
 import connectMongoDB from "./db/mongodbConnection.js";
 import { Server } from "socket.io";
 import { verifyTokenSocket } from "./utils/verifyToken.js";
@@ -21,6 +22,7 @@ import chatSocketHandler from "./sockets/chatSocketHandler.js";
 import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
 import translationsRoutes from "./api/routes/translationsRoutes.js";
 import "./auth/googleStrategy.js";
+import config from "../config/config.js";
 import https from "https";
 import fs from "fs";
 import path from "path";
@@ -33,9 +35,40 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // create express app
 const app = express();
 
-// cors
+// Security: Helmet for various HTTP headers
+app.use(helmet({
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
+  },
+  contentSecurityPolicy: false // Disable CSP for now, enable later if needed
+}));
+
+// Security: HTTPS enforcement in production
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    if (req.header('x-forwarded-proto') !== 'https') {
+      return res.redirect(`https://${req.header('host')}${req.url}`);
+    }
+    next();
+  });
+}
+
+// Security: CORS with origin restriction
 app.use(cors({
-  // origin: 'http://localhost:5173', // Frontend URL
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    const allowedOrigins = config.getAllowedOrigins();
+    if (allowedOrigins.indexOf(origin) === -1) {
+      const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
+      return callback(new Error(msg), false);
+    }
+    return callback(null, true);
+  },
+  credentials: true
 }));
 
 // Middleware

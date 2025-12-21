@@ -3,3 +3,5 @@ venv
 __pycache__
 /node_modules
 *wav
+temp.m4a
+temp.webm

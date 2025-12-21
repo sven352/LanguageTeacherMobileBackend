@@ -45,4 +45,24 @@ const settings = {
 
 const config = settings[process.env.NODE_ENV || "development"];
 
+// Helper function to get allowed origins for CORS
+const getAllowedOrigins = () => {
+    const origins = [
+        'http://localhost:8081',
+        config.FRONTEND_URL,
+        'https://lingolabs.io',
+        'https://www.lingolabs.io'
+    ];
+    
+    // Add local dev IP from environment variable (development only)
+    if (process.env.NODE_ENV !== 'production' && process.env.LOCAL_DEV_IP) {
+        origins.push(`http://${process.env.LOCAL_DEV_IP}:8081`);
+    }
+    
+    // Filter out undefined/null and remove duplicates
+    return [...new Set(origins.filter(Boolean))];
+};
+
+config.getAllowedOrigins = getAllowedOrigins;
+
 export default config

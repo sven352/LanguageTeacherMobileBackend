@@ -1,18 +1,32 @@
 import User from '../../models/User.js';
+import { body, validationResult } from 'express-validator';
 import { registerUser, loginUser, 
     sendUserVerificationEmail, verifyUserEmail, 
     forgotUserPassword, resetUserPassword, 
     preLoginUser, verifyPreLoginUser 
 } from '../../services/authService.js';
 import settingsService from "../../services/settingsService.js";
+
+// Helper function to sanitize input
+const sanitizeInput = (input) => {
+    if (typeof input !== 'string') return input;
+    // Remove any potential XSS attempts
+    return input
+        .replace(/[<>"']/g, '')
+        .trim();
+};
 const register = async (req, res) => {
     try {
-        const { username, email, password, registrationPassword} = req.body; // Adjust as per your frontend structure
+        // Sanitize inputs
+        const username = sanitizeInput(req.body.username);
+        const email = sanitizeInput(req.body.email);
+        const password = req.body.password; // Don't sanitize password
+        const registrationPassword = req.body.registrationPassword;
         
         // Validate registration password
         const expectedRegistrationPassword = process.env.REGISTRATION_PASSWORD;
         if (!registrationPassword || registrationPassword !== expectedRegistrationPassword) {
-            return res.status(403).json({ message: 'Invalid registration password' });
+            return res.status(403).json({ message: 'Invalid registration code' });
         }
         
         const user = await registerUser({ username, email, password });
@@ -20,12 +34,13 @@ const register = async (req, res) => {
     } catch (error) {
         console.log("auth controller", error.message, error.code);
         if (error.code === 409) {
-            res.status(409).json({ message: 'Username or email already exists' });
+            // Generic error to prevent username/email enumeration
+            res.status(400).json({ message: 'Registration failed. Please check your details.' });
         }
         else if (error.message === "Error sending email") {
-            res.status(400).json({ message: 'Error sending email' });
+            res.status(400).json({ message: 'Registration failed. Please try again.' });
         } else {
-            res.status(500).json({ message: error.message });
+            res.status(400).json({ message: 'Registration failed. Please try again.' });
         }
     }
 };
@@ -74,11 +89,14 @@ const sendVerificationEmail = async (req, res) => {
 
 const login = async (req, res) => {
     try {
-        const { username, password } = req.body;
+        // Sanitize inputs
+        const username = sanitizeInput(req.body.username);
+        const password = req.body.password; // Don't sanitize password
+        
         const { user, token } = await loginUser({ username, password });
         console.log(user);
         if (user.emailVerified === false) {
-            res.status(401).json({ message: 'Email not verified' });
+            res.status(401).json({ message: 'Please verify your email before logging in' });
             return;
         }
         const { preferences } = await settingsService.loadPreferences(user._id);
@@ -96,31 +114,22 @@ const login = async (req, res) => {
         });
         console.log(user.username + " logged in." + " Email verified: " + user.emailVerified);
     } catch (error) {
-        if (error.status === 401) {
-            res.status(error.status).json({ message: error.message });
-        } else
-            res.status(401).json({ message: 'login failed' });
+        // Generic error message to prevent username enumeration
+        res.status(401).json({ message: 'Invalid credentials' });
     }
 };
 
 const forgotPassword = async (req, res) => {
-    const { email } = req.body;
+    const email = sanitizeInput(req.body.email);
 
     try {
         const { user, token } = await forgotUserPassword(email);
-        res.status(200).json({ message: 'Password reset email sent successfully' });
+        // Always return success to prevent email enumeration
+        res.status(200).json({ message: 'If your email is registered, you will receive a password reset link' });
     } catch (error) {
         console.log(error.message)
-        if (error.message === 'User not found') {
-            res.status(201).json({ error: 'User not found' });
-        } else if (error.message === "Error sending email") {
-            res.status(201).json({ error: 'Error sending email' });
-        } else if (error.message.includes("This email is linked to")) {
-            console.log("error 400:", error.message);
-            res.status(201).json({ error: error.message });
-        } else {
-            res.status(500).json({ error: 'Internal Server Error' });
-        }
+        // Always return same message to prevent email enumeration
+        res.status(200).json({ message: 'If your email is registered, you will receive a password reset link' });
     }
 }
 

@@ -1,6 +1,7 @@
 import passport from 'passport';
 import GoogleStrategy from 'passport-google-oauth20';
 import User from '../models/User.js';
+import RegistrationToken from '../models/RegistrationToken.js';
 import config from '../../config/config.js';
 
 const googleLogin = new GoogleStrategy({
@@ -23,30 +24,39 @@ const googleLogin = new GoogleStrategy({
     // For new users, check if this is a login or registration attempt
     try {
       // Extract state parameter
-      let regCode = null;
+      let token = null;
       let isLogin = false;
       if (req.query.state) {
         try {
           const state = JSON.parse(req.query.state);
-          regCode = state.regCode;
+          token = state.token;
           isLogin = state.isLogin;
         } catch (e) {
           console.log("Could not parse state parameter");
         }
       }
       
-      // If this is a login attempt (no regCode) and user doesn't exist, fail with message
-      if (isLogin && !regCode) {
+      // If this is a login attempt (no token) and user doesn't exist, fail with message
+      if (isLogin && !token) {
         console.log("User tried to login but account doesn't exist");
         return done(null, false, { message: 'no_account' });
       }
       
-      // For registration, validate registration password
-      const expectedRegistrationPassword = process.env.REGISTRATION_PASSWORD;
-      if (!regCode || regCode !== expectedRegistrationPassword) {
-        console.log("Invalid or missing registration code for new user");
-        return done(null, false, { message: 'invalid_reg_code' });
+      // For registration, validate registration token
+      if (!token) {
+        console.log("Missing registration token for new user");
+        return done(null, false, { message: 'invalid_reg_token' });
       }
+      
+      const registrationToken = await RegistrationToken.findOne({ token, isValid: true });
+      if (!registrationToken) {
+        console.log("Invalid or expired registration token");
+        return done(null, false, { message: 'invalid_reg_token' });
+      }
+      
+      // Invalidate the token after use (one-time use)
+      registrationToken.isValid = false;
+      await registrationToken.save();
       
       console.log("Check if email already exists:", profile.emails[0].value)
       const existingEmailUser = await User.findOne({ email: profile.emails[0].value });
