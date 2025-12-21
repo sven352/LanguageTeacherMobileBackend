@@ -7,8 +7,9 @@ const googleLogin = new GoogleStrategy({
   callbackURL: `${config.BACKEND_URL}auth/google/redirect`,  //same URI as registered in Google console portal
   clientID: process.env.GOOGLE_CLIENT_ID, //replace with copied value from Google console
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  passReqToCallback: true  // Enable access to req in callback
 },
-  async (token, refreshToken, profile, done) => {
+  async (req, token, refreshToken, profile, done) => {
     try {
       const existingUser = await User.findOne({ googleId: profile.id });
       if (existingUser){
@@ -18,7 +19,35 @@ const googleLogin = new GoogleStrategy({
     } catch (error) {
       console.log(error)
     }
+    
+    // For new users, check if this is a login or registration attempt
     try {
+      // Extract state parameter
+      let regCode = null;
+      let isLogin = false;
+      if (req.query.state) {
+        try {
+          const state = JSON.parse(req.query.state);
+          regCode = state.regCode;
+          isLogin = state.isLogin;
+        } catch (e) {
+          console.log("Could not parse state parameter");
+        }
+      }
+      
+      // If this is a login attempt (no regCode) and user doesn't exist, fail with message
+      if (isLogin && !regCode) {
+        console.log("User tried to login but account doesn't exist");
+        return done(null, false, { message: 'no_account' });
+      }
+      
+      // For registration, validate registration password
+      const expectedRegistrationPassword = process.env.REGISTRATION_PASSWORD;
+      if (!regCode || regCode !== expectedRegistrationPassword) {
+        console.log("Invalid or missing registration code for new user");
+        return done(null, false, { message: 'invalid_reg_code' });
+      }
+      
       console.log("Check if email already exists:", profile.emails[0].value)
       const existingEmailUser = await User.findOne({ email: profile.emails[0].value });
       if (existingEmailUser){

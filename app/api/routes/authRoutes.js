@@ -19,27 +19,44 @@ router.post("/prelogin", authController.preLogin);
 router.post("/verify-prelogintoken", authController.verifyPreLogin);
 
 // Google OAuth
-router.get("/auth/google", passport.authenticate("google", { 
-    scope: ["profile", "email"]
-}));
-router.get("/auth/google/redirect", passport.authenticate("google", { 
-    failureRedirect: `${config.FRONTEND_URL}login`,
-    session: false
-}), 
-    async (req, res) => {
-        const token = generateToken(req.user);
-        const user = {
-            _id: req.user._id,
-            username: req.user.username,
-            email: req.user.email,
+router.get("/auth/google", (req, res, next) => {
+    const { regCode } = req.query;
+    // Pass regCode through state parameter
+    const authOptions = {
+        scope: ["profile", "email"],
+        state: regCode ? JSON.stringify({ regCode }) : JSON.stringify({ isLogin: true })
+    };
+    passport.authenticate("google", authOptions)(req, res, next);
+});
+router.get("/auth/google/redirect", (req, res, next) => {
+    passport.authenticate("google", { session: false }, async (err, user, info) => {
+        if (err) {
+            console.error("OAuth error:", err);
+            return res.redirect(`${config.FRONTEND_URL}login?error=auth_failed`);
+        }
+        
+        if (!user) {
+            // Check the info message to determine the error type
+            const errorType = info?.message || 'auth_failed';
+            console.log("OAuth failed with info:", errorType);
+            return res.redirect(`${config.FRONTEND_URL}login?error=${errorType}`);
+        }
+        
+        // Success - generate token and redirect
+        const token = generateToken(user);
+        const userData = {
+            _id: user._id,
+            username: user.username,
+            email: user.email,
             emailVerified: true,
-            roles: req.user.role,
-            provider: req.user.provider,
+            roles: user.role,
+            provider: user.provider,
             token: token
         }
-        const sessionId = await createSession(user);
+        const sessionId = await createSession(userData);
         console.log("redirecting to fetch-token page");
         res.redirect(`${config.FRONTEND_URL}fetch-token?session_id=${sessionId}`);
+    })(req, res, next);
 });
 
 router.get("/get-token/:session_id", async (req, res) => {
