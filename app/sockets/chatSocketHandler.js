@@ -182,7 +182,7 @@ const chatSocketHandler = (socket) => {
     const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
     // Use provided language or fall back to socket's studyLanguage for exercise transcriptions
     const transcriptionLanguage = language || (getTranscription ? socket.studyLanguage : null);
-    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "format:", extension, "language:", transcriptionLanguage, "prompt:", prompt);
+    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "audioDataSize:", audioData?.byteLength || 0, "format:", extension, "language:", transcriptionLanguage, "prompt:", prompt);
     
     if (!audioData) {
       console.error("No audioData provided in audioMessage event");
@@ -191,6 +191,17 @@ const chatSocketHandler = (socket) => {
         exerciseId: exerciseId,
         sender: "system",
         text: "Error: No audio data received",
+      });
+      return;
+    }
+    
+    if (audioData.byteLength === 0) {
+      console.error("Empty audioData buffer received");
+      socket.emit("message", {
+        messageId: messageId,
+        exerciseId: exerciseId,
+        sender: "system",
+        text: "Error: Empty audio file",
       });
       return;
     }
@@ -209,13 +220,36 @@ const chatSocketHandler = (socket) => {
       });
       return;
     }
+    
+    // Determine correct MIME type for audio data URL based on file extension
+    let mimeType = 'audio/mpeg'; // default
+    switch (extension) {
+      case '.m4a':
+      case '.mp4':
+        mimeType = 'audio/mp4';
+        break;
+      case '.webm':
+        mimeType = 'audio/webm';
+        break;
+      case '.ogg':
+      case '.oga':
+        mimeType = 'audio/ogg';
+        break;
+      case '.wav':
+        mimeType = 'audio/wav';
+        break;
+      case '.mp3':
+        mimeType = 'audio/mpeg';
+        break;
+    }
+    
     const audioBuffer = Buffer.from(audioData);
     const base64 = audioBuffer.toString("base64");
     socket.emit("message", {
       messageId: messageId,
       exerciseId: exerciseId, // Pass through exerciseId for routing to correct component
       sender: "user",
-      blobUrl: `data:audio/wav;base64,${base64}`,
+      blobUrl: `data:${mimeType};base64,${base64}`,
       text: transcript,
     });
     
@@ -410,8 +444,22 @@ const chatSocketHandler = (socket) => {
   });
 
   socket.on("vocabularyAudio", async (data) => {
-    const { vocAudioID, audioData } = data;
-    const transcript = await transcriptionService.transcribe(audioData, '.m4a', socket.studyLanguage);
+    const { vocAudioID, audioData, fileExtension } = data;
+    const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
+    console.log("vocabularyAudio received - vocAudioID:", vocAudioID, "hasAudioData:", !!audioData, "audioDataSize:", audioData?.byteLength || 0, "format:", extension);
+    
+    if (!audioData || audioData.byteLength === 0) {
+      console.error("Invalid audioData in vocabularyAudio event");
+      socket.emit("message", {
+        id: vocAudioID,
+        sender: "system",
+        blobUrl: "",
+        text: "Error: Invalid audio data",
+      });
+      return;
+    }
+    
+    const transcript = await transcriptionService.transcribe(audioData, extension, socket.studyLanguage);
     console.log("transcript", transcript);
     // const blobUrl = URL.createObjectURL(
     //   new Blob([audioData], { type: "audio/wav" })
