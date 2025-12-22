@@ -65,22 +65,36 @@ const chatSocketHandler = (socket) => {
   });
   
   socket.on("startSession", async (data) => {
-    console.log("startSession", data);
+    console.log("[startSession] Starting new session:", data);
     const { 
       roleplayActive, 
       assignmentVocabMode, 
       assignmentId, 
       selectedVocabularyIds, 
       minTurns, 
-      minVocabUsed 
+      minVocabUsed,
+      studyLanguage 
     } = data;
     
+    // If studyLanguage is provided in the request, update socket immediately
+    if (studyLanguage && studyLanguage !== socket.studyLanguage) {
+      console.log(`[startSession] Updating studyLanguage from ${socket.studyLanguage} to ${studyLanguage}`);
+      socket.studyLanguage = studyLanguage;
+    }
+    
+    // Update bot service with current user context
     socket.botService.uiLanguage = socket.uiLanguage;
     socket.botService.studyLanguage = socket.studyLanguage;
     socket.botService.userName = socket.decoded.username;
+    
+    // Reset history (this will also reset mode unless roleplay is active)
     socket.botService.resetHistory();
+    
+    // Set roleplay state
     socket.botService.roleplay.active = roleplayActive;
-    console.log("chat session with languages: ui:", socket.uiLanguage, "study:", socket.studyLanguage); 
+    
+    console.log("[startSession] Languages set - UI:", socket.uiLanguage, "Study:", socket.studyLanguage);
+    console.log("[startSession] Mode before vocab check:", socket.botService.mode); 
 
     // Initialize vocabulary practice session if in vocab mode
     if (assignmentVocabMode && assignmentId && selectedVocabularyIds) {
@@ -123,11 +137,13 @@ const chatSocketHandler = (socket) => {
           .map((item) => item.studyLanguageText)
           .join(", ");
         
+        console.log("[VocabSession] Switching to vocabMode from:", socket.botService.mode);
         socket.botService.mode = "vocabMode";
         socket.botService.vocabWords = vocabWords;
 
         console.log("[VocabSession] Session initialized:", {
           sessionId: socket.vocabSession.sessionId,
+          mode: socket.botService.mode,
           vocabCount: vocabularyItems.length,
           vocabWords: vocabWords.substring(0, 100) + "...",
         });
@@ -149,28 +165,50 @@ const chatSocketHandler = (socket) => {
           message: "Failed to start vocabulary practice session" 
         });
       }
+    } else {
+      // Ensure normal chat mode is set when not in vocab mode
+      console.log("[startSession] Normal chat mode - ensuring default settings");
+      socket.botService.mode = "grammarCorrection";
+      socket.botService.vocabWords = undefined;
+      
+      // Clean up any existing vocab session
+      if (socket.vocabSession) {
+        console.log("[startSession] Cleaning up previous vocab session");
+        delete socket.vocabSession;
+      }
     }
-
+    
     console.log(
-      "updated languages and reset history:",
-      socket.uiLanguage,
-      socket.studyLanguage,
-      socket.botService.uiLanguage,
-      socket.botService.studyLanguage,
-      socket.botService.userName
+      "[startSession] Final state - Languages:",
+      "UI:", socket.uiLanguage, "/", socket.botService.uiLanguage,
+      "Study:", socket.studyLanguage, "/", socket.botService.studyLanguage,
+      "User:", socket.botService.userName,
+      "Mode:", socket.botService.mode,
+      "Roleplay:", roleplayActive,
+      "VocabMode:", assignmentVocabMode
     );
-    console.log("roleplayActive", roleplayActive);
-    console.log("assignmentVocabMode", assignmentVocabMode);
   });
   socket.on("resetChatHistory", async () => {
-    console.log("resetChatHistory");
+    console.log("[resetChatHistory] Resetting chat history");
     if (!socket.botService) {
+      console.log("[resetChatHistory] BotService not found, creating new instance");
       socket.botService = new BotService();
       socket.botService.uiLanguage = socket.uiLanguage;
       socket.botService.studyLanguage = socket.studyLanguage;
       socket.botService.userName = socket.decoded.username;
     }
+    
+    // Reset history (this will reset mode to default unless in roleplay)
     socket.botService.resetHistory();
+    
+    // Clean up vocab session if exists
+    if (socket.vocabSession) {
+      console.log("[resetChatHistory] Cleaning up vocab session");
+      delete socket.vocabSession;
+    }
+    
+    console.log("[resetChatHistory] State after reset - Mode:", socket.botService.mode, "Roleplay:", socket.botService.roleplay.active);
+    
     if (socket.botService.roleplay.active) {
       socket.emit("tasksReset");
     }

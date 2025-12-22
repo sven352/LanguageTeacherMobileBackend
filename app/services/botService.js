@@ -153,7 +153,14 @@ class BotService {
   async conversation(userMessage, socket) {
     // TODO: data leakage between users
     try {
-      console.log("conversation language", this.studyLanguage);
+      console.log("[BotService.conversation] Starting conversation with:", {
+        studyLanguage: this.studyLanguage,
+        uiLanguage: this.uiLanguage,
+        mode: this.mode,
+        hasVocabWords: !!this.vocabWords,
+        roleplayActive: this.roleplay.active
+      });
+      
       let conversationPrompt = createConversationPrompt(
         this.character,
         this.mode,
@@ -197,7 +204,7 @@ class BotService {
       const chain = chatPrompt
         .pipe(this.chatModel)
         .pipe(this.stringOutputParser);
-      console.log("chat history", this.chatHistory);
+      // console.log("chat history", this.chatHistory);
       // let languageInstructions = `Always speak ${languageMapper[this.studyLanguage]}.`
       // if (['ru', 'jp', 'cn'].includes(this.studyLanguage)) {
       //   languageInstructions += " Always use punctuation to show end of sentence."
@@ -240,7 +247,7 @@ class BotService {
       const base64 = audioBuffer.toString("base64");
 
       console.log("response chunk", textBuffer);
-      console.log("array buffer", arrayBuffer);
+      // console.log("array buffer", arrayBuffer);
       socket.emit("message", {
         messageId: messageId.toString(),
         sender: "bot",
@@ -264,7 +271,7 @@ class BotService {
       this.chatHistory.push(new HumanMessage(userMessage));
       this.chatHistory.push(new AIMessage(response));
       this.chatHistroyString += `User: ${userMessage}\nAi: ${response}\n`;
-      console.log("chat history", this.chatHistory);
+      // console.log("chat history", this.chatHistory);
       console.log("chat history string", this.chatHistroyString);
       if (this.roleplay.active) {
         if (this.roleplay.currentTask) {
@@ -463,6 +470,14 @@ class BotService {
   resetHistory() {
     this.chatHistory = [];
     this.chatHistroyString = "";
+    
+    // Reset mode and vocab words to default unless in roleplay/reading mode
+    if (!this.roleplay.active && this.mode !== "readingComprehension") {
+      console.log("[BotService.resetHistory] Resetting mode from", this.mode, "to grammarCorrection");
+      this.mode = "grammarCorrection";
+      this.vocabWords = undefined;
+    }
+    
     console.log("reset history", this.roleplay);
     if (this.roleplay.active) {
       this.roleplay.remainingTasks = this.roleplay.tasks.split(" | ").slice(1);
