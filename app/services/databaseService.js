@@ -996,7 +996,7 @@ const addCorpusItem = async ({ topicId, studyText, translationText, studyLanguag
 
 // class management
 const loadClasses = async (userId, appMode) => {
-    console.log("getClasses userId", userId)
+    console.log("getClasses userId", userId, "appMode", appMode)
     // if appmode is "teacher", get classes where userId is in teacherIds
     // if appmode is "student", get classes where userId is in studentIds
     let query = {};
@@ -1004,6 +1004,11 @@ const loadClasses = async (userId, appMode) => {
         query = { teacherIds: userId };
     } else if (appMode === "student") {
         query = { studentIds: userId };
+    } else {
+        // For "user" or any other appMode, return empty array
+        // Users in private mode should not have access to any classes
+        console.log("User with appMode", appMode, "has no class access");
+        return [];
     }
     return await Classes.find(query);
 }
