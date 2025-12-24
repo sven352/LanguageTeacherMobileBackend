@@ -245,17 +245,32 @@ const chatSocketHandler = (socket) => {
     }
     
     let transcript = "";
+    let transcriptionFailed = false;
     try {
       transcript = await transcriptionService.transcribe(audioData, extension, transcriptionLanguage, prompt);
       console.log("transcript", transcript);
     } catch (error) {
       console.error("Error during transcription:", error);
-      socket.emit("message", {
-        messageId: messageId,
-        exerciseId: exerciseId,
-        sender: "system",
-        text: "Error: Transcription failed",
-      });
+      transcriptionFailed = true;
+      
+      // For exercises, emit with transcriptionFailed flag so frontend can handle it
+      // For chat, emit error message
+      if (getTranscription) {
+        socket.emit("message", {
+          messageId: messageId,
+          exerciseId: exerciseId,
+          sender: "system",
+          text: "",
+          transcriptionFailed: true,
+          error: "Transcription failed. Please try again.",
+        });
+      } else {
+        // For chat, emit error notification instead of cluttering chat with system messages
+        socket.emit("transcriptionError", {
+          messageId: messageId,
+          error: "Audio Transcription failed. Please try again or try writing your message.",
+        });
+      }
       return;
     }
     
@@ -1943,6 +1958,16 @@ const chatSocketHandler = (socket) => {
         task,
         exerciseType
       });
+
+      // Check if this is a transcription error that shouldn't be evaluated
+      if (!userAnswer || userAnswer.trim() === "" || userAnswer.includes("Error:") || userAnswer.includes("Transcription failed")) {
+        console.log(`[evaluateAssignmentAnswer] Skipping evaluation - transcription error or empty answer`);
+        socket.emit("evaluationError", { 
+          message: "Transcription failed. Please try recording again.",
+          transcriptionFailed: true
+        });
+        return;
+      }
 
       if (outputModality === "flashcard") {
         // For flashcard self-rating, the user tells us if they knew it
