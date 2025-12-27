@@ -10,6 +10,7 @@ const generateVocabListFromPromptAndUploads = async (prompt, uploads, studyLangu
     const languageMapper = {
         "de": "German",
         "fr": "French",
+        "en": "English",
         "us": "English",
         "gb": "English",
         "es": "Spanish",
