@@ -1085,9 +1085,18 @@ const loadClass = async (classId) => {
 }
 
 // Lesson management
-const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [] }) => {
-
-    const vocabulary = await lessonBuilder.generateVocabListFromPromptAndUploads(prompt, uploads, studyLanguage, knownLanguage);
+const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
+    let finalVocabulary;
+    
+    if (vocabulary && vocabulary.length > 0) {
+        // User provided vocabulary (from preview), generate audio for it
+        console.log("Generating audio for provided vocabulary items...");
+        finalVocabulary = await lessonBuilder.addAudioToVocabularyItems(vocabulary, studyLanguage, knownLanguage);
+    } else {
+        // No vocabulary provided, generate it from scratch with audio
+        console.log("Generating vocabulary from prompt...");
+        finalVocabulary = await lessonBuilder.generateVocabListFromPromptAndUploads(prompt, uploads, studyLanguage, knownLanguage);
+    }
 
     const newLesson = new Lesson({
         title,
@@ -1096,7 +1105,7 @@ const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prom
         ownerId,
         prompt,
         uploads,
-        vocabulary: vocabulary,
+        vocabulary: finalVocabulary,
         status: "draft",
     });
     return await newLesson.save();

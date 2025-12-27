@@ -28,6 +28,7 @@ import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
+import lessonBuilder from '../services/lessonBuilder.js';
 import { ObjectId } from "mongodb";
 import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
 import topicUpload from "../services/tutor/nodes/topicUpload.js";
@@ -1385,12 +1386,32 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("generateLessonPreview", async (data) => {
+    try {
+      const { studyLanguage, knownLanguage, prompt, uploads } = data;
+      
+      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      
+      const provisionalVocab = await lessonBuilder.generateVocabTextOnlyFromPrompt(
+        prompt,
+        uploads || [],
+        studyLanguage,
+        knownLanguage
+      );
+      
+      socket.emit("lessonPreviewGenerated", { vocabulary: provisionalVocab });
+    } catch (error) {
+      console.error("Error generating lesson preview:", error);
+      socket.emit("generateLessonPreviewError", { message: error.message || "Failed to generate preview" });
+    }
+  });
+
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
-      const { title, studyLanguage, knownLanguage, prompt, uploads } = data;
+      const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
       
-      console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
       
       const newLesson = await databaseService.createLesson({
         title,
@@ -1399,6 +1420,7 @@ const chatSocketHandler = (socket) => {
         ownerId: userId,
         prompt,
         uploads: uploads || [],
+        vocabulary: vocabulary || null, // Pass vocabulary if provided
       });
       
       socket.emit("lessonAdded", { lessonData: newLesson });
