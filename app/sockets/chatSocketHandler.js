@@ -1521,7 +1521,7 @@ const chatSocketHandler = (socket) => {
       
       const updatedLesson = await databaseService.deleteVocabularyItem(lessonId, vocabularyItemId);
       
-      socket.emit("vocabularyItemDeleted", { lesson: updatedLesson });
+      socket.emit("vocabularyItemDeleted", { lessonId, vocabularyItemId });
     } catch (error) {
       console.error("Error deleting vocabulary item:", error);
       socket.emit("deleteVocabularyItemError", { message: error.message || "Failed to delete vocabulary item" });

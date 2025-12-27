@@ -1128,7 +1128,14 @@ const updateLesson = async (lessonId, updates) => {
 };
 
 const deleteLesson = async (lessonId) => {
-    return await Lesson.findByIdAndDelete(lessonId);
+    console.log(`[deleteLesson] Attempting to delete lesson with ID: ${lessonId}`);
+    const deletedLesson = await Lesson.findByIdAndDelete(lessonId);
+    if (deletedLesson) {
+        console.log(`[deleteLesson] Successfully deleted lesson: "${deletedLesson.title}" (ID: ${lessonId})`);
+    } else {
+        console.log(`[deleteLesson] Lesson not found with ID: ${lessonId}`);
+    }
+    return deletedLesson;
 };
 
 const addVocabularyToLesson = async (lessonId, vocabularyItems) => {
@@ -1205,13 +1212,24 @@ const updateVocabularyItem = async (lessonId, vocabularyItemId, updates) => {
 };
 
 const deleteVocabularyItem = async (lessonId, vocabularyItemId) => {
+    console.log(`[deleteVocabularyItem] Attempting to delete vocabulary item ${vocabularyItemId} from lesson ${lessonId}`);
     const lesson = await Lesson.findById(lessonId);
     if (!lesson) {
+        console.log(`[deleteVocabularyItem] Lesson not found: ${lessonId}`);
         throw new Error("Lesson not found");
     }
     
-    lesson.vocabulary.id(vocabularyItemId).remove();
-    return await lesson.save();
+    const vocabItem = lesson.vocabulary.find(item => item._id.toString() === vocabularyItemId.toString());
+    if (!vocabItem) {
+        console.log(`[deleteVocabularyItem] Vocabulary item not found: ${vocabularyItemId}`);
+        throw new Error("Vocabulary item not found");
+    }
+    
+    console.log(`[deleteVocabularyItem] Deleting vocabulary item: "${vocabItem.studyLanguageText}"`);
+    lesson.vocabulary = lesson.vocabulary.filter(item => item._id.toString() !== vocabularyItemId.toString());
+    const updatedLesson = await lesson.save();
+    console.log(`[deleteVocabularyItem] Successfully deleted vocabulary item. Remaining items: ${updatedLesson.vocabulary.length}`);
+    return updatedLesson;
 };
 
 const assignLessonToClass = async ({ lessonId, classId, vocabulary, startDate, endDate, ownerId }) => {

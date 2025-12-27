@@ -173,6 +173,7 @@ IMPORTANT Guidelines:
 - Generate vocabulary items that are relevant to the topic described in the prompt
 - Focus on practical, everyday vocabulary that learners can use in conversations
 - Include a mix of words, common phrases, and useful expressions
+- The words should include the correct article where applicable
 - All vocabulary should be appropriate for language learners
 - Provide accurate translations
 - NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
@@ -182,7 +183,7 @@ IMPORTANT Guidelines:
 
 Format your response in JSON format with the following structure:
 - words: Array of objects, each containing:
-  - studyLanguageText: the article and theword in ${studyLanguageText}
+  - studyLanguageText: the article and the word in ${studyLanguageText}
   - translationText: the translation in ${knownLanguageText}
 - phrases: Array of objects, each containing:
   - studyLanguageText: the phrase/sentence in ${studyLanguageText}
