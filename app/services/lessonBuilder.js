@@ -5,33 +5,50 @@ import { StructuredOutputParser } from "langchain/output_parsers";
 import jsonLlm from "./tutor/model.js";
 import synthesizeAndStoreAudio from "./audioService.js";
 
-// Helper function to generate vocabulary text only (no audio) - for preview
-const generateVocabTextOnlyFromPrompt = async (prompt, uploads, studyLanguage, knownLanguage) => {
-    const languageMapper = {
-        "de": "German",
-        "fr": "French",
-        "en": "English",
-        "us": "English",
-        "gb": "English",
-        "es": "Spanish",
-        "it": "Italian",
-        "pt": "Portuguese",
-    };
+// Constants
+const LANGUAGE_MAPPER = {
+    "de": "German",
+    "fr": "French",
+    "en": "English",
+    "us": "English",
+    "gb": "English",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+};
 
-    const studyLanguageText = languageMapper[studyLanguage] || studyLanguage;
-    const knownLanguageText = languageMapper[knownLanguage] || knownLanguage;
+const DEFAULT_VOCAB_ITEMS_COUNT = "5-10";
 
-    // Build context from uploads
-    let uploadContext = "";
-    if (uploads && uploads.length > 0) {
-        uploadContext = `\n\nThe user has uploaded ${uploads.length} file(s) for additional context:\n`;
-        uploads.forEach((upload, index) => {
-            uploadContext += `${index + 1}. ${upload.name} (${upload.type})\n`;
-        });
-        uploadContext += "\nConsider these materials when generating the vocabulary list.";
+// Helper function to map language code to readable name
+const getLanguageName = (languageCode) => {
+    return LANGUAGE_MAPPER[languageCode] || languageCode;
+};
+
+// Helper function to build upload context string
+const buildUploadContext = (uploads) => {
+    if (!uploads || uploads.length === 0) {
+        return "";
     }
 
-    const SYSTEM_TEMPLATE = `You are an expert language teacher creating a vocabulary lesson.
+    let context = `\n\nThe user has uploaded ${uploads.length} file(s) for additional context:\n`;
+    uploads.forEach((upload, index) => {
+        context += `${index + 1}. ${upload.name} (${upload.type})\n`;
+    });
+    context += "\nConsider these materials when generating the vocabulary list.";
+    return context;
+};
+
+// Helper function to create the system template
+const createSystemTemplate = (studyLanguageText, knownLanguageText, includeArticle = false) => {
+    const articleInstruction = includeArticle 
+        ? "- The words should include the correct article where applicable!"
+        : "";
+
+    const wordFormatInstruction = includeArticle
+        ? `  - studyLanguageText: the article and the word in ${studyLanguageText}`
+        : `  - studyLanguageText: the word in ${studyLanguageText}`;
+
+    return `You are an expert language teacher creating a vocabulary lesson.
     
 The user wants to learn ${studyLanguageText} and already knows ${knownLanguageText}.
 
@@ -46,22 +63,26 @@ IMPORTANT Guidelines:
 - Generate vocabulary items that are relevant to the topic described in the prompt
 - Focus on practical, everyday vocabulary that learners can use in conversations
 - Include a mix of words, common phrases, and useful expressions
+${articleInstruction}
 - All vocabulary should be appropriate for language learners
 - Provide accurate translations
 - NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
 - NEVER use placeholders like "...", "[name]", or similar in phrases
 - Phrases should be complete, real-life examples
-- If no indication is given on how long the list should be, generate around 15-25 vocabulary items
+- If no indication is given on how long the list should be, generate around ${DEFAULT_VOCAB_ITEMS_COUNT} vocabulary items
 
 Format your response in JSON format with the following structure:
 - words: Array of objects, each containing:
-  - studyLanguageText: the word in ${studyLanguageText}
+${wordFormatInstruction}
   - translationText: the translation in ${knownLanguageText}
 - phrases: Array of objects, each containing:
   - studyLanguageText: the phrase/sentence in ${studyLanguageText}
   - translationText: the translation in ${knownLanguageText}`;
+};
 
-    const parser = StructuredOutputParser.fromZodSchema(
+// Helper function to create vocabulary parser
+const createVocabularyParser = () => {
+    return StructuredOutputParser.fromZodSchema(
         z.object({
             words: z.array(z.object({
                 studyLanguageText: z.string(),
@@ -73,9 +94,15 @@ Format your response in JSON format with the following structure:
             })).optional(),
         })
     );
+};
+
+// Helper function to create and invoke the vocabulary generation chain
+const invokeVocabularyChain = async (prompt, uploadContext, studyLanguageText, knownLanguageText, includeArticle = false) => {
+    const systemTemplate = createSystemTemplate(studyLanguageText, knownLanguageText, includeArticle);
+    const parser = createVocabularyParser();
 
     const promptTemplate = ChatPromptTemplate.fromMessages([
-        ["system", SYSTEM_TEMPLATE],
+        ["system", systemTemplate],
     ]);
 
     const chain = RunnableSequence.from([
@@ -88,45 +115,69 @@ Format your response in JSON format with the following structure:
         parser,
     ]);
 
-    console.log("Generating vocabulary preview from prompt and uploads...");
     const start = new Date();
-
     const response = await chain.invoke({
         prompt: prompt || "Generate general vocabulary for beginners",
         uploadContext: uploadContext,
     });
-
     const end = new Date() - start;
     const seconds = Math.floor(end / 1000);
-    console.log(`Vocabulary preview generated in ${seconds} seconds`);
+
+    console.log(`Vocabulary generated in ${seconds} seconds`);
     console.log("Generated vocabulary items:", response.words?.length || 0, "words,", response.phrases?.length || 0, "phrases");
 
-    // Transform to simple format without audio
-    const vocabularyItems = [];
+    return response;
+};
 
-    // Process words
-    if (response.words) {
-        for (const word of response.words) {
-            vocabularyItems.push({
-                studyLanguageText: word.studyLanguageText,
-                translationText: word.translationText,
-                category: "mandatory",
-                itemType: "word",
-            });
-        }
+// Helper function to process vocabulary items (words or phrases)
+const processVocabularyItems = async (items, itemType, studyLanguage, knownLanguage, generateAudio = false) => {
+    if (!items || items.length === 0) {
+        return [];
     }
 
-    // Process phrases
-    if (response.phrases) {
-        for (const phrase of response.phrases) {
-            vocabularyItems.push({
-                studyLanguageText: phrase.studyLanguageText,
-                translationText: phrase.translationText,
-                category: "mandatory",
-                itemType: "sentence",
-            });
+    const processedItems = [];
+
+    for (const item of items) {
+        const vocabItem = {
+            studyLanguageText: item.studyLanguageText,
+            translationText: item.translationText,
+            category: "mandatory",
+            itemType: itemType,
+        };
+
+        if (generateAudio) {
+            try {
+                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, item.studyLanguageText);
+                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, item.translationText);
+                
+                vocabItem.studyLanguageAudio = studyAudio;
+                vocabItem.translationAudio = translationAudio;
+            } catch (error) {
+                console.error(`Failed to generate audio for ${itemType}: ${item.studyLanguageText}`, error);
+                // Item is added without audio
+            }
         }
+
+        processedItems.push(vocabItem);
     }
+
+    return processedItems;
+};
+
+// Helper function to generate vocabulary text only (no audio) - for preview
+const generateVocabTextOnlyFromPrompt = async (prompt, uploads, studyLanguage, knownLanguage) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+    const uploadContext = buildUploadContext(uploads);
+
+    // Generate vocabulary using the shared chain
+    const response = await invokeVocabularyChain(prompt, uploadContext, studyLanguageText, knownLanguageText, false);
+
+    // Process vocabulary items without audio
+    const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, false);
+    const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, false);
+    
+    const vocabularyItems = [...words, ...phrases];
 
     console.log(`Total vocabulary items created (text only): ${vocabularyItems.length}`);
     return vocabularyItems;
@@ -134,159 +185,18 @@ Format your response in JSON format with the following structure:
 
 // Helper function to generate vocabulary from prompt and uploads (with audio)
 const generateVocabListFromPromptAndUploads = async (prompt, uploads, studyLanguage, knownLanguage) => {
-    const languageMapper = {
-        "de": "German",
-        "fr": "French",
-        "en": "English",
-        "us": "English",
-        "gb": "English",
-        "es": "Spanish",
-        "it": "Italian",
-        "pt": "Portuguese",
-    };
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+    const uploadContext = buildUploadContext(uploads);
 
-    const studyLanguageText = languageMapper[studyLanguage] || studyLanguage;
-    const knownLanguageText = languageMapper[knownLanguage] || knownLanguage;
+    // Generate vocabulary using the shared chain (with article instruction)
+    const response = await invokeVocabularyChain(prompt, uploadContext, studyLanguageText, knownLanguageText, true);
 
-    // Build context from uploads
-    let uploadContext = "";
-    if (uploads && uploads.length > 0) {
-        uploadContext = `\n\nThe user has uploaded ${uploads.length} file(s) for additional context:\n`;
-        uploads.forEach((upload, index) => {
-            uploadContext += `${index + 1}. ${upload.name} (${upload.type})\n`;
-        });
-        uploadContext += "\nConsider these materials when generating the vocabulary list.";
-    }
-
-    const SYSTEM_TEMPLATE = `You are an expert language teacher creating a vocabulary lesson.
+    // Process vocabulary items with audio
+    const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, true);
+    const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, true);
     
-The user wants to learn ${studyLanguageText} and already knows ${knownLanguageText}.
-
-User's request/prompt:
-{prompt}
-{uploadContext}
-
-Your task is to generate a comprehensive vocabulary list based on the user's request. 
-Create practical, useful vocabulary that the learner can immediately apply in real-world situations.
-
-IMPORTANT Guidelines:
-- Generate vocabulary items that are relevant to the topic described in the prompt
-- Focus on practical, everyday vocabulary that learners can use in conversations
-- Include a mix of words, common phrases, and useful expressions
-- The words should include the correct article where applicable
-- All vocabulary should be appropriate for language learners
-- Provide accurate translations
-- NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
-- NEVER use placeholders like "...", "[name]", or similar in phrases
-- Phrases should be complete, real-life examples
-- If no indication is given on how long the list should be, generate around 15-25 vocabulary items
-
-Format your response in JSON format with the following structure:
-- words: Array of objects, each containing:
-  - studyLanguageText: the article and the word in ${studyLanguageText}
-  - translationText: the translation in ${knownLanguageText}
-- phrases: Array of objects, each containing:
-  - studyLanguageText: the phrase/sentence in ${studyLanguageText}
-  - translationText: the translation in ${knownLanguageText}`;
-
-    const parser = StructuredOutputParser.fromZodSchema(
-        z.object({
-            words: z.array(z.object({
-                studyLanguageText: z.string(),
-                translationText: z.string(),
-            })).optional(),
-            phrases: z.array(z.object({
-                studyLanguageText: z.string(),
-                translationText: z.string(),
-            })).optional(),
-        })
-    );
-
-    const promptTemplate = ChatPromptTemplate.fromMessages([
-        ["system", SYSTEM_TEMPLATE],
-    ]);
-
-    const chain = RunnableSequence.from([
-        {
-            prompt: (i) => i.prompt,
-            uploadContext: (i) => i.uploadContext,
-        },
-        promptTemplate,
-        jsonLlm,
-        parser,
-    ]);
-
-    console.log("Generating vocabulary from prompt and uploads...");
-    const start = new Date();
-
-    const response = await chain.invoke({
-        prompt: prompt || "Generate general vocabulary for beginners",
-        uploadContext: uploadContext,
-    });
-
-    const end = new Date() - start;
-    const seconds = Math.floor(end / 1000);
-    console.log(`Vocabulary generated in ${seconds} seconds`);
-    console.log("Generated vocabulary items:", response.words?.length || 0, "words,", response.phrases?.length || 0, "phrases");
-
-    // Transform to lesson vocabulary schema format and generate audio
-    const vocabularyItems = [];
-
-    // Process words
-    if (response.words) {
-        for (const word of response.words) {
-            try {
-                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, word.studyLanguageText);
-                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, word.translationText);
-                
-                vocabularyItems.push({
-                    studyLanguageText: word.studyLanguageText,
-                    studyLanguageAudio: studyAudio,
-                    translationText: word.translationText,
-                    translationAudio: translationAudio,
-                    category: "mandatory",
-                    itemType: "word",
-                });
-            } catch (error) {
-                console.error(`Failed to generate audio for word: ${word.studyLanguageText}`, error);
-                // Still add the item without audio
-                vocabularyItems.push({
-                    studyLanguageText: word.studyLanguageText,
-                    translationText: word.translationText,
-                    category: "mandatory",
-                    itemType: "word",
-                });
-            }
-        }
-    }
-
-    // Process phrases
-    if (response.phrases) {
-        for (const phrase of response.phrases) {
-            try {
-                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, phrase.studyLanguageText);
-                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, phrase.translationText);
-                
-                vocabularyItems.push({
-                    studyLanguageText: phrase.studyLanguageText,
-                    studyLanguageAudio: studyAudio,
-                    translationText: phrase.translationText,
-                    translationAudio: translationAudio,
-                    category: "mandatory",
-                    itemType: "sentence",
-                });
-            } catch (error) {
-                console.error(`Failed to generate audio for phrase: ${phrase.studyLanguageText}`, error);
-                // Still add the item without audio
-                vocabularyItems.push({
-                    studyLanguageText: phrase.studyLanguageText,
-                    translationText: phrase.translationText,
-                    category: "mandatory",
-                    itemType: "sentence",
-                });
-            }
-        }
-    }
+    const vocabularyItems = [...words, ...phrases];
 
     console.log(`Total vocabulary items created: ${vocabularyItems.length}`);
     return vocabularyItems;
@@ -300,38 +210,32 @@ const addAudioToVocabularyItems = async (vocabularyItems, studyLanguage, knownLa
     const itemsWithAudio = [];
 
     for (const item of vocabularyItems) {
-        try {
-            let studyAudio = null;
-            let translationAudio = null;
+        let studyAudio = null;
+        let translationAudio = null;
 
-            // Generate study language audio
-            if (item.studyLanguageText) {
-                try {
-                    studyAudio = await synthesizeAndStoreAudio(studyLanguage, item.studyLanguageText);
-                } catch (error) {
-                    console.error(`Failed to generate study language audio for: ${item.studyLanguageText}`, error);
-                }
+        // Generate study language audio
+        if (item.studyLanguageText) {
+            try {
+                studyAudio = await synthesizeAndStoreAudio(studyLanguage, item.studyLanguageText);
+            } catch (error) {
+                console.error(`Failed to generate study language audio for: ${item.studyLanguageText}`, error);
             }
-
-            // Generate translation audio
-            if (item.translationText) {
-                try {
-                    translationAudio = await synthesizeAndStoreAudio(knownLanguage, item.translationText);
-                } catch (error) {
-                    console.error(`Failed to generate translation audio for: ${item.translationText}`, error);
-                }
-            }
-
-            itemsWithAudio.push({
-                ...item,
-                studyLanguageAudio: studyAudio,
-                translationAudio: translationAudio,
-            });
-        } catch (error) {
-            console.error(`Failed to process item:`, error);
-            // Still add the item without audio
-            itemsWithAudio.push(item);
         }
+
+        // Generate translation audio
+        if (item.translationText) {
+            try {
+                translationAudio = await synthesizeAndStoreAudio(knownLanguage, item.translationText);
+            } catch (error) {
+                console.error(`Failed to generate translation audio for: ${item.translationText}`, error);
+            }
+        }
+
+        itemsWithAudio.push({
+            ...item,
+            studyLanguageAudio: studyAudio,
+            translationAudio: translationAudio,
+        });
     }
 
     const end = new Date() - start;
