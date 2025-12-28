@@ -75,9 +75,11 @@ Format your response in JSON format with the following structure:
 - words: Array of objects, each containing:
 ${wordFormatInstruction}
   - translationText: the translation in ${knownLanguageText}
+  - wordClass: the part of speech ("verb", "noun", "adjective", "adverb", or "other")
 - phrases: Array of objects, each containing:
   - studyLanguageText: the phrase/sentence in ${studyLanguageText}
-  - translationText: the translation in ${knownLanguageText}`;
+  - translationText: the translation in ${knownLanguageText}
+  - wordClass: optionally "verb" if the phrase is primarily demonstrating a verb usage`;
 };
 
 // Helper function to create vocabulary parser
@@ -87,10 +89,12 @@ const createVocabularyParser = () => {
             words: z.array(z.object({
                 studyLanguageText: z.string(),
                 translationText: z.string(),
+                wordClass: z.enum(["verb", "noun", "adjective", "adverb", "other"]).optional(),
             })).optional(),
             phrases: z.array(z.object({
                 studyLanguageText: z.string(),
                 translationText: z.string(),
+                wordClass: z.enum(["verb", "noun", "adjective", "adverb", "other"]).optional(),
             })).optional(),
         })
     );
@@ -143,6 +147,7 @@ const processVocabularyItems = async (items, itemType, studyLanguage, knownLangu
             translationText: item.translationText,
             category: "mandatory",
             itemType: itemType,
+            wordClass: item.wordClass || "other",
         };
 
         if (generateAudio) {
