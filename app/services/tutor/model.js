@@ -6,7 +6,7 @@ const llm = new ChatOpenAI({
     // model: "gpt-4o"
     // model: "o3-mini",
     openAIApiKey: process.env.OPEN_AI_KEY,
-    verbose: true,
+    verbose: false,
 
     });
 

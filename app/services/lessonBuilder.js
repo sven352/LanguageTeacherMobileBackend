@@ -249,8 +249,91 @@ const addAudioToVocabularyItems = async (vocabularyItems, studyLanguage, knownLa
     return itemsWithAudio;
 };
 
+// Helper function to generate verb conjugations
+const generateVerbConjugations = async (verbs, tense, studyLanguage, knownLanguage) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    const conjugationPromises = verbs.map(async (verb) => {
+        const parser = StructuredOutputParser.fromZodSchema(
+            z.object({
+                conjugations: z.array(z.object({
+                    form: z.string().describe("The conjugation form (e.g., 'ich', 'du', 'er/sie/es', '1st person singular', etc.)"),
+                    conjugatedText: z.string().describe(`The conjugated verb in ${studyLanguageText}`),
+                    translation: z.string().describe(`The translation in ${knownLanguageText}`),
+                })),
+            })
+        );
+
+        const promptTemplate = ChatPromptTemplate.fromMessages([
+            ["system", `You are an expert ${studyLanguageText} language teacher specializing in verb conjugations.
+
+The user wants to learn the conjugation of the verb "${verb.text}" (${verb.translation}) in the tense: ${tense}.
+
+Generate all the conjugation forms for this verb in ${tense}.
+
+IMPORTANT Guidelines:
+- Include all relevant person/number forms (I, you, he/she/it, we, you plural, they)
+- Provide accurate conjugations for the specified tense
+- Include the pronoun or subject form with each conjugation
+- Provide accurate ${knownLanguageText} translations for each form
+- The conjugatedText should include both the pronoun and the conjugated verb
+- Use standard grammatical terminology appropriate for the language
+
+Format your response in JSON with this structure:
+- conjugations: Array of objects, each containing:
+  - form: The grammatical person/number (e.g., "1st person singular", "2nd person plural")
+  - conjugatedText: The full conjugated form with pronoun in ${studyLanguageText}
+  - translation: The translation in ${knownLanguageText}`],
+        ]);
+
+        const chain = RunnableSequence.from([
+            promptTemplate,
+            jsonLlm,
+            parser,
+        ]);
+
+        const response = await chain.invoke({});
+        
+        // Generate audio for each conjugation
+        const conjugationsWithAudio = [];
+        for (const conj of response.conjugations) {
+            try {
+                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, conj.conjugatedText);
+                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, conj.translation);
+                
+                conjugationsWithAudio.push({
+                    studyLanguageText: conj.conjugatedText,
+                    translationText: conj.translation,
+                    studyLanguageAudio: studyAudio,
+                    translationAudio: translationAudio,
+                });
+            } catch (error) {
+                console.error(`Failed to generate audio for conjugation: ${conj.conjugatedText}`, error);
+                // Add without audio
+                conjugationsWithAudio.push({
+                    studyLanguageText: conj.conjugatedText,
+                    translationText: conj.translation,
+                });
+            }
+        }
+
+        return {
+            baseVerbId: verb.id,
+            baseVerb: verb.text,
+            tense: tense,
+            forms: conjugationsWithAudio,
+        };
+    });
+
+    const results = await Promise.all(conjugationPromises);
+    console.log(`Generated conjugations for ${results.length} verbs`);
+    return results;
+};
+
 export default {
     generateVocabTextOnlyFromPrompt,
     generateVocabListFromPromptAndUploads,
     addAudioToVocabularyItems,
+    generateVerbConjugations,
 };

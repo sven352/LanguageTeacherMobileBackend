@@ -1406,6 +1406,30 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("generateConjugations", async (data) => {
+    try {
+      const { verbs, tense, studyLanguage, knownLanguage } = data;
+      
+      console.log("generateConjugations:", { verbs: verbs?.length, tense, studyLanguage, knownLanguage });
+      
+      const conjugations = await lessonBuilder.generateVerbConjugations(
+        verbs,
+        tense,
+        studyLanguage,
+        knownLanguage
+      );
+      
+      console.log("=== Generated Conjugations ===");
+      console.log(JSON.stringify(conjugations, null, 2));
+      console.log("=== End Conjugations ===");
+      
+      socket.emit("conjugationsGenerated", { conjugations });
+    } catch (error) {
+      console.error("Error generating conjugations:", error);
+      socket.emit("generateConjugationsError", { message: error.message || "Failed to generate conjugations" });
+    }
+  });
+
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
