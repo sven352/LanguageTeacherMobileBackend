@@ -1331,6 +1331,31 @@ const chatSocketHandler = (socket) => {
     }
   })
 
+  socket.on("removeStudentFromClass", async (data) => {
+    try {
+      const { classId, studentId } = data;
+      const teacherId = socket.decoded._id;
+      console.log("removeStudentFromClass:", { classId, studentId, teacherId });
+      
+      const result = await databaseService.removeStudentFromClass(classId, studentId, teacherId);
+      
+      // Fetch updated student list
+      const students = await databaseService.getStudents(classId);
+      
+      socket.emit("studentRemovedFromClass", { 
+        success: true, 
+        classId, 
+        studentId,
+        students 
+      });
+    } catch (error) {
+      console.error("Error removing student from class:", error);
+      socket.emit("removeStudentFromClassError", { 
+        message: error.message || "Failed to remove student from class" 
+      });
+    }
+  })
+
   socket.on("addCorpusToClass", async (data) => {
     try {
       const { classId, corpusIds } = data;
