@@ -40,7 +40,7 @@ const settings = {
 
         },
         "FRONTEND_URL": "https://www.lingolabs.io/",
-        "BACKEND_URL": "https://SERVER_IP_ADDRESS/",  //TODO check if this is correct
+        "BACKEND_URL": "https://www.lingolabs.io/api/"
     }
 };
 
