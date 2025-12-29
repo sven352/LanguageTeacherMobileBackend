@@ -273,7 +273,8 @@ The user wants to learn the conjugation of the verb "${verb.text}" (${verb.trans
 Generate all the conjugation forms for this verb in ${tense}.
 
 IMPORTANT Guidelines:
-- Include all relevant person/number forms (I, you, he/she/it, we, you plural, they)
+- Include all relevant person/number forms (I, you, he, she, it, we, you plural, they)
+- Write out the different forms of the third person as separate items. Example: he speaks, she speaks, it speaks.NEVER write he/she/it speaks!!!
 - Provide accurate conjugations for the specified tense
 - Include the pronoun or subject form with each conjugation
 - Provide accurate ${knownLanguageText} translations for each form
@@ -295,34 +296,17 @@ Format your response in JSON with this structure:
 
         const response = await chain.invoke({});
         
-        // Generate audio for each conjugation
-        const conjugationsWithAudio = [];
-        for (const conj of response.conjugations) {
-            try {
-                const studyAudio = await synthesizeAndStoreAudio(studyLanguage, conj.conjugatedText);
-                const translationAudio = await synthesizeAndStoreAudio(knownLanguage, conj.translation);
-                
-                conjugationsWithAudio.push({
-                    studyLanguageText: conj.conjugatedText,
-                    translationText: conj.translation,
-                    studyLanguageAudio: studyAudio,
-                    translationAudio: translationAudio,
-                });
-            } catch (error) {
-                console.error(`Failed to generate audio for conjugation: ${conj.conjugatedText}`, error);
-                // Add without audio
-                conjugationsWithAudio.push({
-                    studyLanguageText: conj.conjugatedText,
-                    translationText: conj.translation,
-                });
-            }
-        }
+        // Map conjugations to required format
+        const conjugations = response.conjugations.map(conj => ({
+            studyLanguageText: conj.conjugatedText,
+            translationText: conj.translation,
+        }));
 
         return {
             baseVerbId: verb.id,
             baseVerb: verb.text,
             tense: tense,
-            forms: conjugationsWithAudio,
+            forms: conjugations,
         };
     });
 
