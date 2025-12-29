@@ -13,6 +13,9 @@ import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
 import Lesson from "../models/lessons/Lessons.js";
 import Assignment from "../models/assignments/assignments.js";
+import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
+import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgress.js";
+import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import lessonBuilder from "./lessonBuilder.js";
 import { get } from "http";
 
@@ -1316,6 +1319,34 @@ const loadAssignment = async (assignmentId) => {
     return await Assignment.findById(assignmentId).lean();
 };
 
+const deleteAssignment = async (assignmentId, userId) => {
+  console.log(`[deleteAssignment] Attempting to delete assignment with ID: ${assignmentId} by user: ${userId}`);
+    // Find the assignment first to verify ownership
+    const assignment = await Assignment.findById(assignmentId);
+    if (!assignment) {
+        throw new Error("Assignment not found");
+    }
+    
+    // Verify that the user is the owner of the assignment
+    if (assignment.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only delete assignments you created");
+    }
+    
+    // Delete the assignment
+    await Assignment.findByIdAndDelete(assignmentId);
+
+    // Delete associated user data
+    // from studentassignmentprogress
+    await StudentAssignmentProgress.deleteMany({ assignmentId: assignmentId });
+    // from readingExerciseProgress
+    await ReadingExerciseProgress.deleteMany({ assignmentId: assignmentId });
+    // from vocabulary_usage_logs
+    await VocabularyUsageLog.deleteMany({ assignmentId: assignmentId });
+    
+    console.log(`[deleteAssignment] Successfully deleted assignment: ${assignmentId}`);
+    return { success: true, assignmentId, classId: assignment.classId };
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1366,6 +1397,7 @@ export default {
     loadAssignments,
     loadAssignmentsList,
     loadAssignment,
+    deleteAssignment,
 };
 
 

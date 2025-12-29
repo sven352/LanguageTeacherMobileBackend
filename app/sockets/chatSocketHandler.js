@@ -1606,6 +1606,21 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("deleteAssignment", async (data) => {
+    try {
+      const { assignmentId } = data;
+      const userId = socket.decoded._id;
+      console.log("deleteAssignment:", assignmentId, "userId:", userId);
+      
+      const result = await databaseService.deleteAssignment(assignmentId, userId);
+      
+      socket.emit("assignmentDeleted", { assignmentId, classId: result.classId });
+    } catch (error) {
+      console.error("Error deleting assignment:", error);
+      socket.emit("deleteAssignmentError", { message: error.message || "Failed to delete assignment" });
+    }
+  });
+
   socket.on("loadAssignments", async (data) => {
     try {
       const { classId, appMode } = data;
