@@ -251,6 +251,68 @@ const addAudioToVocabularyItems = async (vocabularyItems, studyLanguage, knownLa
 };
 
 // Helper function to generate verb conjugations
+const generateExampleSentences = async (vocabItems, prompt, studyLanguage, knownLanguage) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    const examplePromises = vocabItems.map(async (vocabItem) => {
+        const parser = StructuredOutputParser.fromZodSchema(
+            z.object({
+                sentences: z.array(z.object({
+                    studyLanguageText: z.string().describe(`The example sentence in ${studyLanguageText}`),
+                    translationText: z.string().describe(`The translation in ${knownLanguageText}`),
+                })),
+            })
+        );
+
+        const userPromptSection = prompt 
+            ? `\n\nUser's specific instructions: ${prompt}` 
+            : "";
+
+        const promptTemplate = ChatPromptTemplate.fromMessages([
+            ["system", `You are an expert ${studyLanguageText} language teacher creating example sentences.
+
+The vocabulary word/phrase to use: "${vocabItem.text}" (${vocabItem.translation})
+${userPromptSection}
+
+Generate 2-3 practical example sentences that demonstrate the usage of "${vocabItem.text}" in real-life contexts.
+
+IMPORTANT Guidelines:
+- Create natural, realistic sentences that a learner might encounter or use
+- Each sentence should clearly demonstrate the meaning and usage of "${vocabItem.text}"
+- Keep sentences at an appropriate difficulty level for language learners
+- Ensure proper grammar and natural phrasing
+- Provide accurate ${knownLanguageText} translations
+- Make the sentences diverse (different contexts, situations, or structures)
+- NEVER use placeholders like "...", "[name]", or similar
+- The sentences should be complete and ready to use
+
+Format your response in JSON with this structure:
+- sentences: Array of objects, each containing:
+  - studyLanguageText: The complete example sentence in ${studyLanguageText}
+  - translationText: The translation in ${knownLanguageText}`],
+        ]);
+
+        const chain = RunnableSequence.from([
+            promptTemplate,
+            jsonLlm,
+            parser,
+        ]);
+
+        const response = await chain.invoke({});
+        
+        return {
+            vocabItemId: vocabItem.id,
+            vocabItem: vocabItem.text,
+            sentences: response.sentences,
+        };
+    });
+
+    const results = await Promise.all(examplePromises);
+    console.log(`Generated example sentences for ${results.length} vocabulary items`);
+    return results;
+};
+
 const generateVerbConjugations = async (verbs, tense, studyLanguage, knownLanguage) => {
     const studyLanguageText = getLanguageName(studyLanguage);
     const knownLanguageText = getLanguageName(knownLanguage);
@@ -322,4 +384,5 @@ export default {
     generateVocabListFromPromptAndUploads,
     addAudioToVocabularyItems,
     generateVerbConjugations,
+    generateExampleSentences,
 };

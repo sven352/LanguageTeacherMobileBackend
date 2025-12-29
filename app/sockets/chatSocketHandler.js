@@ -1430,6 +1430,30 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("generateExampleSentences", async (data) => {
+    try {
+      const { vocabItems, prompt, studyLanguage, knownLanguage } = data;
+      
+      console.log("generateExampleSentences:", { vocabItems: vocabItems?.length, prompt, studyLanguage, knownLanguage });
+      
+      const examples = await lessonBuilder.generateExampleSentences(
+        vocabItems,
+        prompt,
+        studyLanguage,
+        knownLanguage
+      );
+      
+      console.log("=== Generated Example Sentences ===");
+      console.log(JSON.stringify(examples, null, 2));
+      console.log("=== End Example Sentences ===");
+      
+      socket.emit("exampleSentencesGenerated", { examples });
+    } catch (error) {
+      console.error("Error generating example sentences:", error);
+      socket.emit("generateExampleSentencesError", { message: error.message || "Failed to generate example sentences" });
+    }
+  });
+
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
