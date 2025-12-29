@@ -13,6 +13,10 @@ import synthesizeAndStoreAudio from "./audioService.js";
 import Classes from "../models/classRoomManagement/Classes.js";
 import Lesson from "../models/lessons/Lessons.js";
 import Assignment from "../models/assignments/assignments.js";
+import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
+import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgress.js";
+import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
+import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import lessonBuilder from "./lessonBuilder.js";
 import { get } from "http";
 
@@ -1316,6 +1320,73 @@ const loadAssignment = async (assignmentId) => {
     return await Assignment.findById(assignmentId).lean();
 };
 
+const deleteAssignment = async (assignmentId, userId) => {
+  console.log(`[deleteAssignment] Attempting to delete assignment with ID: ${assignmentId} by user: ${userId}`);
+    // Find the assignment first to verify ownership
+    const assignment = await Assignment.findById(assignmentId);
+    if (!assignment) {
+        throw new Error("Assignment not found");
+    }
+    
+    // Verify that the user is the owner of the assignment
+    if (assignment.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only delete assignments you created");
+    }
+    
+    // Delete the assignment
+    await Assignment.findByIdAndDelete(assignmentId);
+
+    // Delete associated user data
+    // from studentassignmentprogress
+    await StudentAssignmentProgress.deleteMany({ assignmentId: assignmentId });
+    // from readingExerciseProgress
+    await ReadingExerciseProgress.deleteMany({ assignmentId: assignmentId });
+    // from vocabulary_usage_logs
+    await VocabularyUsageLog.deleteMany({ assignmentId: assignmentId });
+    // from exerciseResults
+    await ExerciseResult.deleteMany({ assignmentId: assignmentId });
+    
+    console.log(`[deleteAssignment] Successfully deleted assignment: ${assignmentId}`);
+    return { success: true, assignmentId, classId: assignment.classId };
+};
+
+const removeStudentFromClass = async (classId, studentId, teacherId) => {
+    console.log(`[removeStudentFromClass] Attempting to remove student ${studentId} from class ${classId} by teacher ${teacherId}`);
+    
+    // Find the class
+    const classDetails = await Classes.findById(classId);
+    if (!classDetails) {
+        throw new Error("Class not found");
+    }
+    
+    // Verify that the teacher is authorized (is the owner or is in teacherIds)
+    const isAuthorized = classDetails.createdBy.toString() === teacherId.toString() || 
+                         classDetails.teacherIds.some(id => id.toString() === teacherId.toString());
+    
+    if (!isAuthorized) {
+        throw new Error("Unauthorized: Only class teachers can remove students");
+    }
+    
+    // Check if student is in the class
+    if (!classDetails.studentIds.some(id => id.toString() === studentId.toString())) {
+        throw new Error("Student not found in this class");
+    }
+    
+    // Remove the student from the class
+    classDetails.studentIds = classDetails.studentIds.filter(id => id.toString() !== studentId.toString());
+    await classDetails.save();
+
+    // remove any associated data for the student in this class
+    await StudentAssignmentProgress.deleteMany({ classId: classId, studentId: studentId });
+    await VocabularyUsageLog.deleteMany({ classId: classId, studentId: studentId });
+    await ReadingExerciseProgress.deleteMany({ classId: classId, studentId: studentId });
+    await ExerciseResult.deleteMany({ classId: classId, studentId: studentId });
+
+    
+    console.log(`[removeStudentFromClass] Successfully removed student ${studentId} from class ${classId}`);
+    return { success: true, classId, studentId };
+};
+
 export default {  
     getGrammarTopics, 
     getGrammarTopicById,
@@ -1351,6 +1422,7 @@ export default {
     getStudents,
     addCorpusToClass,
     loadClass,
+    removeStudentFromClass,
     // Lesson management
     createLesson,
     loadLessons,
@@ -1366,6 +1438,7 @@ export default {
     loadAssignments,
     loadAssignmentsList,
     loadAssignment,
+    deleteAssignment,
 };
 
 
