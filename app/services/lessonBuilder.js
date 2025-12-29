@@ -17,7 +17,7 @@ const LANGUAGE_MAPPER = {
     "pt": "Portuguese",
 };
 
-const DEFAULT_VOCAB_ITEMS_COUNT = "5-10";
+const DEFAULT_VOCAB_ITEMS_COUNT = "3";
 
 // Helper function to map language code to readable name
 const getLanguageName = (languageCode) => {
@@ -180,9 +180,10 @@ const generateVocabTextOnlyFromPrompt = async (prompt, uploads, studyLanguage, k
 
     // Process vocabulary items without audio
     const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, false);
-    const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, false);
+    // const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, false);
     
-    const vocabularyItems = [...words, ...phrases];
+    // const vocabularyItems = [...words, ...phrases];
+    const vocabularyItems = words;
 
     console.log(`Total vocabulary items created (text only): ${vocabularyItems.length}`);
     return vocabularyItems;
@@ -274,6 +275,7 @@ Generate all the conjugation forms for this verb in ${tense}.
 
 IMPORTANT Guidelines:
 - Include all relevant person/number forms (I, you, he, she, it, we, you plural, they)
+- NEVER write he/she/it speaks!!!
 - Write out the different forms of the third person as separate items. Example: he speaks, she speaks, it speaks.NEVER write he/she/it speaks!!!
 - Provide accurate conjugations for the specified tense
 - Include the pronoun or subject form with each conjugation
