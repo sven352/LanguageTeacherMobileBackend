@@ -28,6 +28,7 @@ import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
 import databaseService from '../services/databaseService.js'; // default export
+import lessonBuilder from '../services/lessonBuilder.js';
 import { ObjectId } from "mongodb";
 import vocabularyGeneration from "../services/tutor/nodes/vocabularyGeneration.js";
 import topicUpload from "../services/tutor/nodes/topicUpload.js";
@@ -1385,6 +1386,50 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("generateLessonPreview", async (data) => {
+    try {
+      const { studyLanguage, knownLanguage, prompt, uploads } = data;
+      
+      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      
+      const provisionalVocab = await lessonBuilder.generateVocabTextOnlyFromPrompt(
+        prompt,
+        uploads || [],
+        studyLanguage,
+        knownLanguage
+      );
+      
+      socket.emit("lessonPreviewGenerated", { vocabulary: provisionalVocab });
+    } catch (error) {
+      console.error("Error generating lesson preview:", error);
+      socket.emit("generateLessonPreviewError", { message: error.message || "Failed to generate preview" });
+    }
+  });
+
+  socket.on("generateConjugations", async (data) => {
+    try {
+      const { verbs, tense, studyLanguage, knownLanguage } = data;
+      
+      console.log("generateConjugations:", { verbs: verbs?.length, tense, studyLanguage, knownLanguage });
+      
+      const conjugations = await lessonBuilder.generateVerbConjugations(
+        verbs,
+        tense,
+        studyLanguage,
+        knownLanguage
+      );
+      
+      console.log("=== Generated Conjugations ===");
+      console.log(JSON.stringify(conjugations, null, 2));
+      console.log("=== End Conjugations ===");
+      
+      socket.emit("conjugationsGenerated", { conjugations });
+    } catch (error) {
+      console.error("Error generating conjugations:", error);
+      socket.emit("generateConjugationsError", { message: error.message || "Failed to generate conjugations" });
+    }
+  });
+
   // Lightweight version for assignment dropdowns
   socket.on("loadLessonsLight", async (data) => {
     try {
@@ -1401,9 +1446,9 @@ const chatSocketHandler = (socket) => {
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
-      const { title, studyLanguage, knownLanguage, prompt, uploads } = data;
+      const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
       
-      console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
       
       const newLesson = await databaseService.createLesson({
         title,
@@ -1412,6 +1457,7 @@ const chatSocketHandler = (socket) => {
         ownerId: userId,
         prompt,
         uploads: uploads || [],
+        vocabulary: vocabulary || null, // Pass vocabulary if provided
       });
       
       socket.emit("lessonAdded", { lessonData: newLesson });
@@ -1531,7 +1577,7 @@ const chatSocketHandler = (socket) => {
       
       const updatedLesson = await databaseService.deleteVocabularyItem(lessonId, vocabularyItemId);
       
-      socket.emit("vocabularyItemDeleted", { lesson: updatedLesson });
+      socket.emit("vocabularyItemDeleted", { lessonId, vocabularyItemId });
     } catch (error) {
       console.error("Error deleting vocabulary item:", error);
       socket.emit("deleteVocabularyItemError", { message: error.message || "Failed to delete vocabulary item" });
