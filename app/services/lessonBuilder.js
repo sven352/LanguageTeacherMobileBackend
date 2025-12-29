@@ -371,6 +371,7 @@ Format your response in JSON with this structure:
         const conjugations = response.conjugations.map(conj => ({
             studyLanguageText: conj.conjugatedText,
             translationText: conj.translation,
+            wordClass: "conjugated",
         }));
 
         return {
