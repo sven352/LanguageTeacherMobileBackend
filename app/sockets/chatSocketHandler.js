@@ -1385,6 +1385,19 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  // Lightweight version for assignment dropdowns
+  socket.on("loadLessonsLight", async (data) => {
+    try {
+      const userId = socket.decoded._id;
+      console.log("loadLessonsLight for userId:", userId);
+      const lessons = await databaseService.loadLessonsLight(userId);
+      socket.emit("lessonsLoadedLight", { lessons });
+    } catch (error) {
+      console.error("Error loading lessons:", error);
+      socket.emit("error", { message: "Failed to load lessons." });
+    }
+  });
+
   socket.on("addLesson", async (data) => {
     try {
       const userId = socket.decoded._id;
@@ -1423,6 +1436,25 @@ const chatSocketHandler = (socket) => {
     } catch (error) {
       console.error("Error loading lesson:", error);
       socket.emit("loadLessonError", { message: "Failed to load lesson" });
+    }
+  });
+
+  // Lightweight version for assignment vocabulary display
+  socket.on("loadLessonVocabularyLight", async (data) => {
+    try {
+      const { lessonId } = data;
+      console.log("loadLessonVocabularyLight:", lessonId);
+      const lesson = await databaseService.loadLessonVocabularyLight(lessonId);
+      
+      if (!lesson) {
+        socket.emit("loadLessonVocabularyLightError", { message: "Lesson not found" });
+        return;
+      }
+      
+      socket.emit("lessonVocabularyLoadedLight", { lesson });
+    } catch (error) {
+      console.error("Error loading lesson vocabulary:", error);
+      socket.emit("loadLessonVocabularyLightError", { message: "Failed to load lesson vocabulary" });
     }
   });
 

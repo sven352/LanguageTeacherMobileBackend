@@ -1106,8 +1106,22 @@ const loadLessons = async (userId) => {
     return await Lesson.find({ ownerId: userId }).sort({ createdAt: -1 });
 };
 
+// Lightweight version for dropdowns - only returns essential fields
+const loadLessonsLight = async (userId) => {
+    return await Lesson.find({ ownerId: userId })
+        .select('_id title studyLanguage knownLanguage')
+        .sort({ createdAt: -1 });
+};
+
 const loadLesson = async (lessonId) => {
     return await Lesson.findById(lessonId);
+};
+
+// Lightweight version for assignment vocabulary - excludes audio files
+const loadLessonVocabularyLight = async (lessonId) => {
+    const lesson = await Lesson.findById(lessonId)
+        .select('_id title studyLanguage knownLanguage vocabulary._id vocabulary.studyLanguageText vocabulary.translationText vocabulary.category');
+    return lesson;
 };
 
 const updateLesson = async (lessonId, updates) => {
@@ -1313,7 +1327,9 @@ export default {
     // Lesson management
     createLesson,
     loadLessons,
+    loadLessonsLight,
     loadLesson,
+    loadLessonVocabularyLight,
     updateLesson,
     deleteLesson,
     addVocabularyToLesson,
