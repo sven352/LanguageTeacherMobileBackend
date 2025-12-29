@@ -1320,6 +1320,34 @@ const loadAssignment = async (assignmentId) => {
     return await Assignment.findById(assignmentId).lean();
 };
 
+const updateAssignmentStatus = async (assignmentId, status, userId) => {
+  console.log(`[updateAssignmentStatus] Attempting to update assignment ${assignmentId} to status: ${status} by user: ${userId}`);
+  
+  // Validate status
+  const validStatuses = ["active", "completed", "archived"];
+  if (!validStatuses.includes(status)) {
+    throw new Error("Invalid status. Must be one of: active, completed, archived");
+  }
+  
+  // Find the assignment first to verify ownership
+  const assignment = await Assignment.findById(assignmentId);
+  if (!assignment) {
+    throw new Error("Assignment not found");
+  }
+  
+  // Verify that the user is the owner of the assignment
+  if (assignment.ownerId.toString() !== userId.toString()) {
+    throw new Error("Unauthorized: You can only update assignments you created");
+  }
+  
+  // Update the status
+  assignment.status = status;
+  await assignment.save();
+  
+  console.log(`[updateAssignmentStatus] Successfully updated assignment ${assignmentId} to status: ${status}`);
+  return { success: true, assignmentId, status, classId: assignment.classId };
+};
+
 const deleteAssignment = async (assignmentId, userId) => {
   console.log(`[deleteAssignment] Attempting to delete assignment with ID: ${assignmentId} by user: ${userId}`);
     // Find the assignment first to verify ownership
@@ -1438,6 +1466,7 @@ export default {
     loadAssignments,
     loadAssignmentsList,
     loadAssignment,
+    updateAssignmentStatus,
     deleteAssignment,
 };
 

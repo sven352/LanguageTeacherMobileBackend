@@ -1656,6 +1656,21 @@ const chatSocketHandler = (socket) => {
     }
   });
 
+  socket.on("updateAssignmentStatus", async (data) => {
+    try {
+      const { assignmentId, status } = data;
+      const userId = socket.decoded._id;
+      console.log("updateAssignmentStatus:", assignmentId, "status:", status, "userId:", userId);
+      
+      const result = await databaseService.updateAssignmentStatus(assignmentId, status, userId);
+      
+      socket.emit("assignmentStatusUpdated", { assignmentId, status, classId: result.classId });
+    } catch (error) {
+      console.error("Error updating assignment status:", error);
+      socket.emit("updateAssignmentStatusError", { message: error.message || "Failed to update assignment status" });
+    }
+  });
+
   socket.on("deleteAssignment", async (data) => {
     try {
       const { assignmentId } = data;
