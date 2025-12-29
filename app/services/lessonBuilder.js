@@ -17,7 +17,7 @@ const LANGUAGE_MAPPER = {
     "pt": "Portuguese",
 };
 
-const DEFAULT_VOCAB_ITEMS_COUNT = "5-10";
+const DEFAULT_VOCAB_ITEMS_COUNT = "10";
 
 // Helper function to map language code to readable name
 const getLanguageName = (languageCode) => {
@@ -39,7 +39,7 @@ const buildUploadContext = (uploads) => {
 };
 
 // Helper function to create the system template
-const createSystemTemplate = (studyLanguageText, knownLanguageText, includeArticle = false) => {
+const createSystemTemplate = (studyLanguageText, knownLanguageText, includeArticle = false, vocabularyCount = null) => {
     const articleInstruction = includeArticle 
         ? "- The words should include the correct article where applicable!"
         : "";
@@ -47,6 +47,10 @@ const createSystemTemplate = (studyLanguageText, knownLanguageText, includeArtic
     const wordFormatInstruction = includeArticle
         ? `  - studyLanguageText: the article and the word in ${studyLanguageText}`
         : `  - studyLanguageText: the word in ${studyLanguageText}`;
+
+    const countInstruction = vocabularyCount
+        ? `Generate approximately ${vocabularyCount} vocabulary items in total.`
+        : `If no indication is given on how long the list should be, generate around ${DEFAULT_VOCAB_ITEMS_COUNT} vocabulary items`;
 
     return `You are an expert language teacher creating a vocabulary lesson.
     
@@ -69,7 +73,7 @@ ${articleInstruction}
 - NEVER include grammar terminology (like "sujet", "verbe", "objet") as vocabulary words
 - NEVER use placeholders like "...", "[name]", or similar in phrases
 - Phrases should be complete, real-life examples
-- If no indication is given on how long the list should be, generate around ${DEFAULT_VOCAB_ITEMS_COUNT} vocabulary items
+- ${countInstruction}
 
 Format your response in JSON format with the following structure:
 - words: Array of objects, each containing:
@@ -101,8 +105,8 @@ const createVocabularyParser = () => {
 };
 
 // Helper function to create and invoke the vocabulary generation chain
-const invokeVocabularyChain = async (prompt, uploadContext, studyLanguageText, knownLanguageText, includeArticle = false) => {
-    const systemTemplate = createSystemTemplate(studyLanguageText, knownLanguageText, includeArticle);
+const invokeVocabularyChain = async (prompt, uploadContext, studyLanguageText, knownLanguageText, includeArticle = false, vocabularyCount = null) => {
+    const systemTemplate = createSystemTemplate(studyLanguageText, knownLanguageText, includeArticle, vocabularyCount);
     const parser = createVocabularyParser();
 
     const promptTemplate = ChatPromptTemplate.fromMessages([
@@ -170,19 +174,20 @@ const processVocabularyItems = async (items, itemType, studyLanguage, knownLangu
 };
 
 // Helper function to generate vocabulary text only (no audio) - for preview
-const generateVocabTextOnlyFromPrompt = async (prompt, uploads, studyLanguage, knownLanguage) => {
+const generateVocabTextOnlyFromPrompt = async (prompt, uploads, studyLanguage, knownLanguage, vocabularyCount = null) => {
     const studyLanguageText = getLanguageName(studyLanguage);
     const knownLanguageText = getLanguageName(knownLanguage);
     const uploadContext = buildUploadContext(uploads);
 
     // Generate vocabulary using the shared chain
-    const response = await invokeVocabularyChain(prompt, uploadContext, studyLanguageText, knownLanguageText, false);
+    const response = await invokeVocabularyChain(prompt, uploadContext, studyLanguageText, knownLanguageText, false, vocabularyCount);
 
     // Process vocabulary items without audio
     const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, false);
-    const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, false);
+    // const phrases = await processVocabularyItems(response.phrases, "sentence", studyLanguage, knownLanguage, false);
     
-    const vocabularyItems = [...words, ...phrases];
+    // const vocabularyItems = [...words, ...phrases];
+    const vocabularyItems = words;
 
     console.log(`Total vocabulary items created (text only): ${vocabularyItems.length}`);
     return vocabularyItems;
@@ -250,6 +255,71 @@ const addAudioToVocabularyItems = async (vocabularyItems, studyLanguage, knownLa
 };
 
 // Helper function to generate verb conjugations
+const generateExampleSentences = async (vocabItems, prompt, studyLanguage, knownLanguage) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    const examplePromises = vocabItems.map(async (vocabItem) => {
+        const sentenceCount = vocabItem.count || 1; // Get the count, default to 1
+        
+        const parser = StructuredOutputParser.fromZodSchema(
+            z.object({
+                sentences: z.array(z.object({
+                    studyLanguageText: z.string().describe(`The example sentence in ${studyLanguageText}`),
+                    translationText: z.string().describe(`The translation in ${knownLanguageText}`),
+                })),
+            })
+        );
+
+        const userPromptSection = prompt 
+            ? `\n\nUser's specific instructions: ${prompt}` 
+            : "";
+
+        const promptTemplate = ChatPromptTemplate.fromMessages([
+            ["system", `You are an expert ${studyLanguageText} language teacher creating example sentences.
+
+The vocabulary word/phrase to use: "${vocabItem.text}" (${vocabItem.translation})
+${userPromptSection}
+
+Generate exactly ${sentenceCount} practical example sentence${sentenceCount > 1 ? 's' : ''} that demonstrate${sentenceCount === 1 ? 's' : ''} the usage of "${vocabItem.text}" in real-life contexts.
+
+IMPORTANT Guidelines:
+- Create natural, realistic sentences that a learner might encounter or use
+- Each sentence should clearly demonstrate the meaning and usage of "${vocabItem.text}"
+- Keep sentences at an appropriate difficulty level for language learners
+- Ensure proper grammar and natural phrasing
+- Provide accurate ${knownLanguageText} translations
+- Make the sentences diverse (different contexts, situations, or structures)
+- NEVER use placeholders like "...", "[name]", or similar
+- The sentences should be complete and ready to use
+- Generate EXACTLY ${sentenceCount} sentence${sentenceCount > 1 ? 's' : ''}, no more, no less
+
+Format your response in JSON with this structure:
+- sentences: Array of exactly ${sentenceCount} object${sentenceCount > 1 ? 's' : ''}, each containing:
+  - studyLanguageText: The complete example sentence in ${studyLanguageText}
+  - translationText: The translation in ${knownLanguageText}`],
+        ]);
+
+        const chain = RunnableSequence.from([
+            promptTemplate,
+            jsonLlm,
+            parser,
+        ]);
+
+        const response = await chain.invoke({});
+        
+        return {
+            vocabItemId: vocabItem.id,
+            vocabItem: vocabItem.text,
+            sentences: response.sentences,
+        };
+    });
+
+    const results = await Promise.all(examplePromises);
+    console.log(`Generated example sentences for ${results.length} vocabulary items`);
+    return results;
+};
+
 const generateVerbConjugations = async (verbs, tense, studyLanguage, knownLanguage) => {
     const studyLanguageText = getLanguageName(studyLanguage);
     const knownLanguageText = getLanguageName(knownLanguage);
@@ -274,6 +344,7 @@ Generate all the conjugation forms for this verb in ${tense}.
 
 IMPORTANT Guidelines:
 - Include all relevant person/number forms (I, you, he, she, it, we, you plural, they)
+- NEVER write he/she/it speaks!!!
 - Write out the different forms of the third person as separate items. Example: he speaks, she speaks, it speaks.NEVER write he/she/it speaks!!!
 - Provide accurate conjugations for the specified tense
 - Include the pronoun or subject form with each conjugation
@@ -320,4 +391,5 @@ export default {
     generateVocabListFromPromptAndUploads,
     addAudioToVocabularyItems,
     generateVerbConjugations,
+    generateExampleSentences,
 };

@@ -1388,15 +1388,16 @@ const chatSocketHandler = (socket) => {
 
   socket.on("generateLessonPreview", async (data) => {
     try {
-      const { studyLanguage, knownLanguage, prompt, uploads } = data;
+      const { studyLanguage, knownLanguage, prompt, uploads, vocabularyCount } = data;
       
-      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabularyCount });
       
       const provisionalVocab = await lessonBuilder.generateVocabTextOnlyFromPrompt(
         prompt,
         uploads || [],
         studyLanguage,
-        knownLanguage
+        knownLanguage,
+        vocabularyCount
       );
       
       socket.emit("lessonPreviewGenerated", { vocabulary: provisionalVocab });
@@ -1427,6 +1428,30 @@ const chatSocketHandler = (socket) => {
     } catch (error) {
       console.error("Error generating conjugations:", error);
       socket.emit("generateConjugationsError", { message: error.message || "Failed to generate conjugations" });
+    }
+  });
+
+  socket.on("generateExampleSentences", async (data) => {
+    try {
+      const { vocabItems, prompt, studyLanguage, knownLanguage } = data;
+      
+      console.log("generateExampleSentences:", { vocabItems: vocabItems?.length, prompt, studyLanguage, knownLanguage });
+      
+      const examples = await lessonBuilder.generateExampleSentences(
+        vocabItems,
+        prompt,
+        studyLanguage,
+        knownLanguage
+      );
+      
+      console.log("=== Generated Example Sentences ===");
+      console.log(JSON.stringify(examples, null, 2));
+      console.log("=== End Example Sentences ===");
+      
+      socket.emit("exampleSentencesGenerated", { examples });
+    } catch (error) {
+      console.error("Error generating example sentences:", error);
+      socket.emit("generateExampleSentencesError", { message: error.message || "Failed to generate example sentences" });
     }
   });
 
