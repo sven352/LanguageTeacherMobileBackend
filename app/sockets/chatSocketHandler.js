@@ -1388,15 +1388,16 @@ const chatSocketHandler = (socket) => {
 
   socket.on("generateLessonPreview", async (data) => {
     try {
-      const { studyLanguage, knownLanguage, prompt, uploads } = data;
+      const { studyLanguage, knownLanguage, prompt, uploads, vocabularyCount } = data;
       
-      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length });
+      console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabularyCount });
       
       const provisionalVocab = await lessonBuilder.generateVocabTextOnlyFromPrompt(
         prompt,
         uploads || [],
         studyLanguage,
-        knownLanguage
+        knownLanguage,
+        vocabularyCount
       );
       
       socket.emit("lessonPreviewGenerated", { vocabulary: provisionalVocab });
