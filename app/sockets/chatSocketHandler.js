@@ -2734,6 +2734,13 @@ const chatSocketHandler = (socket) => {
 
       await progress.save();
       console.log("[ProgressUpdate] Progress saved successfully");
+      
+      // Invalidate the classified vocabulary cache for this student/assignment
+      const cacheKey = `${studentId}-${assignmentId}`;
+      if (classifiedVocabCache.has(cacheKey)) {
+        classifiedVocabCache.delete(cacheKey);
+        console.log(`[ProgressUpdate] Invalidated classification cache for ${cacheKey}`);
+      }
 
     } catch (error) {
       console.error("[ProgressUpdate] Error updating assignment progress:", error);
