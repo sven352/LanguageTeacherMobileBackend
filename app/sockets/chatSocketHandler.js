@@ -2313,10 +2313,22 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("startListPracticeSession", async (data) => {
     try {
-      const { listId, skillFilter = 'mixed', useSRS = true, sessionSize = 20 } = data;
+      const { 
+        listId, 
+        selectedVocabularyIds: userSelectedIds,
+        skillFilter = 'mixed', 
+        useSRS = true, 
+        sessionSize = 20 
+      } = data;
       const userId = socket.decoded._id;
 
-      console.log("[startListPracticeSession]", { userId, listId, skillFilter, sessionSize });
+      console.log("[startListPracticeSession]", { 
+        userId, 
+        listId, 
+        skillFilter, 
+        sessionSize,
+        userSelectedCount: userSelectedIds?.length 
+      });
 
       // Get the user list
       const List = (await import("../models/lists/List.js")).default;
@@ -2352,11 +2364,16 @@ const chatSocketHandler = (socket) => {
       // Get vocabulary items - already loaded in userList.vocabulary
       const vocabularyItems = userList.vocabulary;
 
-      // Generate exercises based on progress and SRS
+      // Generate exercises based on user selection or SRS
       let selectedVocabularyIds;
       
-      if (useSRS) {
+      // If user provided specific selection, use that (like assignment practice)
+      if (userSelectedIds && userSelectedIds.length > 0) {
+        console.log(`[startListPracticeSession] Using user-selected items: ${userSelectedIds.length} items`);
+        selectedVocabularyIds = userSelectedIds;
+      } else if (useSRS) {
         // Use SRS to select items due for review
+        console.log(`[startListPracticeSession] Using SRS-based selection`);
         const dueItems = progress.vocabularyProgress.filter(vp => {
           if (!vp.srs || !vp.srs.nextReviewAt) return true; // Not yet reviewed
           return new Date(vp.srs.nextReviewAt) <= new Date();
@@ -2375,6 +2392,7 @@ const chatSocketHandler = (socket) => {
         }
       } else {
         // Random selection
+        console.log(`[startListPracticeSession] Using random selection`);
         selectedVocabularyIds = userList.vocabulary
           .map(item => item._id.toString())
           .sort(() => Math.random() - 0.5)
@@ -2665,7 +2683,8 @@ const chatSocketHandler = (socket) => {
       // Store exercise result
       const exerciseResult = new ExerciseResult({
         studentId: userId,
-        assignmentId: practiceContext.type === 'assignment' ? practiceContext.assignmentId : null,
+        assignmentId: practiceContext.type === 'assignment' ? practiceContext.assignmentId : undefined,
+        listId: practiceContext.type === 'list' ? practiceContext.listId : undefined,
         vocabularyItemId,
         exerciseSessionId,
         exerciseId,
@@ -4383,7 +4402,7 @@ Return ONLY valid JSON in this exact format:
         socketId: socket.id
       });
       
-      const { assignmentId } = data;
+      const { assignmentId, listId } = data;
       
       // Check if user is authenticated
       if (!socket.decoded || !socket.decoded._id) {
@@ -4394,16 +4413,28 @@ Return ONLY valid JSON in this exact format:
         return;
       }
       
-      const studentId = socket.decoded._id;
+      const userId = socket.decoded._id;
 
-      console.log("[getRankInfo] ✅ Authenticated user:", { assignmentId, studentId });
+      console.log("[getRankInfo] ✅ Authenticated user:", { assignmentId, listId, userId });
 
-      const studentProgress = await StudentAssignmentProgress.findOne({
-        studentId,
-        assignmentId,
-      });
+      let progress = null;
+      
+      // Check if it's a list or assignment
+      if (listId) {
+        // User list progress
+        progress = await UserListProgress.findOne({
+          userId,
+          listId,
+        });
+      } else if (assignmentId) {
+        // Student assignment progress
+        progress = await StudentAssignmentProgress.findOne({
+          studentId: userId,
+          assignmentId,
+        });
+      }
 
-      if (!studentProgress) {
+      if (!progress) {
         // Return default rank info if no progress exists
         const { getAllRankInfo } = await import('../utils/rankSystem.js');
         const rankInfo = getAllRankInfo({
@@ -4417,11 +4448,13 @@ Return ONLY valid JSON in this exact format:
         return;
       }
 
-      const rankInfo = await studentProgress.getRankInfo();
+      // Get rank info from progress (both models have getRankInfo method)
+      const rankInfo = await progress.getRankInfo();
       
       console.log("[getRankInfo] Sending rank info:", {
         rankInfo,
-        rankMetrics: studentProgress.rankMetrics
+        rankMetrics: progress.rankMetrics,
+        progressType: listId ? 'list' : 'assignment'
       });
       
       socket.emit("rankInfo", { rankInfo });

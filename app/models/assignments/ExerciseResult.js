@@ -15,7 +15,13 @@ const exerciseResultSchema = new mongoose.Schema(
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Assignment",
-      required: true,
+      required: false,
+      index: true,
+    },
+    listId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "List",
+      required: false,
       index: true,
     },
     vocabularyItemId: {
