@@ -2327,7 +2327,7 @@ const chatSocketHandler = (socket) => {
       }
 
       // Verify ownership
-      if (userList.userId.toString() !== userId.toString()) {
+      if (userList.ownerId.toString() !== userId.toString()) {
         socket.emit("listPracticeSessionError", { message: "Unauthorized" });
         return;
       }
@@ -2338,8 +2338,8 @@ const chatSocketHandler = (socket) => {
         progress = new UserListProgress({
           userId,
           listId,
-          vocabularyProgress: userList.vocabularyItems.map(itemId => ({
-            vocabularyItemId: itemId,
+          vocabularyProgress: userList.vocabulary.map(item => ({
+            vocabularyItemId: item._id,
             attemptsCount: 0,
             correctCount: 0,
             incorrectCount: 0,
@@ -2349,11 +2349,8 @@ const chatSocketHandler = (socket) => {
         await progress.save();
       }
 
-      // Get vocabulary items
-      const VocabularyItem = (await import("../models/shared/VocabularyItem.js")).default;
-      const vocabularyItems = await VocabularyItem.find({
-        _id: { $in: userList.vocabularyItems }
-      }).lean();
+      // Get vocabulary items - already loaded in userList.vocabulary
+      const vocabularyItems = userList.vocabulary;
 
       // Generate exercises based on progress and SRS
       let selectedVocabularyIds;
@@ -2369,8 +2366,8 @@ const chatSocketHandler = (socket) => {
         
         // If not enough due items, add some random ones
         if (selectedVocabularyIds.length < sessionSize) {
-          const remaining = userList.vocabularyItems
-            .map(id => id.toString())
+          const remaining = userList.vocabulary
+            .map(item => item._id.toString())
             .filter(id => !selectedVocabularyIds.includes(id))
             .sort(() => Math.random() - 0.5)
             .slice(0, sessionSize - selectedVocabularyIds.length);
@@ -2378,10 +2375,10 @@ const chatSocketHandler = (socket) => {
         }
       } else {
         // Random selection
-        selectedVocabularyIds = userList.vocabularyItems
-          .map(id => id.toString())
+        selectedVocabularyIds = userList.vocabulary
+          .map(item => item._id.toString())
           .sort(() => Math.random() - 0.5)
-          .slice(0, Math.min(sessionSize, userList.vocabularyItems.length));
+          .slice(0, Math.min(sessionSize, userList.vocabulary.length));
       }
 
       const selectedVocabulary = vocabularyItems.filter(v => 
@@ -2390,23 +2387,46 @@ const chatSocketHandler = (socket) => {
 
       console.log(`[startListPracticeSession] Building exercises for ${selectedVocabulary.length} items with skill filter: ${skillFilter}`);
 
-      // Generate exercises using SessionExerciseBuilder
-      const sessionBuilder = new SessionExerciseBuilder();
-      const exercises = await sessionBuilder.buildExercisesForVocabulary(
-        selectedVocabulary,
+      // Build exercises using the scoring system
+      const exerciseBuilder = new SessionExerciseBuilder(
         userList.studyLanguage,
-        skillFilter
+        userList.knownLanguage,
+        { 
+          userId,
+          skillWeights: {},
+          studentSkillPrefs: {}
+        }
       );
 
-      const exercise_session_id = new ObjectId().toString();
+      // Build grouped exercises based on skill filter
+      const exercises = await exerciseBuilder.buildGroupedExercises(
+        selectedVocabulary,
+        progress,
+        skillFilter,
+        {
+          useSRS,
+          sessionSize
+        }
+      );
 
-      // Create Exercise documents for tracking
+      if (!exercises || exercises.length === 0) {
+        socket.emit("listPracticeSessionError", { message: "Failed to generate exercises" });
+        return;
+      }
+
+      const exercise_session_id = exercises[0]?.exercise_session_id || new ObjectId().toString();
+
+      // Store exercises in database for tracking
       const exerciseDocuments = exercises.map(ex => ({
-        ...ex,
+        user_id: userId,
+        username: socket.decoded.username,
         exercise_session_id,
-        userId,
-        listId,
-        createdAt: new Date(),
+        task: ex.task,
+        inputModality: ex.inputModality,
+        outputModality: ex.outputModality,
+        question: ex.question,
+        corpus_id: ex.vocabularyItemId?.toString(),
+        exerciseType: ex.exerciseType,
       }));
 
       await Exercise.insertMany(exerciseDocuments);
