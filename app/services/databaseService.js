@@ -18,6 +18,7 @@ import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgre
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import lessonBuilder from "./lessonBuilder.js";
+import { List, UserListProgress } from "../models/lists/index.js";
 import { get } from "http";
 
 
@@ -1320,6 +1321,31 @@ const loadAssignment = async (assignmentId) => {
     return await Assignment.findById(assignmentId).lean();
 };
 
+// List management for user mode
+const loadListOfLists = async (userId) => {
+    const lists = await List.find({ ownerId: userId })
+        .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage')
+        .sort({ updatedAt: -1 })
+        .lean();
+    
+    // Add vocabulary count without loading full vocabulary array
+    const listsWithCount = await Promise.all(
+        lists.map(async (list) => {
+            const fullList = await List.findById(list._id).select('vocabulary').lean();
+            return {
+                ...list,
+                vocabularyCount: fullList?.vocabulary?.length || 0
+            };
+        })
+    );
+    
+    return listsWithCount;
+};
+
+const loadList = async (listId) => {
+    return await List.findById(listId).lean();
+};
+
 const updateAssignmentStatus = async (assignmentId, status, userId) => {
   console.log(`[updateAssignmentStatus] Attempting to update assignment ${assignmentId} to status: ${status} by user: ${userId}`);
   
@@ -1468,6 +1494,9 @@ export default {
     loadAssignment,
     updateAssignmentStatus,
     deleteAssignment,
+    // List management for user mode
+    loadListsList,
+    loadList,
 };
 
 

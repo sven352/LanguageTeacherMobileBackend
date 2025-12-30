@@ -24,6 +24,7 @@ import Exercise from "../models/exerciseModel.js";
 import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import Assignment from "../models/assignments/assignments.js"; 
+import { UserListProgress } from "../models/lists/index.js";
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
@@ -1887,6 +1888,144 @@ const chatSocketHandler = (socket) => {
     } catch (error) {
       console.error("Error loading assignment:", error);
       socket.emit("loadAssignmentError", { message: error.message || "Failed to load assignment" });
+    }
+  });
+
+  /**
+   * Load lists for user mode - lightweight list view
+   */
+  socket.on("loadListOfLists", async (data) => {
+    try {
+      const { appMode } = data;
+      const userId = socket.decoded._id;
+      console.log("loadListsList: userId:", userId, "appMode:", appMode);
+      
+      // Only allow users to load lists
+      if (appMode !== 'user') {
+        socket.emit("loadListsListError", { message: "Lists are only available in user mode" });
+        return;
+      }
+      
+      const lists = await databaseService.loadListOfLists(userId);
+      
+      // Load progress for each list
+      const listsWithStats = await Promise.all(
+        lists.map(async (list) => {
+          const progress = await UserListProgress.findOne({
+            userId,
+            listId: list._id
+          });
+          
+          const stats = progress ? {
+            totalItems: progress.overallProgress.totalItems,
+            masteredItems: progress.overallProgress.masteredItems,
+            inProgressItems: progress.overallProgress.inProgressItems,
+            notStartedItems: progress.overallProgress.notStartedItems,
+            totalExercisesCompleted: progress.totalExercisesCompleted,
+            lastPracticeAt: progress.lastPracticeAt
+          } : null;
+          
+          return {
+            ...list,
+            stats
+          };
+        })
+      );
+      
+      socket.emit("listsListLoaded", { lists: listsWithStats });
+    } catch (error) {
+      console.error("Error loading lists:", error);
+      socket.emit("loadListsListError", { message: error.message || "Failed to load lists" });
+    }
+  });
+
+  /**
+   * Load a specific list with full details for user mode
+   */
+  socket.on("loadList", async (data) => {
+    try {
+      const { listId, appMode } = data;
+      const userId = socket.decoded._id;
+      console.log("loadList: listId", listId, "userId:", userId, "appMode:", appMode);
+      
+      // Only allow users to load lists
+      if (appMode !== 'user') {
+        socket.emit("loadListError", { message: "Lists are only available in user mode" });
+        return;
+      }
+      
+      const list = await databaseService.loadList(listId);
+      if (!list) {
+        socket.emit("loadListError", { message: "List not found" });
+        return;
+      }
+      
+      // Verify ownership
+      if (list.ownerId.toString() !== userId.toString()) {
+        socket.emit("loadListError", { message: "Unauthorized: You can only access your own lists" });
+        return;
+      }
+      
+      // Load progress for this list
+      const progress = await UserListProgress.findOne({
+        userId,
+        listId
+      });
+      
+      console.log(`[loadList] Found progress for user:`, progress ? 'YES' : 'NO');
+      if (progress) {
+        console.log(`[loadList] Progress summary:`, {
+          vocabularyProgressCount: progress.vocabularyProgress.length,
+          totalExercisesCompleted: progress.totalExercisesCompleted,
+          overallProgress: progress.overallProgress
+        });
+      }
+      
+      // Add stats to list and vocabulary items
+      const vocabularyWithStats = progress 
+        ? getVocabularyItemsWithStats(progress, list.vocabulary)
+        : list.vocabulary;
+      
+      console.log(`[loadList] Vocabulary items with stats:`, {
+        totalItems: vocabularyWithStats.length,
+        firstItemStats: vocabularyWithStats[0]?.stats
+      });
+      
+      const listWithStats = {
+        ...list,
+        stats: progress ? {
+          totalItems: progress.overallProgress.totalItems,
+          masteredItems: progress.overallProgress.masteredItems,
+          inProgressItems: progress.overallProgress.inProgressItems,
+          notStartedItems: progress.overallProgress.notStartedItems,
+          totalExercisesCompleted: progress.totalExercisesCompleted,
+          lastPracticeAt: progress.lastPracticeAt,
+          startedAt: progress.startedAt,
+          completedAt: progress.completedAt
+        } : null,
+        vocabulary: vocabularyWithStats
+      };
+      
+      socket.emit("listLoaded", { list: listWithStats });
+      
+      // Trigger pre-generation for reading exercise if not already done (async, non-blocking)
+      console.log("[loadList] Checking if reading exercise needs pre-generation");
+      const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+      preGenerateReadingExercise(
+        userId,
+        listId,
+        socket.studyLanguage,
+        socket.uiLanguage
+      ).then((success) => {
+        if (success) {
+          console.log("[loadList] Reading exercise pre-generated for future use");
+        }
+      }).catch((error) => {
+        console.error("[loadList] Error pre-generating reading exercise:", error);
+      });
+    } catch (error) {
+      console.error("Error loading list:", error);
+      socket.emit("loadListError", { message: error.message || "Failed to load list" });
     }
   });
 
