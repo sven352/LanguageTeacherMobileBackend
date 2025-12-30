@@ -23,7 +23,6 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
     // Try to determine if this is an assignment or list based on vocabularyContainer structure
     const isAssignment = vocabularyContainer.classId !== undefined;
     if (isAssignment) {
-      const { StudentAssignmentProgress } = await import('../models/StudentAssignmentProgress.js');
       progress = await StudentAssignmentProgress.findOne({
         studentId: userId,
         assignmentId: targetId
@@ -100,7 +99,7 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
     recentlyLearned: formatItems(classified.recentlyLearned),
     notStarted: formatItems(classified.notStarted),
     summary: {
-      total: assignment.vocabulary.length,
+      total: vocabularyContainer.vocabulary.length,
       due: classified.due.length,
       notSure: classified.notSure.length,
       recentlyLearned: classified.recentlyLearned.length,
