@@ -1495,7 +1495,7 @@ export default {
     updateAssignmentStatus,
     deleteAssignment,
     // List management for user mode
-    loadListsList,
+    loadListOfLists,
     loadList,
 };
 
