@@ -73,12 +73,12 @@ export function deriveQualityScore({
   }
   
   // Cap quality based on exercise difficulty
-  if (COMPREHENSION_EXERCISES.includes(exerciseType)) {
-    // Easier comprehension exercises max out at q=4
-    q = Math.min(q, 4);
-  }
+  // if (COMPREHENSION_EXERCISES.includes(exerciseType)) {
+  //   // Easier comprehension exercises max out at q=4
+  //   q = Math.min(q, 4);
+  // }
   // Production exercises can reach full quality of 5
-  
+
   return q;
 }
 
@@ -108,7 +108,7 @@ export function updateSRS(state, q, now = new Date()) {
     if (repetitions === 0) {
       intervalDays = 1;
     } else if (repetitions === 1) {
-      intervalDays = 6;
+      intervalDays = 3;
     } else {
       intervalDays = Math.round(intervalDays * easeFactor);
     }
@@ -139,6 +139,16 @@ export function updateSRS(state, q, now = new Date()) {
   
   // Ensure consecutiveFails is a valid number
   const consecutiveFails = Number(state.consecutiveFails) || 0;
+
+  console.log('[updateSRS] Updated SRS state:', {
+    repetitions,
+    intervalDays,
+    easeFactor,
+    nextReviewAt,
+    lastReviewAt: now,
+    lastResultQuality: q,
+    consecutiveFails: q < 3 ? consecutiveFails + 1 : 0
+  });
   
   return {
     repetitions,
@@ -204,7 +214,7 @@ export function categorizeItemsBySRS(items, now = new Date()) {
     if (!srs.lastReviewAt && srs.repetitions === 0) {
       // Never practiced
       newItems.push(item);
-    } else if (srs.nextReviewAt && srs.nextReviewAt <= now) {
+    } else if (srs.nextReviewAt && new Date(srs.nextReviewAt) <= now) {
       // Due for review
       dueItems.push(item);
     } else if (srs.repetitions > 0 && srs.repetitions < 8) {
@@ -241,7 +251,7 @@ export function categorizeItemsBySRS(items, now = new Date()) {
 function shouldIncludeUnstableItem(srs) {
   return (
     srs.lastResultQuality !== null && srs.lastResultQuality <= 2 ||
-    srs.consecutiveFails >= 2 ||
+    srs.consecutiveFails >= 1 ||
     srs.easeFactor < 1.7
   );
 }
@@ -294,11 +304,12 @@ export function selectSessionItems(items, options = {}) {
   const newNeeded = Math.min(newCount, sessionSize - selected.length);
   const selectedNew = selectRandomItems(newItems, newNeeded);
   selected.push(...selectedNew);
+
+  const usedIds = new Set(selected.map(item => item.vocabularyItemId.toString()));
   
   // 4. Fill remaining slots if we haven't hit sessionSize
   if (selected.length < sessionSize) {
     const remaining = sessionSize - selected.length;
-    const usedIds = new Set(selected.map(item => item.vocabularyItemId.toString()));
     
     // Try to fill from remaining due items
     const remainingDue = dueItems.filter(item => 
@@ -306,12 +317,13 @@ export function selectSessionItems(items, options = {}) {
     );
     const extraDue = selectRandomItems(remainingDue, remaining);
     selected.push(...extraDue);
-    usedIds.add(...extraDue.map(item => item.vocabularyItemId.toString()));
+    for (const id of extraDue.map(item => item.vocabularyItemId.toString())) {
+      usedIds.add(id);
+}
   }
   
   if (selected.length < sessionSize) {
     const remaining = sessionSize - selected.length;
-    const usedIds = new Set(selected.map(item => item.vocabularyItemId.toString()));
     
     // Try to fill from remaining learning items
     const remainingLearning = learningItems.filter(item => 
@@ -323,7 +335,6 @@ export function selectSessionItems(items, options = {}) {
 
     if (selected.length < sessionSize) {
     const remaining = sessionSize - selected.length;
-    const usedIds = new Set(selected.map(item => item.vocabularyItemId.toString()));
 
     // Try to fill from remaining new items
     const remainingNew = newItems.filter(item => 
@@ -379,7 +390,6 @@ export function classifyItemsForUI(items, now = new Date()) {
   const notSure = [];       // "Noch nicht sicher" - unstable performance
   const recentlyLearned = []; // "Zuletzt gelernt" - recently practiced
   const notStarted = [];    // "Noch offen" - not yet started
-  const unclassified = [];  // Debug: items that don't match any bucket
   
   const RECENT_HOURS = 48; // Consider "recent" if within 48 hours
   const recentThreshold = new Date(now.getTime() - RECENT_HOURS * 60 * 60 * 1000);
@@ -387,16 +397,17 @@ export function classifyItemsForUI(items, now = new Date()) {
   for (const item of items) {
     const srs = item.srs || initializeSRS();
     
-    // Check if not started
+    // Check if not started - this is the only exclusive bucket
     if (srs.repetitions === 0 && !srs.lastReviewAt) {
       notStarted.push(item);
-      continue;
+      continue; // Skip other buckets for not started items
     }
     
+    // For all other items, check all applicable buckets (items can be in multiple)
+    
     // Check if due
-    if (srs.nextReviewAt && srs.nextReviewAt <= now) {
+    if (srs.nextReviewAt && new Date(srs.nextReviewAt) <= now) {
       due.push(item);
-      continue;
     }
     
     // Check if unstable performance
@@ -405,25 +416,20 @@ export function classifyItemsForUI(items, now = new Date()) {
       srs.consecutiveFails >= 2 ||
       srs.easeFactor < 1.7
     );
+    console.log('[classifyItemsForUI] Item SRS state: lastResultQuality=', srs.lastResultQuality, 'consecutiveFails=', srs.consecutiveFails, 'easeFactor=', srs.easeFactor, 'isUnstable=', isUnstable);
     
-    if (isUnstable && (!srs.nextReviewAt || srs.nextReviewAt > now)) {
+    if (isUnstable) {
       notSure.push(item);
-      continue;
     }
     
     // Check if recently learned
     if (
       srs.repetitions >= 1 &&
       srs.lastReviewAt &&
-      srs.lastReviewAt >= recentThreshold &&
-      (!srs.nextReviewAt || srs.nextReviewAt > now)
+      new Date(srs.lastReviewAt) >= recentThreshold
     ) {
       recentlyLearned.push(item);
-      continue;
     }
-    
-    // If none of the above, it's scheduled but stable - don't show in any bucket
-    unclassified.push(item);
   }
   
   console.log('[classifyItemsForUI] Classification complete:', {
@@ -431,8 +437,7 @@ export function classifyItemsForUI(items, now = new Date()) {
     due: due.length,
     notSure: notSure.length,
     recentlyLearned: recentlyLearned.length,
-    notStarted: notStarted.length,
-    unclassified: unclassified.length
+    notStarted: notStarted.length
   });
   
   return {
