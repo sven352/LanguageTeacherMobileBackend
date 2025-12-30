@@ -24,7 +24,7 @@ import Exercise from "../models/exerciseModel.js";
 import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import Assignment from "../models/assignments/assignments.js"; 
-import { UserListProgress } from "../models/lists/index.js";
+import { List, UserListProgress } from "../models/lists/index.js";
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
@@ -136,7 +136,7 @@ const chatSocketHandler = (socket) => {
           }
 
           // Filter vocabulary items
-          vocabularyItems = list.vocabularyItems.filter((item) =>
+          vocabularyItems = list.vocabulary.filter((item) =>
             selectedVocabularyIds.includes(item._id.toString())
           );
         } else {
