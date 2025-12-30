@@ -1932,13 +1932,21 @@ const chatSocketHandler = (socket) => {
       
       const lists = await databaseService.loadListOfLists(userId);
       
-      // Load progress for each list
+      // Load progress for each list and include vocabulary with stats for accurate progress circles
       const listsWithStats = await Promise.all(
         lists.map(async (list) => {
+          // Get full list with vocabulary
+          const fullList = await databaseService.loadList(list._id);
+          
           const progress = await UserListProgress.findOne({
             userId,
             listId: list._id
           });
+          
+          // Add stats to vocabulary items (same as detail page)
+          const vocabularyWithStats = progress 
+            ? getVocabularyItemsWithStats(progress, fullList.vocabulary)
+            : fullList.vocabulary;
           
           const stats = progress ? {
             totalItems: progress.overallProgress.totalItems,
@@ -1951,6 +1959,7 @@ const chatSocketHandler = (socket) => {
           
           return {
             ...list,
+            vocabulary: vocabularyWithStats,
             stats
           };
         })
