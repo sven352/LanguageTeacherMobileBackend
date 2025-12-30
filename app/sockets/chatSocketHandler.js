@@ -2267,7 +2267,393 @@ const chatSocketHandler = (socket) => {
   });
 
   /**
-   * Evaluate student answer during practice
+   * Start list practice session for user mode
+   */
+  socket.on("startListPracticeSession", async (data) => {
+    try {
+      const { listId, skillFilter = 'mixed', useSRS = true, sessionSize = 20 } = data;
+      const userId = socket.decoded._id;
+
+      console.log("[startListPracticeSession]", { userId, listId, skillFilter, sessionSize });
+
+      // Get the user list
+      const List = (await import("../models/lists/List.js")).default;
+      const userList = await List.findById(listId).lean();
+      if (!userList) {
+        socket.emit("listPracticeSessionError", { message: "List not found" });
+        return;
+      }
+
+      // Verify ownership
+      if (userList.userId.toString() !== userId.toString()) {
+        socket.emit("listPracticeSessionError", { message: "Unauthorized" });
+        return;
+      }
+
+      // Get or create progress
+      let progress = await UserListProgress.findOne({ userId, listId });
+      if (!progress) {
+        progress = new UserListProgress({
+          userId,
+          listId,
+          vocabularyProgress: userList.vocabularyItems.map(itemId => ({
+            vocabularyItemId: itemId,
+            attemptsCount: 0,
+            correctCount: 0,
+            incorrectCount: 0,
+            status: 'not_started'
+          }))
+        });
+        await progress.save();
+      }
+
+      // Get vocabulary items
+      const VocabularyItem = (await import("../models/shared/VocabularyItem.js")).default;
+      const vocabularyItems = await VocabularyItem.find({
+        _id: { $in: userList.vocabularyItems }
+      }).lean();
+
+      // Generate exercises based on progress and SRS
+      let selectedVocabularyIds;
+      
+      if (useSRS) {
+        // Use SRS to select items due for review
+        const dueItems = progress.vocabularyProgress.filter(vp => {
+          if (!vp.srs || !vp.srs.nextReviewAt) return true; // Not yet reviewed
+          return new Date(vp.srs.nextReviewAt) <= new Date();
+        }).map(vp => vp.vocabularyItemId.toString());
+        
+        selectedVocabularyIds = dueItems.slice(0, Math.min(sessionSize, dueItems.length));
+        
+        // If not enough due items, add some random ones
+        if (selectedVocabularyIds.length < sessionSize) {
+          const remaining = userList.vocabularyItems
+            .map(id => id.toString())
+            .filter(id => !selectedVocabularyIds.includes(id))
+            .sort(() => Math.random() - 0.5)
+            .slice(0, sessionSize - selectedVocabularyIds.length);
+          selectedVocabularyIds = [...selectedVocabularyIds, ...remaining];
+        }
+      } else {
+        // Random selection
+        selectedVocabularyIds = userList.vocabularyItems
+          .map(id => id.toString())
+          .sort(() => Math.random() - 0.5)
+          .slice(0, Math.min(sessionSize, userList.vocabularyItems.length));
+      }
+
+      const selectedVocabulary = vocabularyItems.filter(v => 
+        selectedVocabularyIds.includes(v._id.toString())
+      );
+
+      console.log(`[startListPracticeSession] Building exercises for ${selectedVocabulary.length} items with skill filter: ${skillFilter}`);
+
+      // Generate exercises using SessionExerciseBuilder
+      const sessionBuilder = new SessionExerciseBuilder();
+      const exercises = await sessionBuilder.buildExercisesForVocabulary(
+        selectedVocabulary,
+        userList.studyLanguage,
+        skillFilter
+      );
+
+      const exercise_session_id = new ObjectId().toString();
+
+      // Create Exercise documents for tracking
+      const exerciseDocuments = exercises.map(ex => ({
+        ...ex,
+        exercise_session_id,
+        userId,
+        listId,
+        createdAt: new Date(),
+      }));
+
+      await Exercise.insertMany(exerciseDocuments);
+
+      console.log(`[startListPracticeSession] Generated ${exercises.length} exercises for list ${listId}`);
+
+      socket.emit("listExercises", {
+        exercises,
+        sessionId: exercise_session_id,
+        listId: listId.toString(),
+        studyLanguage: userList.studyLanguage
+      });
+
+    } catch (error) {
+      console.error("[startListPracticeSession] Error:", error);
+      socket.emit("listPracticeSessionError", { 
+        message: error.message || "Failed to start list practice session" 
+      });
+    }
+  });
+
+  /**
+   * Unified evaluation handler for both assignment and list practice
+   * This replaces evaluateAssignmentAnswer with context-aware logic
+   */
+  socket.on("evaluateExerciseAnswer", async (data) => {
+    try {
+      const { 
+        exerciseId, 
+        exerciseSessionId,
+        vocabularyItemId, 
+        userAnswer, 
+        correctAnswer,
+        task,
+        exerciseType,
+        inputModality,
+        outputModality,
+        timeSpentSeconds,
+        practiceContext, // { type: 'assignment' | 'list', assignmentId/listId, ... }
+      } = data;
+      const userId = socket.decoded._id;
+
+      console.log("[evaluateExerciseAnswer]", { 
+        userId, 
+        practiceContext,
+        vocabularyItemId,
+        exerciseType,
+        task 
+      });
+
+      // Determine if answer is correct
+      let isCorrect = false;
+      let feedback = "";
+
+      console.log(`[evaluateExerciseAnswer] Evaluating:`, {
+        outputModality,
+        userAnswer,
+        correctAnswer,
+        task,
+        exerciseType
+      });
+
+      // Check if this is a transcription error that shouldn't be evaluated
+      if (!userAnswer || userAnswer.trim() === "" || userAnswer.includes("Error:") || userAnswer.includes("Transcription failed")) {
+        console.log(`[evaluateExerciseAnswer] Skipping evaluation - transcription error or empty answer`);
+        socket.emit("evaluationError", { 
+          message: "Transcription failed. Please try recording again.",
+          transcriptionFailed: true
+        });
+        return;
+      }
+
+      if (outputModality === "flashcard") {
+        // For flashcard self-rating, the user tells us if they knew it
+        isCorrect = userAnswer === "FLASHCARD_KNEW";
+        feedback = isCorrect ? "Great! You knew it!" : "Keep practicing!";
+        console.log(`[evaluateExerciseAnswer] Flashcard self-rating:`, { isCorrect, userAnswer });
+      } else if (outputModality === "audio" || 
+                 exerciseType === "translate_write" || 
+                 exerciseType === "transcribe") {
+        // For audio answers and writing exercises, use LLM evaluation
+        try {
+          const evaluation = await evaluateUserAnswer(
+            { question: { solution: correctAnswer } },
+            userAnswer,
+            { configurable: { uiLanguage: socket.uiLanguage } }
+          );
+          isCorrect = evaluation.isCorrect;
+          feedback = evaluation.feedback || "";
+          console.log(`[evaluateExerciseAnswer] LLM evaluation result:`, { 
+            exerciseType, 
+            outputModality, 
+            isCorrect, 
+            feedback 
+          });
+        } catch (error) {
+          console.error("[evaluateExerciseAnswer] Error evaluating with LLM:", error);
+          isCorrect = false;
+          feedback = "Error evaluating answer";
+        }
+      } else {
+        // For other text/choice answers, simple string comparison
+        const normalizedAnswer = userAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
+        const normalizedCorrect = correctAnswer?.trim().toLowerCase().replace(/[?!,.;-]/g, "");
+        isCorrect = normalizedAnswer === normalizedCorrect;
+        console.log(`[evaluateExerciseAnswer] String comparison:`, {
+          normalizedAnswer,
+          normalizedCorrect,
+          isCorrect
+        });
+      }
+
+      // Update progress based on practice context type
+      let progressResult = null;
+      
+      if (practiceContext.type === 'assignment') {
+        // Assignment practice: update StudentAssignmentProgress
+        const { assignmentId } = practiceContext;
+        const studentProgress = await StudentAssignmentProgress.findOne({
+          studentId: userId,
+          assignmentId,
+        });
+
+        if (studentProgress) {
+          const progressExerciseType = exerciseType || task;
+          
+          console.log(`[evaluateExerciseAnswer] Updating assignment progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
+          
+          studentProgress.updateVocabularyProgress(
+            vocabularyItemId, 
+            isCorrect, 
+            progressExerciseType
+          );
+          
+          await studentProgress.updateSRSState(
+            vocabularyItemId,
+            isCorrect,
+            progressExerciseType,
+            {
+              usedHint: data.usedHint
+            }
+          );
+          
+          studentProgress.totalExercisesCompleted += 1;
+          studentProgress.incrementVocabGames(1);
+          if (timeSpentSeconds) {
+            studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
+          }
+          studentProgress.recalculateOverallProgress();
+          
+          await studentProgress.save();
+          
+          // Invalidate cache
+          const cacheKey = `${userId}-${assignmentId}`;
+          if (classifiedVocabCache.has(cacheKey)) {
+            classifiedVocabCache.delete(cacheKey);
+            console.log(`[evaluateExerciseAnswer] Invalidated classification cache for ${cacheKey}`);
+          }
+          
+          const updatedVocabProgress = studentProgress.vocabularyProgress.find(
+            vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+          );
+          
+          progressResult = {
+            overallProgress: studentProgress.overallProgress,
+            vocabularyProgress: updatedVocabProgress,
+          };
+          
+          console.log(`[evaluateExerciseAnswer] Updated assignment vocab progress:`, {
+            vocabularyItemId,
+            attemptsCount: updatedVocabProgress?.attemptsCount,
+            correctCount: updatedVocabProgress?.correctCount,
+            status: updatedVocabProgress?.status,
+          });
+        } else {
+          console.warn(`[evaluateExerciseAnswer] No student progress found for student ${userId}, assignment ${assignmentId}`);
+        }
+      } else if (practiceContext.type === 'list') {
+        // List practice: update UserListProgress
+        const { listId } = practiceContext;
+        const userProgress = await UserListProgress.findOne({
+          userId,
+          listId,
+        });
+
+        if (userProgress) {
+          const progressExerciseType = exerciseType || task;
+          
+          console.log(`[evaluateExerciseAnswer] Updating list progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
+          
+          userProgress.updateVocabularyProgress(
+            vocabularyItemId, 
+            isCorrect, 
+            progressExerciseType
+          );
+          
+          await userProgress.updateSRSState(
+            vocabularyItemId,
+            isCorrect,
+            progressExerciseType,
+            {
+              usedHint: data.usedHint
+            }
+          );
+          
+          userProgress.totalExercisesCompleted += 1;
+          userProgress.incrementVocabGames(1);
+          if (timeSpentSeconds) {
+            userProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
+          }
+          userProgress.recalculateOverallProgress();
+          userProgress.lastPracticeAt = new Date();
+          
+          await userProgress.save();
+          
+          const updatedVocabProgress = userProgress.vocabularyProgress.find(
+            vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
+          );
+          
+          progressResult = {
+            overallProgress: userProgress.overallProgress,
+            vocabularyProgress: updatedVocabProgress,
+          };
+          
+          console.log(`[evaluateExerciseAnswer] Updated list vocab progress:`, {
+            vocabularyItemId,
+            attemptsCount: updatedVocabProgress?.attemptsCount,
+            correctCount: updatedVocabProgress?.correctCount,
+            status: updatedVocabProgress?.status,
+          });
+        } else {
+          console.warn(`[evaluateExerciseAnswer] No user progress found for user ${userId}, list ${listId}`);
+        }
+      }
+
+      // Store exercise result
+      const exerciseResult = new ExerciseResult({
+        studentId: userId,
+        assignmentId: practiceContext.type === 'assignment' ? practiceContext.assignmentId : null,
+        vocabularyItemId,
+        exerciseSessionId,
+        exerciseId,
+        task,
+        exerciseType: exerciseType || task,
+        inputModality,
+        outputModality,
+        questionText: correctAnswer,
+        correctAnswer,
+        userAnswer,
+        isCorrect,
+        timeSpentSeconds,
+        feedback,
+      });
+      await exerciseResult.save();
+      
+      console.log(`[evaluateExerciseAnswer] Saved ExerciseResult:`, {
+        _id: exerciseResult._id,
+        isCorrect: exerciseResult.isCorrect,
+        practiceType: practiceContext.type
+      });
+
+      // Update the exercise document
+      if (exerciseId) {
+        await Exercise.findByIdAndUpdate(exerciseId, {
+          correct: isCorrect,
+          userAnswerText: userAnswer,
+          lastAttemptAt: new Date(),
+        });
+      }
+
+      // Emit evaluation result
+      socket.emit("evaluation", {
+        exerciseId,
+        isCorrect,
+        feedback,
+        progress: progressResult,
+      });
+
+    } catch (error) {
+      console.error("[evaluateExerciseAnswer] Error:", error);
+      socket.emit("evaluationError", { 
+        message: error.message || "Failed to evaluate answer" 
+      });
+    }
+  });
+
+  /**
+   * LEGACY: Evaluate student answer during practice
+   * @deprecated Use evaluateExerciseAnswer instead for context-aware evaluation
    */
   socket.on("evaluateAssignmentAnswer", async (data) => {
     try {
