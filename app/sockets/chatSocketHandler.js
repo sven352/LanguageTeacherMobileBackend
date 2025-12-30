@@ -2030,6 +2030,56 @@ const chatSocketHandler = (socket) => {
   });
 
   /**
+   * Add a new list for user mode
+   */
+  socket.on("addList", async (data) => {
+    try {
+      const userId = socket.decoded._id;
+      const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
+      
+      console.log("addList:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
+      
+      const newList = await databaseService.createList({
+        title,
+        studyLanguage,
+        knownLanguage,
+        ownerId: userId,
+        prompt,
+        uploads: uploads || [],
+        vocabulary: vocabulary || null, // Pass vocabulary if provided
+      });
+      
+      socket.emit("listAdded", { listData: newList });
+    } catch (error) {
+      console.error("Error adding list:", error);
+      socket.emit("addListError", { message: error.message || "Failed to add list" });
+    }
+  });
+
+  /**
+   * Generate preview for list vocabulary using AI
+   */
+  socket.on("generateListPreview", async (data) => {
+    try {
+      const { studyLanguage, knownLanguage, prompt, uploads, vocabularyCount = 10 } = data;
+      console.log("generateListPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabularyCount });
+      
+      const vocabulary = await lessonBuilder.generateVocabTextOnlyFromPrompt(
+        prompt,
+        uploads || [],
+        studyLanguage,
+        knownLanguage,
+        vocabularyCount
+      );
+      
+      socket.emit("listPreviewGenerated", { vocabulary });
+    } catch (error) {
+      console.error("Error generating list preview:", error);
+      socket.emit("generateListPreviewError", { message: error.message || "Failed to generate list preview" });
+    }
+  });
+
+  /**
    * Get classified vocabulary buckets for student assignment
    */
   socket.on("getClassifiedVocabulary", async (data) => {

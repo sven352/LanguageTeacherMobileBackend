@@ -1322,6 +1322,32 @@ const loadAssignment = async (assignmentId) => {
 };
 
 // List management for user mode
+const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
+    let finalVocabulary;
+    
+    if (vocabulary && vocabulary.length > 0) {
+        // User provided vocabulary (from preview), generate audio for it
+        console.log("Generating audio for provided vocabulary items...");
+        finalVocabulary = await lessonBuilder.addAudioToVocabularyItems(vocabulary, studyLanguage, knownLanguage);
+    } else {
+        // No vocabulary provided, generate it from scratch with audio
+        console.log("Generating vocabulary from prompt...");
+        finalVocabulary = await lessonBuilder.generateVocabListFromPromptAndUploads(prompt, uploads, studyLanguage, knownLanguage);
+    }
+
+    const newList = new List({
+        title,
+        studyLanguage,
+        knownLanguage,
+        ownerId,
+        prompt,
+        uploads,
+        vocabulary: finalVocabulary,
+        status: "active",
+    });
+    return await newList.save();
+};
+
 const loadListOfLists = async (userId) => {
     const lists = await List.find({ ownerId: userId })
         .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage')
@@ -1495,6 +1521,7 @@ export default {
     updateAssignmentStatus,
     deleteAssignment,
     // List management for user mode
+    createList,
     loadListOfLists,
     loadList,
 };
