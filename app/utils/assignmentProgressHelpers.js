@@ -17,49 +17,62 @@ import StudentAssignmentProgress from '../models/assignments/StudentAssignmentPr
  * @param {Object} assignment - Assignment document (with vocabulary items)
  * @returns {Promise<Object>} Classified vocabulary items
  */
-export async function getClassifiedVocabularyForUI(studentId, assignmentId, assignment) {
-  // Load student progress
-  const studentProgress = await StudentAssignmentProgress.findOne({
-    studentId,
-    assignmentId
-  });
+export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyContainer, progress = null) {
+  // Get user progress if not provided
+  if (!progress) {
+    // Try to determine if this is an assignment or list based on vocabularyContainer structure
+    const isAssignment = vocabularyContainer.classId !== undefined;
+    if (isAssignment) {
+      const { StudentAssignmentProgress } = await import('../models/StudentAssignmentProgress.js');
+      progress = await StudentAssignmentProgress.findOne({
+        studentId: userId,
+        assignmentId: targetId
+      });
+    } else {
+      const { UserListProgress } = await import('../models/lists/index.js');
+      progress = await UserListProgress.findOne({
+        userId,
+        listId: targetId
+      });
+    }
+  }
   
-  if (!studentProgress) {
+  if (!progress) {
     // No progress yet - all items are "not started"
-    console.log(`[getClassifiedVocabularyForUI] No progress found for student ${studentId} on assignment ${assignmentId}`);
+    console.log(`[getClassifiedVocabularyForUI] No progress found for user ${userId} on ${targetId}`);
     return {
       due: [],
       notSure: [],
       recentlyLearned: [],
-      notStarted: assignment.vocabulary.map(item => ({
+      notStarted: vocabularyContainer.vocabulary.map(item => ({
         vocabularyItemId: item._id,
         vocabularyItem: item,
         status: 'not_started'
       })),
       summary: {
-        total: assignment.vocabulary.length,
+        total: vocabularyContainer.vocabulary.length,
         due: 0,
         notSure: 0,
         recentlyLearned: 0,
-        notStarted: assignment.vocabulary.length
+        notStarted: vocabularyContainer.vocabulary.length
       }
     };
   }
   
   // Map vocabulary items to include progress/SRS state
-  const itemsWithProgress = assignment.vocabulary.map(vocabItem => {
-    const progress = studentProgress.vocabularyProgress.find(
+  const itemsWithProgress = vocabularyContainer.vocabulary.map(vocabItem => {
+    const itemProgress = progress.vocabularyProgress.find(
       vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
     );
     
     return {
       vocabularyItemId: vocabItem._id,
       vocabularyItem: vocabItem,
-      srs: progress?.srs,
-      status: progress?.status || 'not_started',
-      attemptsCount: progress?.attemptsCount || 0,
-      correctCount: progress?.correctCount || 0,
-      ...progress
+      srs: itemProgress?.srs,
+      status: itemProgress?.status || 'not_started',
+      attemptsCount: itemProgress?.attemptsCount || 0,
+      correctCount: itemProgress?.correctCount || 0,
+      ...itemProgress
     };
   });
   

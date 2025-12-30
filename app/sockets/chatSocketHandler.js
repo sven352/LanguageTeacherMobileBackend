@@ -2108,9 +2108,10 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("getClassifiedVocabulary", async (data) => {
     try {
-      const { assignmentId } = data;
-      const studentId = socket.decoded._id;
-      const cacheKey = `${studentId}-${assignmentId}`;
+      const { assignmentId, listId } = data;
+      const userId = socket.decoded._id;
+      const targetId = assignmentId || listId;
+      const cacheKey = `${userId}-${targetId}`;
       
       // Check cache to prevent duplicate rapid-fire calls
       const cached = classifiedVocabCache.get(cacheKey);
@@ -2120,19 +2121,36 @@ const chatSocketHandler = (socket) => {
         return;
       }
       
-      console.log("[getClassifiedVocabulary]", { assignmentId, studentId });
+      console.log("[getClassifiedVocabulary]", { assignmentId, listId, userId });
       
-      const assignment = await databaseService.loadAssignment(assignmentId);
-      if (!assignment) {
-        console.error("[getClassifiedVocabulary] Assignment not found");
+      // Load assignment or list
+      let vocabularyContainer;
+      let progress;
+      
+      if (assignmentId) {
+        vocabularyContainer = await databaseService.loadAssignment(assignmentId);
+        if (!vocabularyContainer) {
+          console.error("[getClassifiedVocabulary] Assignment not found");
+          return;
+        }
+        progress = await StudentAssignmentProgress.findOne({ studentId: userId, assignmentId });
+      } else if (listId) {
+        vocabularyContainer = await databaseService.loadList(listId);
+        if (!vocabularyContainer) {
+          console.error("[getClassifiedVocabulary] List not found");
+          return;
+        }
+        progress = await UserListProgress.findOne({ userId, listId });
+      } else {
+        console.error("[getClassifiedVocabulary] Neither assignmentId nor listId provided");
         return;
       }
       
       // Import helper function
       const { getClassifiedVocabularyForUI } = await import('../utils/assignmentProgressHelpers.js');
       
-      // Get classified vocabulary
-      const classified = await getClassifiedVocabularyForUI(studentId, assignmentId, assignment);
+      // Get classified vocabulary (works for both assignments and lists)
+      const classified = await getClassifiedVocabularyForUI(userId, targetId, vocabularyContainer, progress);
       
       console.log("[getClassifiedVocabulary] Buckets:", classified.summary);
       
