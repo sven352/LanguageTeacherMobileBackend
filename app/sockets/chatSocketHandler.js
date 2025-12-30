@@ -71,7 +71,7 @@ const chatSocketHandler = (socket) => {
     const { 
       roleplayActive, 
       assignmentVocabMode, 
-      assignmentId, 
+      practiceContext,
       selectedVocabularyIds, 
       minTurns, 
       minVocabUsed,
@@ -99,31 +99,55 @@ const chatSocketHandler = (socket) => {
     console.log("[startSession] Mode before vocab check:", socket.botService.mode); 
 
     // Initialize vocabulary practice session if in vocab mode
-    if (assignmentVocabMode && assignmentId && selectedVocabularyIds) {
+    if (assignmentVocabMode && practiceContext && selectedVocabularyIds) {
       try {
         console.log("[VocabSession] Starting vocabulary practice session", {
-          assignmentId,
+          practiceContext,
           vocabCount: selectedVocabularyIds.length,
           minTurns,
           minVocabUsed,
         });
 
-        // Load assignment and vocabulary items
-        const assignment = await Assignment.findById(assignmentId).lean();
-        if (!assignment) {
-          socket.emit("practiceSessionError", { message: "Assignment not found" });
+        // Route based on practice context type
+        let vocabularyItems;
+        
+        if (practiceContext.type === 'assignment') {
+          const { assignmentId } = practiceContext;
+          
+          // Load assignment and vocabulary items
+          const assignment = await Assignment.findById(assignmentId).lean();
+          if (!assignment) {
+            socket.emit("practiceSessionError", { message: "Assignment not found" });
+            return;
+          }
+
+          // Filter vocabulary items (includes all assignment vocabulary)
+          vocabularyItems = assignment.vocabulary.filter((item) =>
+            selectedVocabularyIds.includes(item._id.toString())
+          );
+        } else if (practiceContext.type === 'list') {
+          const { listId, userId } = practiceContext;
+          
+          // Load list and vocabulary items
+          const list = await List.findById(listId).lean();
+          if (!list) {
+            socket.emit("practiceSessionError", { message: "List not found" });
+            return;
+          }
+
+          // Filter vocabulary items
+          vocabularyItems = list.vocabularyItems.filter((item) =>
+            selectedVocabularyIds.includes(item._id.toString())
+          );
+        } else {
+          socket.emit("practiceSessionError", { message: "Unknown practice context type" });
           return;
         }
-
-        // Filter vocabulary items (includes all assignment vocabulary)
-        const vocabularyItems = assignment.vocabulary.filter((item) =>
-          selectedVocabularyIds.includes(item._id.toString())
-        );
 
         // Initialize vocab session tracking
         socket.vocabSession = {
           sessionId: `vocab-${Date.now()}-${socket.decoded._id}`,
-          assignmentId: assignmentId,
+          practiceContext: practiceContext,
           vocabularyItems: vocabularyItems,
           usedVocabIds: new Set(),
           turnCount: 0,
@@ -2997,7 +3021,7 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("finishVocabSession", async (data) => {
     try {
-      const { assignmentId } = data;
+      const { practiceContext } = data;
       
       if (!socket.vocabSession) {
         console.log("[VocabSession] No active session to finish");
@@ -3006,6 +3030,7 @@ const chatSocketHandler = (socket) => {
 
       console.log("[VocabSession] Finishing session:", {
         sessionId: socket.vocabSession.sessionId,
+        practiceContext: socket.vocabSession.practiceContext,
         turnCount: socket.vocabSession.turnCount,
         usedVocabCount: socket.vocabSession.usedVocabIds.size,
       });
@@ -3074,9 +3099,8 @@ const chatSocketHandler = (socket) => {
               socket.vocabSession.usedVocabIds.add(vocabId);
               
               // Save usage log
-              await VocabularyUsageLog.create({
+              const logData = {
                 studentId: socket.vocabSession.studentId,
-                assignmentId: socket.vocabSession.assignmentId,
                 vocabularyItemId: vocabId,
                 sessionType: "vocabChat",
                 usageType: "studentUsedCorrect",
@@ -3085,7 +3109,17 @@ const chatSocketHandler = (socket) => {
                 vocabTextMatched: vocabItem.studyLanguageText,
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
-              });
+              };
+              
+              // Add context-specific field
+              const { practiceContext } = socket.vocabSession;
+              if (practiceContext.type === 'assignment') {
+                logData.assignmentId = practiceContext.assignmentId;
+              } else if (practiceContext.type === 'list') {
+                logData.listId = practiceContext.listId;
+              }
+              
+              await VocabularyUsageLog.create(logData);
             }
           }
 
@@ -3099,9 +3133,8 @@ const chatSocketHandler = (socket) => {
               socket.vocabSession.usedVocabIds.add(vocabId);
               
               // Save usage log
-              await VocabularyUsageLog.create({
+              const logData = {
                 studentId: socket.vocabSession.studentId,
-                assignmentId: socket.vocabSession.assignmentId,
                 vocabularyItemId: vocabId,
                 sessionType: "vocabChat",
                 usageType: "studentUsedIncorrect",
@@ -3110,7 +3143,17 @@ const chatSocketHandler = (socket) => {
                 vocabTextMatched: vocabItem.studyLanguageText,
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
-              });
+              };
+              
+              // Add context-specific field
+              const { practiceContext } = socket.vocabSession;
+              if (practiceContext.type === 'assignment') {
+                logData.assignmentId = practiceContext.assignmentId;
+              } else if (practiceContext.type === 'list') {
+                logData.listId = practiceContext.listId;
+              }
+              
+              await VocabularyUsageLog.create(logData);
             }
           }
 
@@ -3121,9 +3164,8 @@ const chatSocketHandler = (socket) => {
             );
             if (vocabItem) {
               // Save exposure log
-              await VocabularyUsageLog.create({
+              const logData = {
                 studentId: socket.vocabSession.studentId,
-                assignmentId: socket.vocabSession.assignmentId,
                 vocabularyItemId: vocabId,
                 sessionType: "vocabChat",
                 usageType: "botExposed",
@@ -3132,7 +3174,17 @@ const chatSocketHandler = (socket) => {
                 vocabTextMatched: vocabItem.studyLanguageText,
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
-              });
+              };
+              
+              // Add context-specific field
+              const { practiceContext } = socket.vocabSession;
+              if (practiceContext.type === 'assignment') {
+                logData.assignmentId = practiceContext.assignmentId;
+              } else if (practiceContext.type === 'list') {
+                logData.listId = practiceContext.listId;
+              }
+              
+              await VocabularyUsageLog.create(logData);
             }
           }
 

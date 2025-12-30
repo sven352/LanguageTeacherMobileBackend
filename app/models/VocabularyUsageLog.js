@@ -14,7 +14,12 @@ const vocabularyUsageLogSchema = new mongoose.Schema(
     },
     assignmentId: {
       type: ObjectId,
-      required: true,
+      required: false,
+      index: true,
+    },
+    listId: {
+      type: ObjectId,
+      required: false,
       index: true,
     },
     vocabularyItemId: {
@@ -65,6 +70,7 @@ const vocabularyUsageLogSchema = new mongoose.Schema(
 
 // Compound indexes for efficient queries
 vocabularyUsageLogSchema.index({ studentId: 1, assignmentId: 1, vocabularyItemId: 1 });
+vocabularyUsageLogSchema.index({ studentId: 1, listId: 1, vocabularyItemId: 1 });
 vocabularyUsageLogSchema.index({ sessionId: 1, turnNumber: 1 });
 
 const VocabularyUsageLog = mongoose.model('VocabularyUsageLog', vocabularyUsageLogSchema);
