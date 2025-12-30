@@ -398,7 +398,7 @@ export function classifyItemsForUI(items, now = new Date()) {
     const srs = item.srs || initializeSRS();
     
     // Check if not started - this is the only exclusive bucket
-    if (srs.repetitions === 0 && !new Date(srs.lastReviewAt)) {
+    if (srs.repetitions === 0 && !srs.lastReviewAt) {
       notStarted.push(item);
       continue; // Skip other buckets for not started items
     }
