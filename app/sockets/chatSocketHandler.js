@@ -24,7 +24,7 @@ import Exercise from "../models/exerciseModel.js";
 import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import Assignment from "../models/assignments/assignments.js"; 
-import { List, UserListProgress } from "../models/lists/index.js";
+import { List, UserListProgress, ListReadingProgress } from "../models/lists/index.js";
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import { merge } from "openai/internal/qs/utils.mjs";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
@@ -2117,8 +2117,8 @@ const chatSocketHandler = (socket) => {
       
       // Trigger pre-generation for reading exercise if not already done (async, non-blocking)
       console.log("[loadList] Checking if reading exercise needs pre-generation");
-      const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
-      preGenerateReadingExercise(
+      const { preGenerateListReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+      preGenerateListReadingExercise(
         userId,
         listId,
         socket.studyLanguage,
@@ -3664,28 +3664,61 @@ Return ONLY valid JSON in this exact format:
       });
       
       } else if (practiceContext.type === 'list') {
-        const { listId, userId } = practiceContext;
+        const { listId } = practiceContext;
+        const userId = socket.decoded._id;
 
-        console.log("[ReadingExercise] Generating content for list practice");
-        
-        // For lists, use fixed difficulty level 3 (can be enhanced later with progress tracking)
-        const difficultyLevel = 3;
-        
-        // Generate reading text
-        socket.botService.uiLanguage = socket.uiLanguage;
-        socket.botService.studyLanguage = socket.studyLanguage;
-        
-        const readingText = await socket.botService.generateReadingText(
-          vocabularyItems,
-          difficultyLevel
-        );
-        
-        const vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+        // Get or create reading progress document for lists
+        const progress = await ListReadingProgress.getOrCreate(userId, listId);
 
-        // Generate comprehension questions
-        const numQuestions = 4; // Fixed for lists
+        let readingText, questions, difficultyLevel, vocabIds;
 
-        const questionsPrompt = `You are helping a language student practice reading comprehension.
+        // Check if we have valid pre-generated content
+        if (progress.hasValidPreGenerated()) {
+          console.log("[ReadingExercise] Using pre-generated content for list");
+          
+          // Consume pre-generated content
+          const preGenerated = progress.consumePreGenerated();
+          readingText = preGenerated.readingText;
+          questions = preGenerated.questions;
+          difficultyLevel = preGenerated.difficultyLevel;
+          vocabIds = preGenerated.vocabularyUsedIds;
+          
+          // Double-check that questions exist
+          if (!questions || questions.length === 0) {
+            console.warn("[ReadingExercise] Pre-generated content missing questions, regenerating");
+            questions = null; // Force question generation below
+          } else {
+            console.log("[ReadingExercise] Pre-generated list content loaded instantly", {
+              textLength: readingText.split(/\s+/).length,
+              questionsCount: questions.length,
+              difficultyLevel,
+            });
+          }
+        }
+        
+        if (!questions) {
+          console.log("[ReadingExercise] Generating content for list practice");
+          
+          // If we don't have reading text yet, generate it
+          if (!readingText) {
+            difficultyLevel = progress.currentDifficultyLevel;
+
+            // Generate reading text
+            socket.botService.uiLanguage = socket.uiLanguage;
+            socket.botService.studyLanguage = socket.studyLanguage;
+            
+            readingText = await socket.botService.generateReadingText(
+              vocabularyItems,
+              difficultyLevel
+            );
+            
+            vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+          }
+
+          // Generate comprehension questions
+          const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 based on difficulty
+
+          const questionsPrompt = `You are helping a language student practice reading comprehension.
 
 Reading Text:
 """
@@ -3696,7 +3729,7 @@ Generate exactly ${numQuestions} comprehension questions about this text IN ${so
 1. Test understanding of the text
 2. Be answerable based on the text content
 3. Target different parts of the text
-4. Be appropriate for intermediate level
+4. Be appropriate for difficulty level ${difficultyLevel} (1=beginner, 5=advanced)
 5. BE WRITTEN ENTIRELY IN ${socket.studyLanguage.toUpperCase()}
 
 Return ONLY valid JSON in this exact format:
@@ -3708,28 +3741,29 @@ Return ONLY valid JSON in this exact format:
   }
 ]`;
 
-        const questionsResponse = await socket.botService.chatModel.invoke([
-          { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
-          { role: "user", content: questionsPrompt }
-        ]);
+          const questionsResponse = await socket.botService.chatModel.invoke([
+            { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
+            { role: "user", content: questionsPrompt }
+          ]);
 
-        let questions;
-        try {
-          const content = questionsResponse.content.trim();
-          const jsonMatch = content.match(/\[[\s\S]*\]/);
-          questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
-        } catch (parseError) {
-          console.error("[ReadingExercise] Failed to parse questions, using fallback:", parseError);
-          questions = [
-            { id: "q1", question: "What is the main idea of this text?", relatedSectionIndex: 0 },
-            { id: "q2", question: "Can you describe what happened in the text?", relatedSectionIndex: 0 },
-            { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 },
-            { id: "q4", question: "How would you summarize this text?", relatedSectionIndex: 0 }
-          ];
+          try {
+            const content = questionsResponse.content.trim();
+            const jsonMatch = content.match(/\[[\s\S]*\]/);
+            questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+          } catch (parseError) {
+            console.error("[ReadingExercise] Failed to parse questions, using fallback:", parseError);
+            questions = [
+              { id: "q1", question: "What is the main idea of this text?", relatedSectionIndex: 0 },
+              { id: "q2", question: "Can you describe what happened in the text?", relatedSectionIndex: 0 },
+              { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 },
+              { id: "q4", question: "How would you summarize this text?", relatedSectionIndex: 0 }
+            ];
+          }
         }
 
-        // Create simple attempt ID for session tracking
-        const attemptId = `list-reading-${Date.now()}-${userId}`;
+        // Start new attempt
+        const attemptId = progress.startAttempt(readingText, difficultyLevel, vocabIds);
+        await progress.save();
 
         // Store attempt info in socket for later use
         socket.readingAttempt = {
@@ -3743,7 +3777,7 @@ Return ONLY valid JSON in this exact format:
 
         console.log("[ReadingExercise] List reading exercise ready", {
           attemptId,
-          textLength: socket.readingAttempt.textLength,
+          textLength: readingText.split(/\s+/).length,
           difficultyLevel,
           questionsCount: questions.length,
         });
@@ -3780,11 +3814,21 @@ Return ONLY valid JSON in this exact format:
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
         
-        // Only track for assignments (lists don't have progress documents yet)
+        // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
             studentId: socket.decoded._id,
             assignmentId: practiceContext.assignmentId,
+          });
+
+          if (progress) {
+            progress.trackInteraction(attemptId, 'wordExplained');
+            await progress.save();
+          }
+        } else if (practiceContext.type === 'list') {
+          const progress = await ListReadingProgress.findOne({
+            userId: socket.decoded._id,
+            listId: practiceContext.listId,
           });
 
           if (progress) {
@@ -3825,11 +3869,21 @@ Return ONLY valid JSON in this exact format:
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
         
-        // Only track for assignments (lists don't have progress documents yet)
+        // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
             studentId: socket.decoded._id,
             assignmentId: practiceContext.assignmentId,
+          });
+
+          if (progress) {
+            progress.trackInteraction(attemptId, 'sentenceTranslated');
+            await progress.save();
+          }
+        } else if (practiceContext.type === 'list') {
+          const progress = await ListReadingProgress.findOne({
+            userId: socket.decoded._id,
+            listId: practiceContext.listId,
           });
 
           if (progress) {
@@ -3872,11 +3926,21 @@ Return ONLY valid JSON in this exact format:
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
         
-        // Only track for assignments (lists don't have progress documents yet)
+        // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
             studentId: socket.decoded._id,
             assignmentId: practiceContext.assignmentId,
+          });
+
+          if (progress) {
+            progress.trackInteraction(attemptId, 'audioRequested');
+            await progress.save();
+          }
+        } else if (practiceContext.type === 'list') {
+          const progress = await ListReadingProgress.findOne({
+            userId: socket.decoded._id,
+            listId: practiceContext.listId,
           });
 
           if (progress) {
@@ -4375,19 +4439,38 @@ Return ONLY valid JSON in this exact format:
           console.error("[ReadingExercise] Error pre-generating next exercise:", error);
         });
       } else if (practiceContext.type === 'list') {
-        const { listId, userId } = practiceContext;
+        const { listId } = practiceContext;
+        const userId = socket.decoded._id;
 
-        // Update UserListProgress with reading metrics
-        const userProgress = await UserListProgress.findOne({
-          userId,
-          listId
+        // Find reading progress document that contains this attemptId
+        const readingProgress = await ListReadingProgress.findOne({ 
+          "attempts.attemptId": attemptId 
         });
+        
+        if (!readingProgress) {
+          console.warn("[ReadingExercise] ListReadingProgress not found for attemptId, creating simple completion");
+        } else {
+          // Get the attempt to retrieve textLength
+          const attempt = readingProgress.attempts.find(a => a.attemptId === attemptId);
+          const wordsRead = attempt?.textLength || 0;
 
-        if (userProgress) {
-          // Get words read from session
-          const wordsRead = socket.readingAttempt?.textLength || 0;
-          
-          if (wordsRead > 0) {
+          // Complete the attempt (parameters: attemptId, score, questionCount, timeSpent)
+          readingProgress.completeAttempt(attemptId, score, totalQuestions, timeSpent);
+          await readingProgress.save();
+
+          console.log("[ReadingExercise] List reading progress updated", {
+            score,
+            wordsRead,
+            newDifficultyLevel: readingProgress.currentDifficultyLevel
+          });
+
+          // Update UserListProgress with reading metrics
+          const userProgress = await UserListProgress.findOne({
+            userId,
+            listId
+          });
+
+          if (userProgress && wordsRead > 0) {
             // Update reading words for rank tracking
             if (!userProgress.rankMetrics) {
               userProgress.rankMetrics = {};
@@ -4410,16 +4493,69 @@ Return ONLY valid JSON in this exact format:
               totalExercises: userProgress.totalExercisesCompleted
             });
           }
-        } else {
-          console.warn("[ReadingExercise] UserListProgress not found for list completion");
+
+          // Send completion with updated difficulty level
+          socket.emit("readingExerciseCompleted", {
+            score,
+            timeSpent,
+            newDifficultyLevel: readingProgress.currentDifficultyLevel,
+            correctAnswers,
+            totalQuestions
+          });
+
+          // Trigger pre-generation for next exercise (async, non-blocking)
+          console.log("[ReadingExercise] Triggering pre-generation for next list exercise");
+          const { preGenerateListReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
+          preGenerateListReadingExercise(
+            userId,
+            listId,
+            socket.studyLanguage,
+            socket.uiLanguage
+          ).then((success) => {
+            if (success) {
+              console.log("[ReadingExercise] Next list exercise pre-generated successfully");
+            } else {
+              console.warn("[ReadingExercise] Failed to pre-generate next list exercise");
+            }
+          }).catch((error) => {
+            console.error("[ReadingExercise] Error pre-generating next list exercise:", error);
+          });
         }
 
-        socket.emit("readingExerciseCompleted", {
-          score,
-          timeSpent,
-          correctAnswers,
-          totalQuestions
-        });
+        if (!readingProgress) {
+          // Fallback if reading progress not found - still update UserListProgress
+          const userProgress = await UserListProgress.findOne({
+            userId,
+            listId
+          });
+
+          if (userProgress) {
+            const wordsRead = socket.readingAttempt?.textLength || 0;
+            
+            if (wordsRead > 0) {
+              if (!userProgress.rankMetrics) {
+                userProgress.rankMetrics = {};
+              }
+              userProgress.rankMetrics.readingWordsRead = 
+                (userProgress.rankMetrics.readingWordsRead || 0) + wordsRead;
+              
+              userProgress.totalExercisesCompleted = 
+                (userProgress.totalExercisesCompleted || 0) + 1;
+              userProgress.totalTimeSpentMinutes = 
+                (userProgress.totalTimeSpentMinutes || 0) + Math.round(timeSpent / 60);
+              userProgress.lastPracticeAt = new Date();
+
+              await userProgress.save();
+            }
+          }
+
+          socket.emit("readingExerciseCompleted", {
+            score,
+            timeSpent,
+            correctAnswers,
+            totalQuestions
+          });
+        }
       }
 
       // Clear session data

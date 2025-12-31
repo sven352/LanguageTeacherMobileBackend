@@ -416,7 +416,7 @@ export function classifyItemsForUI(items, now = new Date()) {
       srs.consecutiveFails >= 2 ||
       srs.easeFactor < 1.7
     );
-    console.log('[classifyItemsForUI] Item SRS state: lastResultQuality=', srs.lastResultQuality, 'consecutiveFails=', srs.consecutiveFails, 'easeFactor=', srs.easeFactor, 'isUnstable=', isUnstable);
+    // console.log('[classifyItemsForUI] Item SRS state: lastResultQuality=', srs.lastResultQuality, 'consecutiveFails=', srs.consecutiveFails, 'easeFactor=', srs.easeFactor, 'isUnstable=', isUnstable);
     
     if (isUnstable) {
       notSure.push(item);
@@ -432,13 +432,13 @@ export function classifyItemsForUI(items, now = new Date()) {
     }
   }
   
-  console.log('[classifyItemsForUI] Classification complete:', {
-    totalItems: items.length,
-    due: due.length,
-    notSure: notSure.length,
-    recentlyLearned: recentlyLearned.length,
-    notStarted: notStarted.length
-  });
+  // console.log('[classifyItemsForUI] Classification complete:', {
+  //   totalItems: items.length,
+  //   due: due.length,
+  //   notSure: notSure.length,
+  //   recentlyLearned: recentlyLearned.length,
+  //   notStarted: notStarted.length
+  // });
   
   return {
     due,

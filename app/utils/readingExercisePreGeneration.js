@@ -4,8 +4,13 @@
  */
 
 import ReadingExerciseProgress from '../models/assignments/ReadingExerciseProgress.js';
+import ListReadingProgress from '../models/lists/ListReadingProgress.js';
 import Assignment from '../models/assignments/assignments.js';
+import { List } from '../models/lists/index.js';
 import BotService from '../services/botService.js';
+
+// Simple in-memory locks to prevent concurrent pre-generation for same entity
+const preGenerationLocks = new Map();
 
 /**
  * Pre-generate the next reading exercise for a student
@@ -16,7 +21,18 @@ import BotService from '../services/botService.js';
  * @returns {Promise<boolean>} - True if pre-generation was successful
  */
 export async function preGenerateReadingExercise(studentId, assignmentId, studyLanguage, uiLanguage) {
+  const lockKey = `assignment:${studentId}:${assignmentId}`;
+  
+  // Check if already generating
+  if (preGenerationLocks.has(lockKey)) {
+    console.log('[PreGeneration] Already generating for this assignment, skipping');
+    return false;
+  }
+  
   try {
+    // Set lock
+    preGenerationLocks.set(lockKey, true);
+    
     console.log('[PreGeneration] Starting pre-generation for reading exercise', {
       studentId,
       assignmentId,
@@ -81,6 +97,9 @@ export async function preGenerateReadingExercise(studentId, assignmentId, studyL
   } catch (error) {
     console.error('[PreGeneration] Error pre-generating reading exercise:', error);
     return false;
+  } finally {
+    // Release the lock
+    preGenerationLocks.delete(lockKey);
   }
 }
 
@@ -141,4 +160,95 @@ Return ONLY valid JSON in this exact format:
   }
 
   return questions;
+}
+
+/**
+ * Pre-generate the next reading exercise for a user's list
+ * @param {string} userId - The user's ID
+ * @param {string} listId - The list ID
+ * @param {string} studyLanguage - Study language code (e.g., 'fr', 'es')
+ * @param {string} uiLanguage - UI language code (e.g., 'en', 'de')
+ * @returns {Promise<boolean>} - True if pre-generation was successful
+ */
+export async function preGenerateListReadingExercise(userId, listId, studyLanguage, uiLanguage) {
+  const lockKey = `list:${userId}:${listId}`;
+  
+  // Check if pre-generation is already in progress
+  if (preGenerationLocks.has(lockKey)) {
+    console.log('[PreGeneration] Pre-generation already in progress for list, skipping', { lockKey });
+    return false;
+  }
+  
+  // Set the lock
+  preGenerationLocks.set(lockKey, Date.now());
+  
+  try {
+    console.log('[PreGeneration] Starting pre-generation for list reading exercise', {
+      userId,
+      listId,
+      studyLanguage,
+      uiLanguage
+    });
+
+    // Get or create progress document
+    const progress = await ListReadingProgress.getOrCreate(userId, listId);
+
+    // Check if there's already valid pre-generated content
+    if (progress.hasValidPreGenerated()) {
+      console.log('[PreGeneration] Valid pre-generated content already exists for list, skipping');
+      return true;
+    }
+
+    // Get list vocabulary
+    const list = await List.findById(listId);
+    if (!list || !list.vocabulary || list.vocabulary.length === 0) {
+      console.warn('[PreGeneration] List not found or has no vocabulary');
+      return false;
+    }
+
+    const vocabularyItems = list.vocabulary;
+    const difficultyLevel = progress.currentDifficultyLevel;
+
+    console.log('[PreGeneration] Generating list content', {
+      vocabCount: vocabularyItems.length,
+      difficultyLevel
+    });
+
+    // Initialize bot service
+    const botService = new BotService();
+    botService.uiLanguage = uiLanguage;
+    botService.studyLanguage = studyLanguage;
+
+    // Generate reading text
+    const readingText = await botService.generateReadingText(vocabularyItems, difficultyLevel);
+
+    // Generate questions
+    const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions
+    const questions = await generateQuestions(
+      readingText,
+      difficultyLevel,
+      numQuestions,
+      studyLanguage,
+      botService
+    );
+
+    // Store pre-generated content
+    const vocabIds = vocabularyItems.map(item => item._id);
+    progress.storePreGenerated(readingText, questions, difficultyLevel, vocabIds);
+    await progress.save();
+
+    console.log('[PreGeneration] List pre-generation completed successfully', {
+      textLength: readingText.split(/\s+/).length,
+      questionsCount: questions.length,
+      difficultyLevel
+    });
+
+    return true;
+  } catch (error) {
+    console.error('[PreGeneration] Error pre-generating list reading exercise:', error);
+    return false;
+  } finally {
+    // Release the lock
+    preGenerationLocks.delete(lockKey);
+  }
 }
