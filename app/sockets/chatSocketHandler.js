@@ -14,7 +14,7 @@ import ExerciseBuilder from "../services/exerciseBuilder.js";
 import ExerciseBuilderNew from "../services/exerciseBuilderNew.js";
 import AssignmentExerciseBuilder from "../services/AssignmentExerciseBuilder.js";
 import SessionExerciseBuilder from "../services/SessionExerciseBuilder.js";
-import { calculateAssignmentStats, getVocabularyItemsWithStats, calculateClassAssignmentStats, getVocabularyItemsWithClassStats } from "../utils/assignmentStats.js";
+import { calculateAssignmentStats, getVocabularyItemsWithStats, calculateClassAssignmentStats, getVocabularyItemsWithClassStats, getVocabularyItemStats } from "../utils/assignmentStats.js";
 // import exerciseGenerator from "../services/tutor/nodes/exerciseGenerator.js";
 import {chunkArray} from "../utils/helper.js";
 // import generateExercisesForChunk from "../services/tutor/nodes/exerciseChunkGenerator.js";
@@ -2009,18 +2009,22 @@ const chatSocketHandler = (socket) => {
       // Load progress for each list and include vocabulary with stats for accurate progress circles
       const listsWithStats = await Promise.all(
         lists.map(async (list) => {
-          // Get full list with vocabulary
-          const fullList = await databaseService.loadList(list._id);
-          
           const progress = await UserListProgress.findOne({
             userId,
             listId: list._id
           });
           
-          // Add stats to vocabulary items (same as detail page)
-          const vocabularyWithStats = progress 
-            ? getVocabularyItemsWithStats(progress, fullList.vocabulary)
-            : fullList.vocabulary;
+          // Add stats to vocabulary items
+          const vocabularyWithStats = list.vocabulary.map((vocabItem) => {
+            const vocabProgress = progress 
+              ? progress.vocabularyProgress.find(vp => vp.vocabularyItemId.toString() === vocabItem._id.toString())
+              : null;
+
+            return {
+              ...vocabItem,
+              stats: vocabProgress ? getVocabularyItemStats(vocabProgress) : null
+            };
+          });
           
           const stats = progress ? {
             totalItems: progress.overallProgress.totalItems,

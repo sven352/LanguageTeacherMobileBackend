@@ -1299,17 +1299,16 @@ const loadAssignments = async (classId) => {
 // Optimized endpoint: Load only essential fields for assignment list (without vocabulary)
 const loadAssignmentsList = async (classId) => {
     const assignments = await Assignment.find({ classId })
-        .select('_id title startDate endDate status description studyLanguage knownLanguage')
+        .select('_id title startDate endDate status description studyLanguage knownLanguage vocabulary._id vocabulary.length')
         .sort({ createdAt: -1 })
         .lean();
     
     // Add vocabulary count without loading full vocabulary array
     const assignmentsWithCount = await Promise.all(
         assignments.map(async (assignment) => {
-            const fullAssignment = await Assignment.findById(assignment._id).select('vocabulary').lean();
             return {
                 ...assignment,
-                vocabularyCount: fullAssignment?.vocabulary?.length || 0
+                vocabularyCount: assignment?.vocabulary?.length || 0
             };
         })
     );
@@ -1350,17 +1349,20 @@ const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt
 
 const loadListOfLists = async (userId) => {
     const lists = await List.find({ ownerId: userId })
-        .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage')
+        .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage vocabulary._id vocabulary.length'  )
         .sort({ updatedAt: -1 })
         .lean();
     
-    // Add vocabulary count without loading full vocabulary array
+    // show length of each list
+    for (let list of lists) {
+        console.log("list id:", list._id, "vocabulary length:", list.vocabulary.length);
+    }
+    // Add vocabulary count
     const listsWithCount = await Promise.all(
         lists.map(async (list) => {
-            const fullList = await List.findById(list._id).select('vocabulary').lean();
             return {
                 ...list,
-                vocabularyCount: fullList?.vocabulary?.length || 0
+                vocabularyCount: list?.vocabulary?.length || 0
             };
         })
     );
