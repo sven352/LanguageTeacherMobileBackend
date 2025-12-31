@@ -176,7 +176,7 @@ const chatSocketHandler = (socket) => {
 
         // Send bot greeting message to start the conversation
         try {
-          const greetingPrompt = `Hello! Ready to practice your vocabulary? Let's have a natural conversation using the words you're learning. What would you like to talk about?`;
+          const greetingPrompt = `Hello!`;
           
           // Use conversation method to generate greeting
           await socket.botService.conversation(greetingPrompt, socket);
@@ -367,21 +367,58 @@ const chatSocketHandler = (socket) => {
       console.log("saved ************");
       
       // Track speaking words for rank system if in vocab session (speaking practice)
-      if (socket.vocabSession && socket.vocabSession.assignmentId) {
+      if (socket.vocabSession) {
         try {
           const { countWords, capWordCount } = await import('../utils/rankSystem.js');
           const wordCount = capWordCount(countWords(transcript));
           
           if (wordCount > 0) {
-            const studentProgress = await StudentAssignmentProgress.findOne({
-              studentId: socket.vocabSession.studentId,
-              assignmentId: socket.vocabSession.assignmentId
-            });
-            
-            if (studentProgress) {
-              studentProgress.addSpeakingWords(wordCount);
-              await studentProgress.save();
-              console.log(`[audioMessage] Tracked ${wordCount} speaking words for rank system`);
+            if (socket.vocabSession.practiceContext.type === 'assignment') {
+              const studentProgress = await StudentAssignmentProgress.findOne({
+                studentId: socket.vocabSession.studentId,
+                assignmentId: socket.vocabSession.practiceContext.assignmentId
+              });
+              
+              if (studentProgress) {
+                studentProgress.addSpeakingWords(wordCount);
+                await studentProgress.save();
+                console.log(`[audioMessage] Tracked ${wordCount} speaking words for assignment`);
+              }
+            } else if (socket.vocabSession.practiceContext.type === 'list') {
+              let userProgress = await UserListProgress.findOne({
+                userId: socket.vocabSession.studentId,
+                listId: socket.vocabSession.practiceContext.listId
+              });
+              
+              if (!userProgress) {
+                // Create new progress document if it doesn't exist
+                const list = await List.findById(socket.vocabSession.practiceContext.listId);
+                if (list) {
+                  userProgress = new UserListProgress({
+                    userId: socket.vocabSession.studentId,
+                    listId: socket.vocabSession.practiceContext.listId,
+                    vocabularyProgress: list.vocabulary.map(item => ({
+                      vocabularyItemId: item._id,
+                      status: 'not_started',
+                      attemptsCount: 0,
+                      correctCount: 0,
+                      incorrectCount: 0
+                    })),
+                    overallProgress: {
+                      totalItems: list.vocabulary.length,
+                      masteredItems: 0,
+                      inProgressItems: 0,
+                      notStartedItems: list.vocabulary.length
+                    }
+                  });
+                }
+              }
+              
+              if (userProgress) {
+                userProgress.addSpeakingWords(wordCount);
+                await userProgress.save();
+                console.log(`[audioMessage] Tracked ${wordCount} speaking words for list`);
+              }
             }
           }
         } catch (error) {
@@ -422,21 +459,58 @@ const chatSocketHandler = (socket) => {
     await message.save();
 
     // Track speaking words for rank system if in vocab session (speaking practice)
-    if (socket.vocabSession && socket.vocabSession.assignmentId) {
+    if (socket.vocabSession) {
       try {
         const { countWords, capWordCount } = await import('../utils/rankSystem.js');
         const wordCount = capWordCount(countWords(text));
         
         if (wordCount > 0) {
-          const studentProgress = await StudentAssignmentProgress.findOne({
-            studentId: socket.vocabSession.studentId,
-            assignmentId: socket.vocabSession.assignmentId
-          });
-          
-          if (studentProgress) {
-            studentProgress.addSpeakingWords(wordCount);
-            await studentProgress.save();
-            console.log(`[textMessage] Tracked ${wordCount} speaking words for rank system`);
+          if (socket.vocabSession.practiceContext.type === 'assignment') {
+            const studentProgress = await StudentAssignmentProgress.findOne({
+              studentId: socket.vocabSession.studentId,
+              assignmentId: socket.vocabSession.practiceContext.assignmentId
+            });
+            
+            if (studentProgress) {
+              studentProgress.addSpeakingWords(wordCount);
+              await studentProgress.save();
+              console.log(`[textMessage] Tracked ${wordCount} speaking words for assignment`);
+            }
+          } else if (socket.vocabSession.practiceContext.type === 'list') {
+            let userProgress = await UserListProgress.findOne({
+              userId: socket.vocabSession.studentId,
+              listId: socket.vocabSession.practiceContext.listId
+            });
+            
+            if (!userProgress) {
+              // Create new progress document if it doesn't exist
+              const list = await List.findById(socket.vocabSession.practiceContext.listId);
+              if (list) {
+                userProgress = new UserListProgress({
+                  userId: socket.vocabSession.studentId,
+                  listId: socket.vocabSession.practiceContext.listId,
+                  vocabularyProgress: list.vocabulary.map(item => ({
+                    vocabularyItemId: item._id,
+                    status: 'not_started',
+                    attemptsCount: 0,
+                    correctCount: 0,
+                    incorrectCount: 0
+                  })),
+                  overallProgress: {
+                    totalItems: list.vocabulary.length,
+                    masteredItems: 0,
+                    inProgressItems: 0,
+                    notStartedItems: list.vocabulary.length
+                  }
+                });
+              }
+            }
+            
+            if (userProgress) {
+              userProgress.addSpeakingWords(wordCount);
+              await userProgress.save();
+              console.log(`[textMessage] Tracked ${wordCount} speaking words for list`);
+            }
           }
         }
       } catch (error) {
@@ -3254,13 +3328,15 @@ const chatSocketHandler = (socket) => {
             }
           }
 
-          // Update StudentAssignmentProgress with vocab usage
-          await updateAssignmentProgressFromVocabChat(
-            socket.vocabSession.studentId,
-            socket.vocabSession.assignmentId,
-            evaluation,
-            currentTurnCount
-          );
+          // Update StudentAssignmentProgress with vocab usage (only for assignments)
+          if (socket.vocabSession.practiceContext.type === 'assignment') {
+            await updateAssignmentProgressFromVocabChat(
+              socket.vocabSession.studentId,
+              socket.vocabSession.practiceContext.assignmentId,
+              evaluation,
+              currentTurnCount
+            );
+          }
 
           // Emit progress update to frontend with evaluation results
           socket.emit("vocabUsed", {

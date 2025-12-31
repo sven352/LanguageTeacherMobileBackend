@@ -272,7 +272,7 @@ class BotService {
       this.chatHistory.push(new AIMessage(response));
       this.chatHistroyString += `User: ${userMessage}\nAi: ${response}\n`;
       // console.log("chat history", this.chatHistory);
-      console.log("chat history string", this.chatHistroyString);
+      console.log("chat history string:", this.chatHistroyString);
       if (this.roleplay.active) {
         if (this.roleplay.currentTask) {
           console.log("check completion");
