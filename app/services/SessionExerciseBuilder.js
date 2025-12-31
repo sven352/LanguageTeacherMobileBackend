@@ -9,7 +9,7 @@
  * - Softmax sampling for probabilistic selection
  */
 
-import { getBestExerciseForItem } from '../utils/exerciseScoring.js';
+// import { getBestExerciseForItem } from '../utils/exerciseScoring.js';
 import { 
   buildProficiencyProfile, 
   determineVocabItemStage 

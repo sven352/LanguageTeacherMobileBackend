@@ -3,12 +3,10 @@
 import express from "express";
 import cors from "cors";
 import passport from "passport";
-import session from "express-session";
 import dotenv from "dotenv";
 import helmet from "helmet";
 import connectMongoDB from "./db/mongodbConnection.js";
 import { Server } from "socket.io";
-import { verifyTokenSocket } from "./utils/verifyToken.js";
 
 import BotService from "./services/botService.js";
 
@@ -19,12 +17,9 @@ import userRoutes from "./api/routes/userRoutes.js";
 import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
 import chatSocketHandler from "./sockets/chatSocketHandler.js";
-import flashCardsRoutes from "./api/routes/flashCardRoutes.js";
 import translationsRoutes from "./api/routes/translationsRoutes.js";
 import "./auth/googleStrategy.js";
 import config from "../config/config.js";
-import https from "https";
-import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 // import WebSocket from "ws";
@@ -84,7 +79,6 @@ app.use("/", authRoutes);
 app.use("/", userRoutes);
 app.use("/chat", chatRoutes);
 app.use("/", settingsRoutes);
-app.use("/", flashCardsRoutes);
 app.use("/", translationsRoutes);
 
 // in production
