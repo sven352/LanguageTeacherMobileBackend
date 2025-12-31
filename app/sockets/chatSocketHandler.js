@@ -4689,47 +4689,7 @@ Return ONLY valid JSON in this exact format:
     }
   });
 
-  /**
-   * Get overall rank information across all assignments
-   */
-  socket.on("getOverallRankInfo", async () => {
-    try {
-      const studentId = socket.decoded._id;
 
-      console.log("[getOverallRankInfo]", { studentId });
-
-      const allProgress = await StudentAssignmentProgress.find({ studentId });
-
-      // Aggregate metrics across all assignments
-      const aggregatedMetrics = allProgress.reduce((acc, progress) => {
-        if (progress.rankMetrics) {
-          acc.vocabGamesPlayed += progress.rankMetrics.vocabGamesPlayed || 0;
-          acc.readingWordsRead += progress.rankMetrics.readingWordsRead || 0;
-          acc.speakingWordsProduced += progress.rankMetrics.speakingWordsProduced || 0;
-        }
-        return acc;
-      }, {
-        vocabGamesPlayed: 0,
-        readingWordsRead: 0,
-        speakingWordsProduced: 0
-      });
-
-      const { getAllRankInfo } = await import('../utils/rankSystem.js');
-      const rankInfo = getAllRankInfo(aggregatedMetrics);
-
-      socket.emit("overallRankInfo", {
-        metrics: aggregatedMetrics,
-        rankInfo,
-        assignmentCount: allProgress.length
-      });
-
-    } catch (error) {
-      console.error("[getOverallRankInfo] Error:", error);
-      socket.emit("rankInfoError", {
-        message: "Failed to retrieve overall rank information"
-      });
-    }
-  });
 
   /**
    * Get rank leaderboard for an assignment
