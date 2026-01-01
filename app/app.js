@@ -16,12 +16,13 @@ import authRoutes from "./api/routes/authRoutes.js";
 import userRoutes from "./api/routes/userRoutes.js";
 import chatRoutes from "./api/routes/chatRoutes.js";
 import settingsRoutes from "./api/routes/settingsRoutes.js";
-import chatSocketHandler from "./sockets/chatSocketHandler.js";
+import socketHandler from "./sockets/chatSocketHandler.js";
 import translationsRoutes from "./api/routes/translationsRoutes.js";
 import "./auth/googleStrategy.js";
 import config from "../config/config.js";
 import path from "path";
 import { fileURLToPath } from "url";
+import { initIo } from "./sockets/io.js";
 // import WebSocket from "ws";
 dotenv.config();
 
@@ -55,7 +56,7 @@ app.use(cors({
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
-    
+
     const allowedOrigins = config.getAllowedOrigins();
     if (allowedOrigins.indexOf(origin) === -1) {
       const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
@@ -123,13 +124,7 @@ const server = app.listen(PORT, () => {
 });
 
 // socket.io
-const io = new Server(server, {
-  connectionStateRecovery: {}, // TODO: use different approach to recover connection state as this is not alwys scalable
-  cors: {
-    origin: "*",
-    methods: ["GET", "POST"],
-  },
-});
+const io = await initIo(server);
 
 
 
@@ -137,7 +132,7 @@ const io = new Server(server, {
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id);
   socket.botService = new BotService();
-  chatSocketHandler(socket);
+  socketHandler(socket);
 });
 
 export default app;

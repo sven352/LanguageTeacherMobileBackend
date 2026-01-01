@@ -14,7 +14,7 @@ import { calculateAssignmentStats, getVocabularyItemsWithStats, calculateClassAs
 import Exercise from "../models/exerciseModel.js";
 import StudentAssignmentProgress from "../models/assignments/StudentAssignmentProgress.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
-import Assignment from "../models/assignments/assignments.js"; 
+import Assignment from "../models/assignments/assignments.js";
 import { List, UserListProgress, ListReadingProgress } from "../models/lists/index.js";
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import evaluateUserAnswer from "../services/tutor/nodes/evaluateUserAnswer.js";
@@ -23,6 +23,13 @@ import lessonBuilder from '../services/lessonBuilder.js';
 import { ObjectId } from "mongodb";
 import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgress.js";
 import evaluateVocabularyUsage from "../services/evaluateVocabularyUsage.js";
+
+import { SETTINGS_EVENTS } from "./events/settingsEvents.js";
+import { CHAT_EVENTS } from "./events/chatEvents.js";
+
+import settingsHandler from "./handlers/settingsHandlers.js";
+import chatHandlers from "./handlers/chatHandlers.js";
+
 // console.log("Initializing chatSocketHandler");
 // import processText from '../utils/processText.js';
 const transcriptionService = new TranscriptionService();
@@ -33,619 +40,29 @@ const transcriptionService = new TranscriptionService();
 const classifiedVocabCache = new Map();
 const CACHE_TTL = 2000; // 2 seconds
 
-const chatSocketHandler = (socket) => {
-  socket.use(verifyTokenSocket(socket));
-  // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
-  socket.on("connect", () => {
-    console.log("connection, creating botService");
-    socket.botService = new BotService();
-  });
-  
-  // Allow client to update study language dynamically
-  socket.on("updateStudyLanguage", (data) => {
-    const { studyLanguage } = data;
-    if (studyLanguage) {
-      console.log(`[updateStudyLanguage] Updating from ${socket.studyLanguage} to ${studyLanguage}`);
-      socket.studyLanguage = studyLanguage;
-      if (socket.botService) {
-        socket.botService.studyLanguage = studyLanguage;
-      }
-      socket.emit("studyLanguageUpdated", { studyLanguage });
-    }
-  });
-  
-  socket.on("startSession", async (data) => {
-    console.log("[startSession] Starting new session:", data);
-    const { 
-      roleplayActive, 
-      assignmentVocabMode, 
-      practiceContext,
-      selectedVocabularyIds, 
-      minTurns, 
-      minVocabUsed,
-      studyLanguage 
-    } = data;
-    
-    // If studyLanguage is provided in the request, update socket immediately
-    if (studyLanguage && studyLanguage !== socket.studyLanguage) {
-      console.log(`[startSession] Updating studyLanguage from ${socket.studyLanguage} to ${studyLanguage}`);
-      socket.studyLanguage = studyLanguage;
-    }
-    
-    // Update bot service with current user context
-    socket.botService.uiLanguage = socket.uiLanguage;
-    socket.botService.studyLanguage = socket.studyLanguage;
-    socket.botService.userName = socket.decoded.username;
-    
-    // Reset history (this will also reset mode unless roleplay is active)
-    socket.botService.resetHistory();
-    
-    // Set roleplay state
-    socket.botService.roleplay.active = roleplayActive;
-    
-    console.log("[startSession] Languages set - UI:", socket.uiLanguage, "Study:", socket.studyLanguage);
-    console.log("[startSession] Mode before vocab check:", socket.botService.mode); 
-
-    // Initialize vocabulary practice session if in vocab mode
-    if (assignmentVocabMode && practiceContext && selectedVocabularyIds) {
-      try {
-        console.log("[VocabSession] Starting vocabulary practice session", {
-          practiceContext,
-          vocabCount: selectedVocabularyIds.length,
-          minTurns,
-          minVocabUsed,
-        });
-
-        // Route based on practice context type
-        let vocabularyItems;
-        
-        if (practiceContext.type === 'assignment') {
-          const { assignmentId } = practiceContext;
-          
-          // Load assignment and vocabulary items
-          const assignment = await Assignment.findById(assignmentId).lean();
-          if (!assignment) {
-            socket.emit("practiceSessionError", { message: "Assignment not found" });
-            return;
-          }
-
-          // Filter vocabulary items (includes all assignment vocabulary)
-          vocabularyItems = assignment.vocabulary.filter((item) =>
-            selectedVocabularyIds.includes(item._id.toString())
-          );
-        } else if (practiceContext.type === 'list') {
-          const { listId, userId } = practiceContext;
-          
-          // Load list and vocabulary items
-          const list = await List.findById(listId).lean();
-          if (!list) {
-            socket.emit("practiceSessionError", { message: "List not found" });
-            return;
-          }
-
-          // Filter vocabulary items
-          vocabularyItems = list.vocabulary.filter((item) =>
-            selectedVocabularyIds.includes(item._id.toString())
-          );
-        } else {
-          socket.emit("practiceSessionError", { message: "Unknown practice context type" });
-          return;
-        }
-
-        // Initialize vocab session tracking
-        socket.vocabSession = {
-          sessionId: `vocab-${Date.now()}-${socket.decoded._id}`,
-          practiceContext: practiceContext,
-          vocabularyItems: vocabularyItems,
-          usedVocabIds: new Set(),
-          turnCount: 0,
-          minTurns: minTurns || 10,
-          minVocabUsed: minVocabUsed || Math.max(5, Math.ceil(vocabularyItems.length * 0.6)),
-          studentId: socket.decoded._id,
-          startedAt: new Date(),
-          hasEmittedEligible: false,
-        };
-
-        // Configure bot service for vocabulary mode
-        const vocabWords = vocabularyItems
-          .map((item) => item.studyLanguageText)
-          .join(", ");
-        
-        console.log("[VocabSession] Switching to vocabMode from:", socket.botService.mode);
-        socket.botService.mode = "vocabMode";
-        socket.botService.vocabWords = vocabWords;
-
-        console.log("[VocabSession] Session initialized:", {
-          sessionId: socket.vocabSession.sessionId,
-          mode: socket.botService.mode,
-          vocabCount: vocabularyItems.length,
-          vocabWords: vocabWords.substring(0, 100) + "...",
-        });
-
-        // Send bot greeting message to start the conversation
-        try {
-          const greetingPrompt = `Hello!`;
-          
-          // Use conversation method to generate greeting
-          await socket.botService.conversation(greetingPrompt, socket);
-          
-          console.log("[VocabSession] Sent greeting message");
-        } catch (error) {
-          console.error("[VocabSession] Error sending greeting:", error);
-        }
-      } catch (error) {
-        console.error("[VocabSession] Error starting session:", error);
-        socket.emit("practiceSessionError", { 
-          message: "Failed to start vocabulary practice session" 
-        });
-      }
-    } else {
-      // Ensure normal chat mode is set when not in vocab mode
-      console.log("[startSession] Normal chat mode - ensuring default settings");
-      socket.botService.mode = "grammarCorrection";
-      socket.botService.vocabWords = undefined;
-      
-      // Clean up any existing vocab session
-      if (socket.vocabSession) {
-        console.log("[startSession] Cleaning up previous vocab session");
-        delete socket.vocabSession;
-      }
-    }
-    
-    console.log(
-      "[startSession] Final state - Languages:",
-      "UI:", socket.uiLanguage, "/", socket.botService.uiLanguage,
-      "Study:", socket.studyLanguage, "/", socket.botService.studyLanguage,
-      "User:", socket.botService.userName,
-      "Mode:", socket.botService.mode,
-      "Roleplay:", roleplayActive,
-      "VocabMode:", assignmentVocabMode
-    );
-  });
-  socket.on("resetChatHistory", async () => {
-    console.log("[resetChatHistory] Resetting chat history");
-    if (!socket.botService) {
-      console.log("[resetChatHistory] BotService not found, creating new instance");
+const socketHandler = (io) => {
+  io.on("connection", (socket) => {
+    console.log("New socket connection:", socket.id);
+    socket.use(verifyTokenSocket(socket));
+    // console.log("socket languages start:", socket.uiLanguage, socket.studyLanguage)
+    socket.on("connect", () => {
+      console.log("connection, creating botService");
       socket.botService = new BotService();
-      socket.botService.uiLanguage = socket.uiLanguage;
-      socket.botService.studyLanguage = socket.studyLanguage;
-      socket.botService.userName = socket.decoded.username;
-    }
-    
-    // Reset history (this will reset mode to default unless in roleplay)
-    socket.botService.resetHistory();
-    
-    // Clean up vocab session if exists
-    if (socket.vocabSession) {
-      console.log("[resetChatHistory] Cleaning up vocab session");
-      delete socket.vocabSession;
-    }
-    
-    console.log("[resetChatHistory] State after reset - Mode:", socket.botService.mode, "Roleplay:", socket.botService.roleplay.active);
-    
-    if (socket.botService.roleplay.active) {
-      socket.emit("tasksReset");
-    }
-    socket.emit("chatHistoryReset");
-  });
-
-  socket.on("audioMessage", async (data) => {
-    const { messageId, audioData, exerciseId, getTranscription, fileExtension, language, prompt } = data;
-    const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
-    // Use provided language or fall back to socket's studyLanguage for exercise transcriptions
-    const transcriptionLanguage = language || (getTranscription ? socket.studyLanguage : null);
-    console.log("audioMessage received - messageId:", messageId, "exerciseId:", exerciseId, "hasAudioData:", !!audioData, "audioDataSize:", audioData?.byteLength || 0, "format:", extension, "language:", transcriptionLanguage, "prompt:", prompt);
-    
-    if (!audioData) {
-      console.error("No audioData provided in audioMessage event");
-      socket.emit("message", {
-        messageId: messageId,
-        exerciseId: exerciseId,
-        sender: "system",
-        text: "Error: No audio data received",
-      });
-      return;
-    }
-    
-    if (audioData.byteLength === 0) {
-      console.error("Empty audioData buffer received");
-      socket.emit("message", {
-        messageId: messageId,
-        exerciseId: exerciseId,
-        sender: "system",
-        text: "Error: Empty audio file",
-      });
-      return;
-    }
-    
-    let transcript = "";
-    let transcriptionFailed = false;
-    try {
-      transcript = await transcriptionService.transcribe(audioData, extension, transcriptionLanguage, prompt);
-      console.log("transcript", transcript);
-    } catch (error) {
-      console.error("Error during transcription:", error);
-      transcriptionFailed = true;
-      
-      // For exercises, emit with transcriptionFailed flag so frontend can handle it
-      // For chat, emit error message
-      if (getTranscription) {
-        socket.emit("message", {
-          messageId: messageId,
-          exerciseId: exerciseId,
-          sender: "system",
-          text: "",
-          transcriptionFailed: true,
-          error: "Transcription failed. Please try again.",
-        });
-      } else {
-        // For chat, emit error notification instead of cluttering chat with system messages
-        socket.emit("transcriptionError", {
-          messageId: messageId,
-          error: "Audio Transcription failed. Please try again or try writing your message.",
-        });
-      }
-      return;
-    }
-    
-    // Determine correct MIME type for audio data URL based on file extension
-    let mimeType = 'audio/mpeg'; // default
-    switch (extension) {
-      case '.m4a':
-      case '.mp4':
-        mimeType = 'audio/mp4';
-        break;
-      case '.webm':
-        mimeType = 'audio/webm';
-        break;
-      case '.ogg':
-      case '.oga':
-        mimeType = 'audio/ogg';
-        break;
-      case '.wav':
-        mimeType = 'audio/wav';
-        break;
-      case '.mp3':
-        mimeType = 'audio/mpeg';
-        break;
-    }
-    
-    const audioBuffer = Buffer.from(audioData);
-    const base64 = audioBuffer.toString("base64");
-    socket.emit("message", {
-      messageId: messageId,
-      exerciseId: exerciseId, // Pass through exerciseId for routing to correct component
-      sender: "user",
-      blobUrl: `data:${mimeType};base64,${base64}`,
-      text: transcript,
-    });
-    
-    // Only continue with bot conversation if not just transcribing for exercises
-    let botResponse = null;
-    if (!getTranscription) {
-      botResponse = await socket.botService.conversation(transcript, socket);
-      console.log("[audioMessage] Bot response received, length:", botResponse?.length);
-    }
-
-    // Only save messages for chat (not for exercise transcriptions)
-    if (!getTranscription && messageId) {
-      //SAVE TRANSCRIPTED MESSAGES USER AND AUDIO MESSAGE
-      const message = new Message({
-        user_Id: socket.decoded._id,
-        username: socket.decoded.username,
-        chatId: socket.id,
-        messageId: messageId,
-        text: transcript,
-        role: "user",
-        language: socket.studyLanguage,
-      });
-      const audioMessage = new AudioMessage({
-        user_Id: socket.decoded._id,
-        username: socket.decoded.username,
-        chatId: socket.id,
-        messageId: messageId,
-        text: transcript,
-        role: "user",
-        language: socket.studyLanguage,
-        audioData: audioData,
-      });
-      console.log("saving ************");
-      await message.save();
-      await audioMessage.save();
-      console.log("saved ************");
-      
-      // Track speaking words for rank system if in vocab session (speaking practice)
-      if (socket.vocabSession) {
-        try {
-          const { countWords, capWordCount } = await import('../utils/rankSystem.js');
-          const wordCount = capWordCount(countWords(transcript));
-          
-          if (wordCount > 0) {
-            if (socket.vocabSession.practiceContext.type === 'assignment') {
-              const studentProgress = await StudentAssignmentProgress.findOne({
-                studentId: socket.vocabSession.studentId,
-                assignmentId: socket.vocabSession.practiceContext.assignmentId
-              });
-              
-              if (studentProgress) {
-                studentProgress.addSpeakingWords(wordCount);
-                await studentProgress.save();
-                console.log(`[audioMessage] Tracked ${wordCount} speaking words for assignment`);
-              }
-            } else if (socket.vocabSession.practiceContext.type === 'list') {
-              let userProgress = await UserListProgress.findOne({
-                userId: socket.vocabSession.studentId,
-                listId: socket.vocabSession.practiceContext.listId
-              });
-              
-              if (!userProgress) {
-                // Create new progress document if it doesn't exist
-                const list = await List.findById(socket.vocabSession.practiceContext.listId);
-                if (list) {
-                  userProgress = new UserListProgress({
-                    userId: socket.vocabSession.studentId,
-                    listId: socket.vocabSession.practiceContext.listId,
-                    vocabularyProgress: list.vocabulary.map(item => ({
-                      vocabularyItemId: item._id,
-                      status: 'not_started',
-                      attemptsCount: 0,
-                      correctCount: 0,
-                      incorrectCount: 0
-                    })),
-                    overallProgress: {
-                      totalItems: list.vocabulary.length,
-                      masteredItems: 0,
-                      inProgressItems: 0,
-                      notStartedItems: list.vocabulary.length
-                    }
-                  });
-                }
-              }
-              
-              if (userProgress) {
-                userProgress.addSpeakingWords(wordCount);
-                await userProgress.save();
-                console.log(`[audioMessage] Tracked ${wordCount} speaking words for list`);
-              }
-            }
-          }
-        } catch (error) {
-          console.error("[audioMessage] Error tracking speaking words:", error);
-        }
-      }
-    }
-
-    // Evaluate vocabulary usage if in vocab practice mode (same as textMessage)
-    console.log("[audioMessage] Checking vocab session:", {
-      hasVocabSession: !!socket.vocabSession,
-      hasBotResponse: !!botResponse,
-    });
-    if (socket.vocabSession && botResponse) {
-      console.log("[audioMessage] Calling evaluateAndTrackVocabUsage...");
-      await evaluateAndTrackVocabUsage(transcript, botResponse, socket);
-    }
-  });
-
-  socket.on("textMessage", async (data) => {
-    const { text, messageId } = data;
-    console.log("text", text);
-    console.log(socket.uiLanguage, socket.studyLanguage);
-    const botResponse = await socket.botService.conversation(text, socket);
-    console.log("[textMessage] Bot response received, length:", botResponse?.length);
-
-    ///SAVE TEXT MESSAGES USER
-    const message = new Message({
-      user_Id: socket.decoded._id,
-      username: socket.decoded.username,
-      chatId: socket.id,
-      messageId: messageId,
-      text: text,
-      role: "user",
-      language: socket.studyLanguage, // TODO: get language from user"
-    });
-    console.log("******************* to save message");
-    await message.save();
-
-    // Track speaking words for rank system if in vocab session (speaking practice)
-    if (socket.vocabSession) {
-      try {
-        const { countWords, capWordCount } = await import('../utils/rankSystem.js');
-        const wordCount = capWordCount(countWords(text));
-        
-        if (wordCount > 0) {
-          if (socket.vocabSession.practiceContext.type === 'assignment') {
-            const studentProgress = await StudentAssignmentProgress.findOne({
-              studentId: socket.vocabSession.studentId,
-              assignmentId: socket.vocabSession.practiceContext.assignmentId
-            });
-            
-            if (studentProgress) {
-              studentProgress.addSpeakingWords(wordCount);
-              await studentProgress.save();
-              console.log(`[textMessage] Tracked ${wordCount} speaking words for assignment`);
-            }
-          } else if (socket.vocabSession.practiceContext.type === 'list') {
-            let userProgress = await UserListProgress.findOne({
-              userId: socket.vocabSession.studentId,
-              listId: socket.vocabSession.practiceContext.listId
-            });
-            
-            if (!userProgress) {
-              // Create new progress document if it doesn't exist
-              const list = await List.findById(socket.vocabSession.practiceContext.listId);
-              if (list) {
-                userProgress = new UserListProgress({
-                  userId: socket.vocabSession.studentId,
-                  listId: socket.vocabSession.practiceContext.listId,
-                  vocabularyProgress: list.vocabulary.map(item => ({
-                    vocabularyItemId: item._id,
-                    status: 'not_started',
-                    attemptsCount: 0,
-                    correctCount: 0,
-                    incorrectCount: 0
-                  })),
-                  overallProgress: {
-                    totalItems: list.vocabulary.length,
-                    masteredItems: 0,
-                    inProgressItems: 0,
-                    notStartedItems: list.vocabulary.length
-                  }
-                });
-              }
-            }
-            
-            if (userProgress) {
-              userProgress.addSpeakingWords(wordCount);
-              await userProgress.save();
-              console.log(`[textMessage] Tracked ${wordCount} speaking words for list`);
-            }
-          }
-        }
-      } catch (error) {
-        console.error("[textMessage] Error tracking speaking words:", error);
-      }
-    }
-
-    // Evaluate vocabulary usage if in vocab practice mode
-    console.log("[textMessage] Checking vocab session:", {
-      hasVocabSession: !!socket.vocabSession,
-      hasBotResponse: !!botResponse,
-    });
-    if (socket.vocabSession && botResponse) {
-      console.log("[textMessage] Calling evaluateAndTrackVocabUsage...");
-      await evaluateAndTrackVocabUsage(text, botResponse, socket);
-    }
-  });
-
-  socket.on("translateMessage", async (data) => {
-    const translationService = new TranslationService();
-    const { text, messageId } = data;
-    console.log("text", text);
-    const translatedText = await translationService.translate(
-      text,
-      socket.uiLanguage
-    );
-    socket.emit("translated", { messageId: messageId, text: translatedText });
-  });
-
-  socket.on("explainWord", async (data) => {
-    // const botService = new BotService(socket.uiLanguage, socket.studyLanguage);
-    // const { message, word, messageId } = data;
-    // const displayText = await botService.explainWord(message, word);
-    socket.botService.uiLanguage = socket.uiLanguage;
-    socket.botService.studyLanguage = socket.studyLanguage;
-    const { message, word, messageId } = data;
-    const displayText = await socket.botService.explainWord(message, word);
-    socket.emit("wordExplained", {
-      messageId: messageId,
-      displayText: displayText,
-      explainedWord: word,
     });
   });
 
-  socket.on("giveSuggestion", async () => {
-    const suggestions = await socket.botService.generateSuggestions();
-    socket.emit("suggestions", {
-      suggestions: suggestions,
-    });
-  });
+  // Allow client to update study language dynamically
+  socket.on(SETTINGS_EVENTS.UPDATE_STUDYLANGUAGE, settingsHandler.handleUpdateStudyLanguage(socket, io));
 
-  socket.on("createTopics", async (data) => {
-    const { category } = data;
-    const topicList = await socket.botService.generateTopics(category);
-    socket.emit("topicsCreated", { topics: topicList });
-  });
+  // Chat event handlers
+  socket.on(CHAT_EVENTS.START_CHAT_SESSION, chatHandlers.handleStartChatSession(socket, io));
+  socket.on(CHAT_EVENTS.RESET_CHAT_HISTORY, chatHandlers.handleResetChatHistory(socket, io));
+  socket.on(CHAT_EVENTS.AUDIO_MESSAGE, chatHandlers.handleAudioMessage(socket, io));
+  socket.on(CHAT_EVENTS.TEXT_MESSAGE, chatHandlers.handleTextMessage(socket, io));
+  socket.on(CHAT_EVENTS.TRANSLATE_MESSAGE, chatHandlers.handleTranslateMessage(socket, io));
+  socket.on(CHAT_EVENTS.EXPLAIN_WORD, chatHandlers.handleExplainWord(socket, io));
+  socket.on(CHAT_EVENTS.GENERATE_SUGGESTIONS, chatHandlers.handleGenerateSuggestions(socket, io));
 
-  socket.on("getRoleplayTasks", async (data) => {
-    const { category, topic, subtopic } = data;
-    const { roleplayTasks } = await socket.botService.generateRoleplayTasks(
-      category,
-      topic,
-      subtopic
-    );
-    socket.botService.mode = "roleplay"; // TODO: does not exist yet
-    socket.botService.roleplay.active = true;
-    socket.botService.roleplay.tasks = roleplayTasks.join(" | ");
-    socket.botService.roleplay.remainingTasks = roleplayTasks.slice(1);
-    socket.botService.roleplay.intro = `${subtopic} (${topic})`; // roleplayIntro.replace('intro: ', '')
-    socket.botService.roleplay.currentTask = roleplayTasks[0];
-    socket.botService.roleplay.subtopic = subtopic;
-    socket.botService.roleplay.topic = topic;
-    socket.botService.roleplay.category = category;
-    //   const roleplayTasks = [
-    //     "Greet the ticket agent politely.",
-    //     "Ask for a ticket to your destination",
-    //     "Thank the agent and say goodbye."
-    // ]
-    // const intro = "You are at the train station and you want to buy a ticket to your destination. Here are your tasks:"
-    socket.emit("roleplayTasksCreated", {
-      roleplayTasks: roleplayTasks,
-      roleplayIntro: `${subtopic} (${topic})`,
-    });
-  });
-
-  socket.on("vocabularyAudio", async (data) => {
-    const { vocAudioID, audioData, fileExtension } = data;
-    const extension = fileExtension || '.m4a'; // Default to .m4a if not provided
-    console.log("vocabularyAudio received - vocAudioID:", vocAudioID, "hasAudioData:", !!audioData, "audioDataSize:", audioData?.byteLength || 0, "format:", extension);
-    
-    if (!audioData || audioData.byteLength === 0) {
-      console.error("Invalid audioData in vocabularyAudio event");
-      socket.emit("message", {
-        id: vocAudioID,
-        sender: "system",
-        blobUrl: "",
-        text: "Error: Invalid audio data",
-      });
-      return;
-    }
-    
-    const transcript = await transcriptionService.transcribe(audioData, extension, socket.studyLanguage);
-    console.log("transcript", transcript);
-    // const blobUrl = URL.createObjectURL(
-    //   new Blob([audioData], { type: "audio/wav" })
-    // );
-    socket.emit("message", {
-      id: vocAudioID,
-      sender: "user",
-      blobUrl: "",
-      text: transcript,
-    });
-  });
-
-  socket.on("evaluateAnswer", async (data) => {
-    try {
-      const { exercise, userAnswer } = data;
-      if (!exercise) {
-        return socket.emit("evaluation", {
-          exerciseId: null,
-          isCorrect: false,
-          feedback: "No exercise data provided.",
-          userAnswer
-        });
-      }
-      // Call our LLM-based function
-      const { isCorrect, feedback } = await evaluateUserAnswer(exercise, userAnswer);
-
-      // Emit the result back
-      socket.emit("evaluation", {
-        exerciseId: exercise._id,
-        isCorrect,
-        feedback,
-        userAnswer
-      });
-    } catch (error) {
-      console.error("Error in evaluateAnswer:", error);
-      socket.emit("evaluation", {
-        exerciseId: data?.exercise?._id,
-        isCorrect: false,
-        feedback: "LLM error, please try again or go offline check.",
-        userAnswer: data?.userAnswer
-      });
-    }
-  });
-
-  
 
   socket.on("userAnswer", async (data) => {
     const { exerciseId, userAnswer } = data;
@@ -687,9 +104,9 @@ const chatSocketHandler = (socket) => {
   socket.on("addClass", async (data) => {
     try {
       const userId = socket.decoded._id;
-      const { title, subject } = data;      
+      const { title, subject } = data;
       const newClass = await databaseService.addClass(userId, title, subject);
-      socket.emit("classAdded", {classData: newClass });
+      socket.emit("classAdded", { classData: newClass });
     } catch (error) {
       // if error is due to duplicate key error, send a different message
       if (error.code === 11000) {
@@ -704,7 +121,7 @@ const chatSocketHandler = (socket) => {
     try {
       const userId = socket.decoded._id;
       const { code } = data;
-      console.log("joinClass", code);      
+      console.log("joinClass", code);
       const joinedClass = await databaseService.joinClass(userId, code);
       socket.emit("classJoined", { classData: joinedClass });
     } catch (error) {
@@ -732,22 +149,22 @@ const chatSocketHandler = (socket) => {
       const { classId, studentId } = data;
       const teacherId = socket.decoded._id;
       console.log("removeStudentFromClass:", { classId, studentId, teacherId });
-      
+
       const result = await databaseService.removeStudentFromClass(classId, studentId, teacherId);
-      
+
       // Fetch updated student list
       const students = await databaseService.getStudents(classId);
-      
-      socket.emit("studentRemovedFromClass", { 
-        success: true, 
-        classId, 
+
+      socket.emit("studentRemovedFromClass", {
+        success: true,
+        classId,
         studentId,
-        students 
+        students
       });
     } catch (error) {
       console.error("Error removing student from class:", error);
-      socket.emit("removeStudentFromClassError", { 
-        message: error.message || "Failed to remove student from class" 
+      socket.emit("removeStudentFromClassError", {
+        message: error.message || "Failed to remove student from class"
       });
     }
   })
@@ -780,9 +197,9 @@ const chatSocketHandler = (socket) => {
   socket.on("generateLessonPreview", async (data) => {
     try {
       const { studyLanguage, knownLanguage, prompt, uploads, vocabularyCount } = data;
-      
+
       console.log("generateLessonPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabularyCount });
-      
+
       const provisionalVocab = await lessonBuilder.generateVocabTextOnlyFromPrompt(
         prompt,
         uploads || [],
@@ -790,7 +207,7 @@ const chatSocketHandler = (socket) => {
         knownLanguage,
         vocabularyCount
       );
-      
+
       socket.emit("lessonPreviewGenerated", { vocabulary: provisionalVocab });
     } catch (error) {
       console.error("Error generating lesson preview:", error);
@@ -801,20 +218,20 @@ const chatSocketHandler = (socket) => {
   socket.on("generateConjugations", async (data) => {
     try {
       const { verbs, tense, studyLanguage, knownLanguage } = data;
-      
+
       console.log("generateConjugations:", { verbs: verbs?.length, tense, studyLanguage, knownLanguage });
-      
+
       const conjugations = await lessonBuilder.generateVerbConjugations(
         verbs,
         tense,
         studyLanguage,
         knownLanguage
       );
-      
+
       console.log("=== Generated Conjugations ===");
       console.log(JSON.stringify(conjugations, null, 2));
       console.log("=== End Conjugations ===");
-      
+
       socket.emit("conjugationsGenerated", { conjugations });
     } catch (error) {
       console.error("Error generating conjugations:", error);
@@ -825,20 +242,20 @@ const chatSocketHandler = (socket) => {
   socket.on("generateExampleSentences", async (data) => {
     try {
       const { vocabItems, prompt, studyLanguage, knownLanguage } = data;
-      
+
       console.log("generateExampleSentences:", { vocabItems: vocabItems?.length, prompt, studyLanguage, knownLanguage });
-      
+
       const examples = await lessonBuilder.generateExampleSentences(
         vocabItems,
         prompt,
         studyLanguage,
         knownLanguage
       );
-      
+
       console.log("=== Generated Example Sentences ===");
       console.log(JSON.stringify(examples, null, 2));
       console.log("=== End Example Sentences ===");
-      
+
       socket.emit("exampleSentencesGenerated", { examples });
     } catch (error) {
       console.error("Error generating example sentences:", error);
@@ -863,9 +280,9 @@ const chatSocketHandler = (socket) => {
     try {
       const userId = socket.decoded._id;
       const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
-      
+
       console.log("addLesson:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
-      
+
       const newLesson = await databaseService.createLesson({
         title,
         studyLanguage,
@@ -875,7 +292,7 @@ const chatSocketHandler = (socket) => {
         uploads: uploads || [],
         vocabulary: vocabulary || null, // Pass vocabulary if provided
       });
-      
+
       socket.emit("lessonAdded", { lessonData: newLesson });
     } catch (error) {
       console.error("Error adding lesson:", error);
@@ -888,12 +305,12 @@ const chatSocketHandler = (socket) => {
       const { lessonId } = data;
       console.log("loadLesson:", lessonId);
       const lesson = await databaseService.loadLesson(lessonId);
-      
+
       if (!lesson) {
         socket.emit("loadLessonError", { message: "Lesson not found" });
         return;
       }
-      
+
       socket.emit("lessonLoaded", { lesson });
     } catch (error) {
       console.error("Error loading lesson:", error);
@@ -907,12 +324,12 @@ const chatSocketHandler = (socket) => {
       const { lessonId } = data;
       console.log("loadLessonVocabularyLight:", lessonId);
       const lesson = await databaseService.loadLessonVocabularyLight(lessonId);
-      
+
       if (!lesson) {
         socket.emit("loadLessonVocabularyLightError", { message: "Lesson not found" });
         return;
       }
-      
+
       socket.emit("lessonVocabularyLoadedLight", { lesson });
     } catch (error) {
       console.error("Error loading lesson vocabulary:", error);
@@ -924,14 +341,14 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId, updates } = data;
       console.log("updateLesson:", lessonId, updates);
-      
+
       const updatedLesson = await databaseService.updateLesson(lessonId, updates);
-      
+
       if (!updatedLesson) {
         socket.emit("updateLessonError", { message: "Lesson not found" });
         return;
       }
-      
+
       socket.emit("lessonUpdated", { lesson: updatedLesson });
     } catch (error) {
       console.error("Error updating lesson:", error);
@@ -943,14 +360,14 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId } = data;
       console.log("deleteLesson:", lessonId);
-      
+
       const deletedLesson = await databaseService.deleteLesson(lessonId);
-      
+
       if (!deletedLesson) {
         socket.emit("deleteLessonError", { message: "Lesson not found" });
         return;
       }
-      
+
       socket.emit("lessonDeleted", { lessonId });
     } catch (error) {
       console.error("Error deleting lesson:", error);
@@ -962,9 +379,9 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId, vocabularyItems } = data;
       console.log("addVocabularyToLesson:", lessonId, vocabularyItems?.length);
-      
+
       const updatedLesson = await databaseService.addVocabularyToLesson(lessonId, vocabularyItems);
-      
+
       socket.emit("vocabularyAddedToLesson", { lesson: updatedLesson });
     } catch (error) {
       console.error("Error adding vocabulary to lesson:", error);
@@ -976,9 +393,9 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId, vocabularyItemId, updates } = data;
       console.log("updateVocabularyItem:", lessonId, vocabularyItemId);
-      
+
       const updatedLesson = await databaseService.updateVocabularyItem(lessonId, vocabularyItemId, updates);
-      
+
       socket.emit("vocabularyItemUpdated", { lesson: updatedLesson });
     } catch (error) {
       console.error("Error updating vocabulary item:", error);
@@ -990,9 +407,9 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId, vocabularyItemId } = data;
       console.log("deleteVocabularyItem:", lessonId, vocabularyItemId);
-      
+
       const updatedLesson = await databaseService.deleteVocabularyItem(lessonId, vocabularyItemId);
-      
+
       socket.emit("vocabularyItemDeleted", { lessonId, vocabularyItemId });
     } catch (error) {
       console.error("Error deleting vocabulary item:", error);
@@ -1004,7 +421,7 @@ const chatSocketHandler = (socket) => {
     try {
       const { lessonId, classId, vocabulary, startDate, endDate } = data;
       console.log("assignLessonToClass:", lessonId, classId);
-      
+
       const userId = socket.decoded._id;
       const assignment = await databaseService.assignLessonToClass({
         lessonId,
@@ -1014,7 +431,7 @@ const chatSocketHandler = (socket) => {
         endDate,
         ownerId: userId
       });
-      
+
       socket.emit("lessonAssigned", { assignment });
     } catch (error) {
       console.error("Error assigning lesson:", error);
@@ -1027,9 +444,9 @@ const chatSocketHandler = (socket) => {
       const { assignmentId, status } = data;
       const userId = socket.decoded._id;
       console.log("updateAssignmentStatus:", assignmentId, "status:", status, "userId:", userId);
-      
+
       const result = await databaseService.updateAssignmentStatus(assignmentId, status, userId);
-      
+
       socket.emit("assignmentStatusUpdated", { assignmentId, status, classId: result.classId });
     } catch (error) {
       console.error("Error updating assignment status:", error);
@@ -1042,9 +459,9 @@ const chatSocketHandler = (socket) => {
       const { assignmentId } = data;
       const userId = socket.decoded._id;
       console.log("deleteAssignment:", assignmentId, "userId:", userId);
-      
+
       const result = await databaseService.deleteAssignment(assignmentId, userId);
-      
+
       socket.emit("assignmentDeleted", { assignmentId, classId: result.classId });
     } catch (error) {
       console.error("Error deleting assignment:", error);
@@ -1057,9 +474,9 @@ const chatSocketHandler = (socket) => {
       const { classId, appMode } = data;
       const userId = socket.decoded._id;
       console.log("loadAssignments: classId:", classId, "userId:", userId, "appMode:", appMode);
-      
+
       const assignments = await databaseService.loadAssignments(classId);
-      
+
       // Check if user is a teacher viewing class stats
       if (appMode === 'teacher') {
         // Load all student progress for each assignment and aggregate
@@ -1069,20 +486,20 @@ const chatSocketHandler = (socket) => {
             const allProgress = await StudentAssignmentProgress.find({
               assignmentId: assignment._id
             });
-            
+
             const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
-            
-            const stats = allProgress.length > 0 
-              ? await calculateClassAssignmentStats(allProgress, assignmentObj) 
+
+            const stats = allProgress.length > 0
+              ? await calculateClassAssignmentStats(allProgress, assignmentObj)
               : null;
-            
+
             return {
               ...assignmentObj,
               stats
             };
           })
         );
-        
+
         socket.emit("assignmentsLoaded", { assignments: assignmentsWithStats });
       } else {
         // Student mode - show individual stats
@@ -1092,18 +509,18 @@ const chatSocketHandler = (socket) => {
               studentId: userId,
               assignmentId: assignment._id
             });
-            
+
             const stats = progress ? await calculateAssignmentStats(progress, userId, assignment._id.toString()) : null;
-            
+
             const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
-            
+
             return {
               ...assignmentObj,
               stats
             };
           })
         );
-        
+
         socket.emit("assignmentsLoaded", { assignments: assignmentsWithStats });
       }
     } catch (error) {
@@ -1118,9 +535,9 @@ const chatSocketHandler = (socket) => {
       const { classId, appMode } = data;
       const userId = socket.decoded._id;
       console.log("loadAssignmentsList: classId:", classId, "userId:", userId, "appMode:", appMode);
-      
+
       const assignments = await databaseService.loadAssignmentsList(classId);
-      
+
       // Check if user is a teacher viewing class stats
       if (appMode === 'teacher') {
         // Load all student progress for each assignment and aggregate
@@ -1130,18 +547,18 @@ const chatSocketHandler = (socket) => {
             const allProgress = await StudentAssignmentProgress.find({
               assignmentId: assignment._id
             });
-            
-            const stats = allProgress.length > 0 
-              ? await calculateClassAssignmentStats(allProgress, { ...assignment, vocabulary: [] }) 
+
+            const stats = allProgress.length > 0
+              ? await calculateClassAssignmentStats(allProgress, { ...assignment, vocabulary: [] })
               : null;
-            
+
             return {
               ...assignment,
               stats
             };
           })
         );
-        
+
         socket.emit("assignmentsListLoaded", { assignments: assignmentsWithStats });
       } else {
         // Student mode - show individual stats
@@ -1151,16 +568,16 @@ const chatSocketHandler = (socket) => {
               studentId: userId,
               assignmentId: assignment._id
             });
-            
+
             const stats = progress ? await calculateAssignmentStats(progress, userId, assignment._id.toString()) : null;
-            
+
             return {
               ...assignment,
               stats
             };
           })
         );
-        
+
         socket.emit("assignmentsListLoaded", { assignments: assignmentsWithStats });
       }
     } catch (error) {
@@ -1174,31 +591,31 @@ const chatSocketHandler = (socket) => {
       const { assignmentId, appMode } = data;
       const userId = socket.decoded._id;
       console.log("loadAssignment: assignmentId", assignmentId, "userId:", userId, "appMode:", appMode);
-      
+
       const assignment = await databaseService.loadAssignment(assignmentId);
       if (!assignment) {
         socket.emit("loadAssignmentError", { message: "Assignment not found" });
         return;
       }
-      
+
       // Check if user is a teacher viewing class stats
       if (appMode === 'teacher') {
         // Get all student progress for this assignment
         const allProgress = await StudentAssignmentProgress.find({
           assignmentId
         });
-        
+
         // Add class-aggregated stats to assignment and vocabulary items
         const assignmentWithStats = {
           ...assignment,
-          stats: allProgress.length > 0 
-            ? await calculateClassAssignmentStats(allProgress, assignment) 
+          stats: allProgress.length > 0
+            ? await calculateClassAssignmentStats(allProgress, assignment)
             : null,
           vocabulary: allProgress.length > 0
             ? await getVocabularyItemsWithClassStats(allProgress, assignment.vocabulary, assignment)
             : assignment.vocabulary
         };
-        
+
         socket.emit("assignmentLoaded", { assignment: assignmentWithStats });
       } else {
         // Student mode - show individual stats
@@ -1206,7 +623,7 @@ const chatSocketHandler = (socket) => {
           studentId: userId,
           assignmentId
         });
-        
+
         console.log(`[loadAssignment] Found progress for student:`, progress ? 'YES' : 'NO');
         if (progress) {
           console.log(`[loadAssignment] Progress summary:`, {
@@ -1215,25 +632,25 @@ const chatSocketHandler = (socket) => {
             overallProgress: progress.overallProgress
           });
         }
-        
+
         // Add stats to assignment and vocabulary items
-        const vocabularyWithStats = progress 
+        const vocabularyWithStats = progress
           ? getVocabularyItemsWithStats(progress, assignment.vocabulary)
           : assignment.vocabulary;
-        
+
         console.log(`[loadAssignment] Vocabulary items with stats:`, {
           totalItems: vocabularyWithStats.length,
           firstItemStats: vocabularyWithStats[0]?.stats
         });
-        
+
         const assignmentWithStats = {
           ...assignment,
           stats: progress ? await calculateAssignmentStats(progress, userId, assignmentId) : null,
           vocabulary: vocabularyWithStats
         };
-        
+
         socket.emit("assignmentLoaded", { assignment: assignmentWithStats });
-        
+
         // Trigger pre-generation for reading exercise if not already done (async, non-blocking)
         console.log("[loadAssignment] Checking if reading exercise needs pre-generation");
         const { preGenerateReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
@@ -1264,15 +681,15 @@ const chatSocketHandler = (socket) => {
       const { appMode } = data;
       const userId = socket.decoded._id;
       console.log("loadListsList: userId:", userId, "appMode:", appMode);
-      
+
       // Only allow users to load lists
       if (appMode !== 'user') {
         socket.emit("loadListsListError", { message: "Lists are only available in user mode" });
         return;
       }
-      
+
       const lists = await databaseService.loadListOfLists(userId);
-      
+
       // Load progress for each list and include vocabulary with stats for accurate progress circles
       const listsWithStats = await Promise.all(
         lists.map(async (list) => {
@@ -1280,10 +697,10 @@ const chatSocketHandler = (socket) => {
             userId,
             listId: list._id
           });
-          
+
           // Add stats to vocabulary items
           const vocabularyWithStats = list.vocabulary.map((vocabItem) => {
-            const vocabProgress = progress 
+            const vocabProgress = progress
               ? progress.vocabularyProgress.find(vp => vp.vocabularyItemId.toString() === vocabItem._id.toString())
               : null;
 
@@ -1292,7 +709,7 @@ const chatSocketHandler = (socket) => {
               stats: vocabProgress ? getVocabularyItemStats(vocabProgress) : null
             };
           });
-          
+
           const stats = progress ? {
             totalItems: progress.overallProgress.totalItems,
             masteredItems: progress.overallProgress.masteredItems,
@@ -1301,7 +718,7 @@ const chatSocketHandler = (socket) => {
             totalExercisesCompleted: progress.totalExercisesCompleted,
             lastPracticeAt: progress.lastPracticeAt
           } : null;
-          
+
           return {
             ...list,
             vocabulary: vocabularyWithStats,
@@ -1309,7 +726,7 @@ const chatSocketHandler = (socket) => {
           };
         })
       );
-      
+
       socket.emit("listsListLoaded", { lists: listsWithStats });
     } catch (error) {
       console.error("Error loading lists:", error);
@@ -1325,31 +742,31 @@ const chatSocketHandler = (socket) => {
       const { listId, appMode } = data;
       const userId = socket.decoded._id;
       console.log("loadList: listId", listId, "userId:", userId, "appMode:", appMode);
-      
+
       // Only allow users to load lists
       if (appMode !== 'user') {
         socket.emit("loadListError", { message: "Lists are only available in user mode" });
         return;
       }
-      
+
       const list = await databaseService.loadList(listId);
       if (!list) {
         socket.emit("loadListError", { message: "List not found" });
         return;
       }
-      
+
       // Verify ownership
       if (list.ownerId.toString() !== userId.toString()) {
         socket.emit("loadListError", { message: "Unauthorized: You can only access your own lists" });
         return;
       }
-      
+
       // Load progress for this list
       const progress = await UserListProgress.findOne({
         userId,
         listId
       });
-      
+
       console.log(`[loadList] Found progress for user:`, progress ? 'YES' : 'NO');
       if (progress) {
         console.log(`[loadList] Progress summary:`, {
@@ -1358,17 +775,17 @@ const chatSocketHandler = (socket) => {
           overallProgress: progress.overallProgress
         });
       }
-      
+
       // Add stats to list and vocabulary items
-      const vocabularyWithStats = progress 
+      const vocabularyWithStats = progress
         ? getVocabularyItemsWithStats(progress, list.vocabulary)
         : list.vocabulary;
-      
+
       console.log(`[loadList] Vocabulary items with stats:`, {
         totalItems: vocabularyWithStats.length,
         firstItemStats: vocabularyWithStats[0]?.stats
       });
-      
+
       const listWithStats = {
         ...list,
         stats: progress ? {
@@ -1383,9 +800,9 @@ const chatSocketHandler = (socket) => {
         } : null,
         vocabulary: vocabularyWithStats
       };
-      
+
       socket.emit("listLoaded", { list: listWithStats });
-      
+
       // Trigger pre-generation for reading exercise if not already done (async, non-blocking)
       console.log("[loadList] Checking if reading exercise needs pre-generation");
       const { preGenerateListReadingExercise } = await import('../utils/readingExercisePreGeneration.js');
@@ -1414,9 +831,9 @@ const chatSocketHandler = (socket) => {
     try {
       const userId = socket.decoded._id;
       const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
-      
+
       console.log("addList:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
-      
+
       const newList = await databaseService.createList({
         title,
         studyLanguage,
@@ -1426,7 +843,7 @@ const chatSocketHandler = (socket) => {
         uploads: uploads || [],
         vocabulary: vocabulary || null, // Pass vocabulary if provided
       });
-      
+
       socket.emit("listAdded", { listData: newList });
     } catch (error) {
       console.error("Error adding list:", error);
@@ -1441,7 +858,7 @@ const chatSocketHandler = (socket) => {
     try {
       const { studyLanguage, knownLanguage, prompt, uploads, vocabularyCount = 10 } = data;
       console.log("generateListPreview:", { studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabularyCount });
-      
+
       const vocabulary = await lessonBuilder.generateVocabTextOnlyFromPrompt(
         prompt,
         uploads || [],
@@ -1449,7 +866,7 @@ const chatSocketHandler = (socket) => {
         knownLanguage,
         vocabularyCount
       );
-      
+
       socket.emit("listPreviewGenerated", { vocabulary });
     } catch (error) {
       console.error("Error generating list preview:", error);
@@ -1466,7 +883,7 @@ const chatSocketHandler = (socket) => {
       const userId = socket.decoded._id;
       const targetId = assignmentId || listId;
       const cacheKey = `${userId}-${targetId}`;
-      
+
       // Check cache to prevent duplicate rapid-fire calls
       const cached = classifiedVocabCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
@@ -1474,13 +891,13 @@ const chatSocketHandler = (socket) => {
         socket.emit("classifiedVocabulary", cached.data);
         return;
       }
-      
+
       console.log("[getClassifiedVocabulary]", { assignmentId, listId, userId });
-      
+
       // Load assignment or list
       let vocabularyContainer;
       let progress;
-      
+
       if (assignmentId) {
         vocabularyContainer = await databaseService.loadAssignment(assignmentId);
         if (!vocabularyContainer) {
@@ -1499,26 +916,26 @@ const chatSocketHandler = (socket) => {
         console.error("[getClassifiedVocabulary] Neither assignmentId nor listId provided");
         return;
       }
-      
+
       // Import helper function
       const { getClassifiedVocabularyForUI } = await import('../utils/assignmentProgressHelpers.js');
-      
+
       // Get classified vocabulary (works for both assignments and lists)
       const classified = await getClassifiedVocabularyForUI(userId, targetId, vocabularyContainer, progress);
-      
+
       console.log("[getClassifiedVocabulary] Buckets:", classified.summary);
-      
+
       // Cache the result
       classifiedVocabCache.set(cacheKey, {
         data: classified,
         timestamp: Date.now()
       });
-      
+
       // Clean up old cache entries after a delay
       setTimeout(() => {
         classifiedVocabCache.delete(cacheKey);
       }, CACHE_TTL);
-      
+
       socket.emit("classifiedVocabulary", classified);
     } catch (error) {
       console.error("[getClassifiedVocabulary] Error:", error);
@@ -1531,9 +948,9 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("startPracticeSession", async (data) => {
     try {
-      const { 
-        assignmentId, 
-        selectedVocabularyIds, 
+      const {
+        assignmentId,
+        selectedVocabularyIds,
         skillFilter,
         // SRS and exercise selection options
         useSRS = false,
@@ -1543,10 +960,10 @@ const chatSocketHandler = (socket) => {
       } = data;
       const studentId = socket.decoded._id;
       const username = socket.decoded.username;
-      
-      console.log("[startPracticeSession]", { 
-        assignmentId, 
-        studentId, 
+
+      console.log("[startPracticeSession]", {
+        assignmentId,
+        studentId,
         selectedCount: selectedVocabularyIds?.length,
         skillFilter: skillFilter || 'mixed',
         useSRS,
@@ -1600,7 +1017,7 @@ const chatSocketHandler = (socket) => {
       const exerciseBuilder = new SessionExerciseBuilder(
         assignment.studyLanguage,
         assignment.knownLanguage,
-        { 
+        {
           userId: studentId,
           // Optional: could add skill weights from assignment or user preferences
           skillWeights: {},
@@ -1647,7 +1064,7 @@ const chatSocketHandler = (socket) => {
       await Exercise.insertMany(exerciseDocuments);
 
       // Emit exercises to frontend
-      socket.emit("exercises", { 
+      socket.emit("exercises", {
         exercises,
         sessionId: exercise_session_id,
         assignmentId: assignmentId.toString(),
@@ -1656,8 +1073,8 @@ const chatSocketHandler = (socket) => {
 
     } catch (error) {
       console.error("[startPracticeSession] Error:", error);
-      socket.emit("practiceSessionError", { 
-        message: error.message || "Failed to start practice session" 
+      socket.emit("practiceSessionError", {
+        message: error.message || "Failed to start practice session"
       });
     }
   });
@@ -1667,21 +1084,21 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("startListPracticeSession", async (data) => {
     try {
-      const { 
-        listId, 
+      const {
+        listId,
         selectedVocabularyIds: userSelectedIds,
-        skillFilter = 'mixed', 
-        useSRS = true, 
-        sessionSize = 20 
+        skillFilter = 'mixed',
+        useSRS = true,
+        sessionSize = 20
       } = data;
       const userId = socket.decoded._id;
 
-      console.log("[startListPracticeSession]", { 
-        userId, 
-        listId, 
-        skillFilter, 
+      console.log("[startListPracticeSession]", {
+        userId,
+        listId,
+        skillFilter,
         sessionSize,
-        userSelectedCount: userSelectedIds?.length 
+        userSelectedCount: userSelectedIds?.length
       });
 
       // Get the user list
@@ -1720,7 +1137,7 @@ const chatSocketHandler = (socket) => {
 
       // Generate exercises based on user selection or SRS
       let selectedVocabularyIds;
-      
+
       // If user provided specific selection, use that (like assignment practice)
       if (userSelectedIds && userSelectedIds.length > 0) {
         console.log(`[startListPracticeSession] Using user-selected items: ${userSelectedIds.length} items`);
@@ -1732,9 +1149,9 @@ const chatSocketHandler = (socket) => {
           if (!vp.srs || !vp.srs.nextReviewAt) return true; // Not yet reviewed
           return new Date(vp.srs.nextReviewAt) <= new Date();
         }).map(vp => vp.vocabularyItemId.toString());
-        
+
         selectedVocabularyIds = dueItems.slice(0, Math.min(sessionSize, dueItems.length));
-        
+
         // If not enough due items, add some random ones
         if (selectedVocabularyIds.length < sessionSize) {
           const remaining = userList.vocabulary
@@ -1753,7 +1170,7 @@ const chatSocketHandler = (socket) => {
           .slice(0, Math.min(sessionSize, userList.vocabulary.length));
       }
 
-      const selectedVocabulary = vocabularyItems.filter(v => 
+      const selectedVocabulary = vocabularyItems.filter(v =>
         selectedVocabularyIds.includes(v._id.toString())
       );
 
@@ -1763,7 +1180,7 @@ const chatSocketHandler = (socket) => {
       const exerciseBuilder = new SessionExerciseBuilder(
         userList.studyLanguage,
         userList.knownLanguage,
-        { 
+        {
           userId,
           skillWeights: {},
           studentSkillPrefs: {}
@@ -1814,8 +1231,8 @@ const chatSocketHandler = (socket) => {
 
     } catch (error) {
       console.error("[startListPracticeSession] Error:", error);
-      socket.emit("listPracticeSessionError", { 
-        message: error.message || "Failed to start list practice session" 
+      socket.emit("listPracticeSessionError", {
+        message: error.message || "Failed to start list practice session"
       });
     }
   });
@@ -1826,11 +1243,11 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("evaluateExerciseAnswer", async (data) => {
     try {
-      const { 
-        exerciseId, 
+      const {
+        exerciseId,
         exerciseSessionId,
-        vocabularyItemId, 
-        userAnswer, 
+        vocabularyItemId,
+        userAnswer,
         correctAnswer,
         task,
         exerciseType,
@@ -1841,12 +1258,12 @@ const chatSocketHandler = (socket) => {
       } = data;
       const userId = socket.decoded._id;
 
-      console.log("[evaluateExerciseAnswer]", { 
-        userId, 
+      console.log("[evaluateExerciseAnswer]", {
+        userId,
         practiceContext,
         vocabularyItemId,
         exerciseType,
-        task 
+        task
       });
 
       // Determine if answer is correct
@@ -1864,7 +1281,7 @@ const chatSocketHandler = (socket) => {
       // Check if this is a transcription error that shouldn't be evaluated
       if (!userAnswer || userAnswer.trim() === "" || userAnswer.includes("Error:") || userAnswer.includes("Transcription failed")) {
         console.log(`[evaluateExerciseAnswer] Skipping evaluation - transcription error or empty answer`);
-        socket.emit("evaluationError", { 
+        socket.emit("evaluationError", {
           message: "Transcription failed. Please try recording again.",
           transcriptionFailed: true
         });
@@ -1876,9 +1293,9 @@ const chatSocketHandler = (socket) => {
         isCorrect = userAnswer === "FLASHCARD_KNEW";
         feedback = isCorrect ? "Great! You knew it!" : "Keep practicing!";
         console.log(`[evaluateExerciseAnswer] Flashcard self-rating:`, { isCorrect, userAnswer });
-      } else if (outputModality === "audio" || 
-                 exerciseType === "translate_write" || 
-                 exerciseType === "transcribe") {
+      } else if (outputModality === "audio" ||
+        exerciseType === "translate_write" ||
+        exerciseType === "transcribe") {
         // For audio answers and writing exercises, use LLM evaluation
         try {
           const evaluation = await evaluateUserAnswer(
@@ -1888,11 +1305,11 @@ const chatSocketHandler = (socket) => {
           );
           isCorrect = evaluation.isCorrect;
           feedback = evaluation.feedback || "";
-          console.log(`[evaluateExerciseAnswer] LLM evaluation result:`, { 
-            exerciseType, 
-            outputModality, 
-            isCorrect, 
-            feedback 
+          console.log(`[evaluateExerciseAnswer] LLM evaluation result:`, {
+            exerciseType,
+            outputModality,
+            isCorrect,
+            feedback
           });
         } catch (error) {
           console.error("[evaluateExerciseAnswer] Error evaluating with LLM:", error);
@@ -1913,7 +1330,7 @@ const chatSocketHandler = (socket) => {
 
       // Update progress based on practice context type
       let progressResult = null;
-      
+
       if (practiceContext.type === 'assignment') {
         // Assignment practice: update StudentAssignmentProgress
         const { assignmentId } = practiceContext;
@@ -1924,15 +1341,15 @@ const chatSocketHandler = (socket) => {
 
         if (studentProgress) {
           const progressExerciseType = exerciseType || task;
-          
+
           console.log(`[evaluateExerciseAnswer] Updating assignment progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
-          
+
           studentProgress.updateVocabularyProgress(
-            vocabularyItemId, 
-            isCorrect, 
+            vocabularyItemId,
+            isCorrect,
             progressExerciseType
           );
-          
+
           await studentProgress.updateSRSState(
             vocabularyItemId,
             isCorrect,
@@ -1941,32 +1358,32 @@ const chatSocketHandler = (socket) => {
               usedHint: data.usedHint
             }
           );
-          
+
           studentProgress.totalExercisesCompleted += 1;
           studentProgress.incrementVocabGames(1);
           if (timeSpentSeconds) {
             studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
           }
           studentProgress.recalculateOverallProgress();
-          
+
           await studentProgress.save();
-          
+
           // Invalidate cache
           const cacheKey = `${userId}-${assignmentId}`;
           if (classifiedVocabCache.has(cacheKey)) {
             classifiedVocabCache.delete(cacheKey);
             console.log(`[evaluateExerciseAnswer] Invalidated classification cache for ${cacheKey}`);
           }
-          
+
           const updatedVocabProgress = studentProgress.vocabularyProgress.find(
             vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
           );
-          
+
           progressResult = {
             overallProgress: studentProgress.overallProgress,
             vocabularyProgress: updatedVocabProgress,
           };
-          
+
           console.log(`[evaluateExerciseAnswer] Updated assignment vocab progress:`, {
             vocabularyItemId,
             attemptsCount: updatedVocabProgress?.attemptsCount,
@@ -1986,15 +1403,15 @@ const chatSocketHandler = (socket) => {
 
         if (userProgress) {
           const progressExerciseType = exerciseType || task;
-          
+
           console.log(`[evaluateExerciseAnswer] Updating list progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
-          
+
           userProgress.updateVocabularyProgress(
-            vocabularyItemId, 
-            isCorrect, 
+            vocabularyItemId,
+            isCorrect,
             progressExerciseType
           );
-          
+
           await userProgress.updateSRSState(
             vocabularyItemId,
             isCorrect,
@@ -2003,7 +1420,7 @@ const chatSocketHandler = (socket) => {
               usedHint: data.usedHint
             }
           );
-          
+
           userProgress.totalExercisesCompleted += 1;
           userProgress.incrementVocabGames(1);
           if (timeSpentSeconds) {
@@ -2011,18 +1428,18 @@ const chatSocketHandler = (socket) => {
           }
           userProgress.recalculateOverallProgress();
           userProgress.lastPracticeAt = new Date();
-          
+
           await userProgress.save();
-          
+
           const updatedVocabProgress = userProgress.vocabularyProgress.find(
             vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
           );
-          
+
           progressResult = {
             overallProgress: userProgress.overallProgress,
             vocabularyProgress: updatedVocabProgress,
           };
-          
+
           console.log(`[evaluateExerciseAnswer] Updated list vocab progress:`, {
             vocabularyItemId,
             attemptsCount: updatedVocabProgress?.attemptsCount,
@@ -2054,7 +1471,7 @@ const chatSocketHandler = (socket) => {
         feedback,
       });
       await exerciseResult.save();
-      
+
       console.log(`[evaluateExerciseAnswer] Saved ExerciseResult:`, {
         _id: exerciseResult._id,
         isCorrect: exerciseResult.isCorrect,
@@ -2080,8 +1497,8 @@ const chatSocketHandler = (socket) => {
 
     } catch (error) {
       console.error("[evaluateExerciseAnswer] Error:", error);
-      socket.emit("evaluationError", { 
-        message: error.message || "Failed to evaluate answer" 
+      socket.emit("evaluationError", {
+        message: error.message || "Failed to evaluate answer"
       });
     }
   });
@@ -2092,12 +1509,12 @@ const chatSocketHandler = (socket) => {
    */
   socket.on("evaluateAssignmentAnswer", async (data) => {
     try {
-      const { 
-        exerciseId, 
+      const {
+        exerciseId,
         exerciseSessionId,
-        assignmentId, 
-        vocabularyItemId, 
-        userAnswer, 
+        assignmentId,
+        vocabularyItemId,
+        userAnswer,
         correctAnswer,
         task,
         exerciseType,
@@ -2107,12 +1524,12 @@ const chatSocketHandler = (socket) => {
       } = data;
       const studentId = socket.decoded._id;
 
-      console.log("[evaluateAssignmentAnswer]", { 
-        studentId, 
-        assignmentId, 
+      console.log("[evaluateAssignmentAnswer]", {
+        studentId,
+        assignmentId,
         vocabularyItemId,
         exerciseType,
-        task 
+        task
       });
 
       // Determine if answer is correct
@@ -2130,7 +1547,7 @@ const chatSocketHandler = (socket) => {
       // Check if this is a transcription error that shouldn't be evaluated
       if (!userAnswer || userAnswer.trim() === "" || userAnswer.includes("Error:") || userAnswer.includes("Transcription failed")) {
         console.log(`[evaluateAssignmentAnswer] Skipping evaluation - transcription error or empty answer`);
-        socket.emit("evaluationError", { 
+        socket.emit("evaluationError", {
           message: "Transcription failed. Please try recording again.",
           transcriptionFailed: true
         });
@@ -2142,9 +1559,9 @@ const chatSocketHandler = (socket) => {
         isCorrect = userAnswer === "FLASHCARD_KNEW";
         feedback = isCorrect ? "Great! You knew it!" : "Keep practicing!";
         console.log(`[evaluateAssignmentAnswer] Flashcard self-rating:`, { isCorrect, userAnswer });
-      } else if (outputModality === "audio" || 
-                 exerciseType === "translate_write" || 
-                 exerciseType === "transcribe") {
+      } else if (outputModality === "audio" ||
+        exerciseType === "translate_write" ||
+        exerciseType === "transcribe") {
         // For audio answers and writing exercises, use LLM evaluation
         try {
           const evaluation = await evaluateUserAnswer(
@@ -2154,11 +1571,11 @@ const chatSocketHandler = (socket) => {
           );
           isCorrect = evaluation.isCorrect;
           feedback = evaluation.feedback || "";
-          console.log(`[evaluateAssignmentAnswer] LLM evaluation result:`, { 
-            exerciseType, 
-            outputModality, 
-            isCorrect, 
-            feedback 
+          console.log(`[evaluateAssignmentAnswer] LLM evaluation result:`, {
+            exerciseType,
+            outputModality,
+            isCorrect,
+            feedback
           });
         } catch (error) {
           console.error("[evaluateAssignmentAnswer] Error evaluating with LLM:", error);
@@ -2186,16 +1603,16 @@ const chatSocketHandler = (socket) => {
       if (studentProgress) {
         // Use exerciseType if provided, otherwise fall back to task
         const progressExerciseType = exerciseType || task;
-        
+
         console.log(`[evaluateAssignmentAnswer] Updating progress with isCorrect=${isCorrect}, exerciseType=${progressExerciseType}`);
-        
+
         // Update vocabulary progress (existing logic)
         studentProgress.updateVocabularyProgress(
-          vocabularyItemId, 
-          isCorrect, 
+          vocabularyItemId,
+          isCorrect,
           progressExerciseType
         );
-        
+
         // Update SRS state (NEW: spaced repetition)
         await studentProgress.updateSRSState(
           vocabularyItemId,
@@ -2205,20 +1622,20 @@ const chatSocketHandler = (socket) => {
             usedHint: data.usedHint
           }
         );
-        
+
         studentProgress.totalExercisesCompleted += 1;
-        
+
         // Increment vocab rank by 1 for each completed exercise
         studentProgress.incrementVocabGames(1);
         if (timeSpentSeconds) {
           studentProgress.totalTimeSpentMinutes += timeSpentSeconds / 60;
         }
         studentProgress.recalculateOverallProgress();
-        
+
         console.log(`[evaluateAssignmentAnswer] Saving studentProgress...`);
         await studentProgress.save();
         console.log(`[evaluateAssignmentAnswer] StudentProgress saved successfully`);
-        
+
         // Verify the save by re-fetching from database
         const verifyProgress = await StudentAssignmentProgress.findOne({
           studentId,
@@ -2234,14 +1651,14 @@ const chatSocketHandler = (socket) => {
           status: verifyVocabProgress?.status,
           srsRepetitions: verifyVocabProgress?.srs?.repetitions
         });
-        
+
         // Invalidate the classified vocabulary cache for this student/assignment
         const cacheKey = `${studentId}-${assignmentId}`;
         if (classifiedVocabCache.has(cacheKey)) {
           classifiedVocabCache.delete(cacheKey);
           console.log(`[evaluateAssignmentAnswer] Invalidated classification cache for ${cacheKey}`);
         }
-        
+
         // Log the updated vocab progress
         const updatedVocabProgress = studentProgress.vocabularyProgress.find(
           vp => vp.vocabularyItemId.toString() === vocabularyItemId.toString()
@@ -2282,7 +1699,7 @@ const chatSocketHandler = (socket) => {
         feedback,
       });
       await exerciseResult.save();
-      
+
       console.log(`[evaluateAssignmentAnswer] Saved ExerciseResult:`, {
         _id: exerciseResult._id,
         isCorrect: exerciseResult.isCorrect,
@@ -2314,91 +1731,91 @@ const chatSocketHandler = (socket) => {
 
     } catch (error) {
       console.error("[evaluateAssignmentAnswer] Error:", error);
-      socket.emit("evaluationError", { 
-        message: error.message || "Failed to evaluate answer" 
+      socket.emit("evaluationError", {
+        message: error.message || "Failed to evaluate answer"
       });
     }
   });
 
   //   user_corpus example items:
- 
- 
-//  [
-//  ...
-  
-//   {
-//     _id: new ObjectId('67c3042aff3ef9382dde7f7c'),
-//     user_id: new ObjectId('67c18da57d302b546db8be69'),
-//     corpus_id: new ObjectId('67c3042aff3ef9382dde7f6e'),
-//     study_language: 'fr',
-//     grammar_topics: [ [Object] ],
-//     status: 'active',
-//     vocabulary_topics: [],
-//     createdAt: 2025-03-01T12:57:14.285Z,
-//     updatedAt: 2025-03-01T12:57:14.285Z,
-//     __v: 0
-//   },
-//   {
-//     _id: new ObjectId('67c3042aff3ef9382dde7f7f'),
-//     user_id: new ObjectId('67c18da57d302b546db8be69'),
-//     corpus_id: new ObjectId('67c3042aff3ef9382dde7f72'),
-//     study_language: 'fr',
-//     grammar_topics: [ [Object] ],
-//     status: 'active',
-//     vocabulary_topics: [],
-//     createdAt: 2025-03-01T12:57:14.298Z,
-//     updatedAt: 2025-03-01T12:57:14.298Z,
-//     __v: 0
-//   }
-// ]
+
+
+  //  [
+  //  ...
+
+  //   {
+  //     _id: new ObjectId('67c3042aff3ef9382dde7f7c'),
+  //     user_id: new ObjectId('67c18da57d302b546db8be69'),
+  //     corpus_id: new ObjectId('67c3042aff3ef9382dde7f6e'),
+  //     study_language: 'fr',
+  //     grammar_topics: [ [Object] ],
+  //     status: 'active',
+  //     vocabulary_topics: [],
+  //     createdAt: 2025-03-01T12:57:14.285Z,
+  //     updatedAt: 2025-03-01T12:57:14.285Z,
+  //     __v: 0
+  //   },
+  //   {
+  //     _id: new ObjectId('67c3042aff3ef9382dde7f7f'),
+  //     user_id: new ObjectId('67c18da57d302b546db8be69'),
+  //     corpus_id: new ObjectId('67c3042aff3ef9382dde7f72'),
+  //     study_language: 'fr',
+  //     grammar_topics: [ [Object] ],
+  //     status: 'active',
+  //     vocabulary_topics: [],
+  //     createdAt: 2025-03-01T12:57:14.298Z,
+  //     updatedAt: 2025-03-01T12:57:14.298Z,
+  //     __v: 0
+  //   }
+  // ]
 
 
 
-// corpus_example items:
-// [
-// ...
-// ...
-//   {
-//     _id: new ObjectId('67c3042aff3ef9382dde7f6e'),
-//     study_language: 'fr',
-//     content: {
-//       content_id: new ObjectId('67c30429ff3ef9382dde7f5f'),
-//       text: 'je',
-//       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je-1740833833304-fr.wav',
-//       image_url: null,
-//       _id: new ObjectId('67c3042aff3ef9382dde7f6f')
-//     },
-//     translations: { de: [Object] },
-//     grammar_topics: [],
-//     vocabulary_topics: [],
-//     createdAt: 2025-03-01T12:57:14.222Z,
-//     updatedAt: 2025-03-01T12:57:14.222Z,
-//     __v: 0
-//   },
-//   {
-//     _id: new ObjectId('67c3042aff3ef9382dde7f72'),
-//     study_language: 'fr',
-//     content: {
-//       content_id: new ObjectId('67c30429ff3ef9382dde7f5b'),
-//       text: 'je mange',
-//       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je_mange-1740833833286-fr.wav',
-//       image_url: null,
-//       _id: new ObjectId('67c3042aff3ef9382dde7f73')
-//     },
-//     translations: { de: [Object] },
-//     grammar_topics: [],
-//     vocabulary_topics: [],
-//     createdAt: 2025-03-01T12:57:14.228Z,
-//     updatedAt: 2025-03-01T12:57:14.228Z,
-//     __v: 0
-//   }
-// ]
+  // corpus_example items:
+  // [
+  // ...
+  // ...
+  //   {
+  //     _id: new ObjectId('67c3042aff3ef9382dde7f6e'),
+  //     study_language: 'fr',
+  //     content: {
+  //       content_id: new ObjectId('67c30429ff3ef9382dde7f5f'),
+  //       text: 'je',
+  //       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je-1740833833304-fr.wav',
+  //       image_url: null,
+  //       _id: new ObjectId('67c3042aff3ef9382dde7f6f')
+  //     },
+  //     translations: { de: [Object] },
+  //     grammar_topics: [],
+  //     vocabulary_topics: [],
+  //     createdAt: 2025-03-01T12:57:14.222Z,
+  //     updatedAt: 2025-03-01T12:57:14.222Z,
+  //     __v: 0
+  //   },
+  //   {
+  //     _id: new ObjectId('67c3042aff3ef9382dde7f72'),
+  //     study_language: 'fr',
+  //     content: {
+  //       content_id: new ObjectId('67c30429ff3ef9382dde7f5b'),
+  //       text: 'je mange',
+  //       audio_url: 'https://storagelingolabs.blob.core.windows.net/audio/je_mange-1740833833286-fr.wav',
+  //       image_url: null,
+  //       _id: new ObjectId('67c3042aff3ef9382dde7f73')
+  //     },
+  //     translations: { de: [Object] },
+  //     grammar_topics: [],
+  //     vocabulary_topics: [],
+  //     createdAt: 2025-03-01T12:57:14.228Z,
+  //     updatedAt: 2025-03-01T12:57:14.228Z,
+  //     __v: 0
+  //   }
+  // ]
 
-  
+
 
   // A request to get the user's vocabulary items 
   socket.on
-    
+
   /**
    * Update vocabulary session thresholds when user continues after completion
    */
@@ -2433,7 +1850,7 @@ const chatSocketHandler = (socket) => {
   socket.on("finishVocabSession", async (data) => {
     try {
       const { practiceContext } = data;
-      
+
       if (!socket.vocabSession) {
         console.log("[VocabSession] No active session to finish");
         return;
@@ -2476,7 +1893,7 @@ const chatSocketHandler = (socket) => {
 
     try {
       console.log("[VocabEval] Starting evaluation for turn", socket.vocabSession.turnCount + 1);
-      
+
       // Increment turn counter immediately
       socket.vocabSession.turnCount++;
       const currentTurnCount = socket.vocabSession.turnCount;
@@ -2508,7 +1925,7 @@ const chatSocketHandler = (socket) => {
             );
             if (vocabItem) {
               socket.vocabSession.usedVocabIds.add(vocabId);
-              
+
               // Save usage log
               const logData = {
                 studentId: socket.vocabSession.studentId,
@@ -2521,7 +1938,7 @@ const chatSocketHandler = (socket) => {
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
               };
-              
+
               // Add context-specific field
               const { practiceContext } = socket.vocabSession;
               if (practiceContext.type === 'assignment') {
@@ -2529,7 +1946,7 @@ const chatSocketHandler = (socket) => {
               } else if (practiceContext.type === 'list') {
                 logData.listId = practiceContext.listId;
               }
-              
+
               await VocabularyUsageLog.create(logData);
             }
           }
@@ -2542,7 +1959,7 @@ const chatSocketHandler = (socket) => {
             if (vocabItem) {
               // Still count as "used" for progress tracking
               socket.vocabSession.usedVocabIds.add(vocabId);
-              
+
               // Save usage log
               const logData = {
                 studentId: socket.vocabSession.studentId,
@@ -2555,7 +1972,7 @@ const chatSocketHandler = (socket) => {
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
               };
-              
+
               // Add context-specific field
               const { practiceContext } = socket.vocabSession;
               if (practiceContext.type === 'assignment') {
@@ -2563,7 +1980,7 @@ const chatSocketHandler = (socket) => {
               } else if (practiceContext.type === 'list') {
                 logData.listId = practiceContext.listId;
               }
-              
+
               await VocabularyUsageLog.create(logData);
             }
           }
@@ -2586,7 +2003,7 @@ const chatSocketHandler = (socket) => {
                 turnNumber: currentTurnCount,
                 sessionId: socket.vocabSession.sessionId,
               };
-              
+
               // Add context-specific field
               const { practiceContext } = socket.vocabSession;
               if (practiceContext.type === 'assignment') {
@@ -2594,7 +2011,7 @@ const chatSocketHandler = (socket) => {
               } else if (practiceContext.type === 'list') {
                 logData.listId = practiceContext.listId;
               }
-              
+
               await VocabularyUsageLog.create(logData);
             }
           }
@@ -2774,7 +2191,7 @@ const chatSocketHandler = (socket) => {
 
       await progress.save();
       console.log("[ProgressUpdate] Progress saved successfully");
-      
+
       // Invalidate the classified vocabulary cache for this student/assignment
       const cacheKey = `${studentId}-${assignmentId}`;
       if (classifiedVocabCache.has(cacheKey)) {
@@ -2797,7 +2214,7 @@ const chatSocketHandler = (socket) => {
   socket.on("startReadingExercise", async (data) => {
     try {
       const { vocabularyItems, practiceContext } = data;
-      
+
       console.log("[ReadingExercise] Starting reading exercise", {
         practiceContext,
         vocabCount: vocabularyItems.length,
@@ -2814,57 +2231,57 @@ const chatSocketHandler = (socket) => {
           assignmentId
         );
 
-      let readingText, questions, difficultyLevel, vocabIds;
+        let readingText, questions, difficultyLevel, vocabIds;
 
-      // Check if we have valid pre-generated content
-      if (progress.hasValidPreGenerated()) {
-        console.log("[ReadingExercise] Using pre-generated content");
-        
-        // Consume pre-generated content
-        const preGenerated = progress.consumePreGenerated();
-        readingText = preGenerated.readingText;
-        questions = preGenerated.questions;
-        difficultyLevel = preGenerated.difficultyLevel;
-        vocabIds = preGenerated.vocabularyUsedIds;
-        
-        // Double-check that questions exist (safety check)
-        if (!questions || questions.length === 0) {
-          console.warn("[ReadingExercise] Pre-generated content missing questions, regenerating");
-          questions = null; // Force question generation in the else block
-        } else {
-          console.log("[ReadingExercise] Pre-generated content loaded instantly", {
-            textLength: readingText.split(/\s+/).length,
-            questionsCount: questions.length,
-            difficultyLevel,
+        // Check if we have valid pre-generated content
+        if (progress.hasValidPreGenerated()) {
+          console.log("[ReadingExercise] Using pre-generated content");
+
+          // Consume pre-generated content
+          const preGenerated = progress.consumePreGenerated();
+          readingText = preGenerated.readingText;
+          questions = preGenerated.questions;
+          difficultyLevel = preGenerated.difficultyLevel;
+          vocabIds = preGenerated.vocabularyUsedIds;
+
+          // Double-check that questions exist (safety check)
+          if (!questions || questions.length === 0) {
+            console.warn("[ReadingExercise] Pre-generated content missing questions, regenerating");
+            questions = null; // Force question generation in the else block
+          } else {
+            console.log("[ReadingExercise] Pre-generated content loaded instantly", {
+              textLength: readingText.split(/\s+/).length,
+              questionsCount: questions.length,
+              difficultyLevel,
+            });
+          }
+        }
+
+        if (!questions) {
+          console.log("[ReadingExercise] Generating content", {
+            reason: !readingText ? 'No pre-generated content' : 'Pre-generated missing questions'
           });
-        }
-      }
-      
-      if (!questions) {
-        console.log("[ReadingExercise] Generating content", {
-          reason: !readingText ? 'No pre-generated content' : 'Pre-generated missing questions'
-        });
-        
-        // If we don't have reading text yet, we need to set difficulty and generate it
-        if (!readingText) {
-          difficultyLevel = progress.currentDifficultyLevel;
 
-          // Generate reading text
-          socket.botService.uiLanguage = socket.uiLanguage;
-          socket.botService.studyLanguage = socket.studyLanguage;
-          
-          readingText = await socket.botService.generateReadingText(
-            vocabularyItems,
-            difficultyLevel
-          );
-          
-          vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
-        }
+          // If we don't have reading text yet, we need to set difficulty and generate it
+          if (!readingText) {
+            difficultyLevel = progress.currentDifficultyLevel;
 
-        // Generate comprehension questions
-        const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions based on difficulty
+            // Generate reading text
+            socket.botService.uiLanguage = socket.uiLanguage;
+            socket.botService.studyLanguage = socket.studyLanguage;
 
-        const questionsPrompt = `You are helping a language student practice reading comprehension.
+            readingText = await socket.botService.generateReadingText(
+              vocabularyItems,
+              difficultyLevel
+            );
+
+            vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
+          }
+
+          // Generate comprehension questions
+          const numQuestions = Math.min(3 + Math.floor(difficultyLevel / 2), 5); // 3-5 questions based on difficulty
+
+          const questionsPrompt = `You are helping a language student practice reading comprehension.
 
 Reading Text:
 """
@@ -2887,53 +2304,53 @@ Return ONLY valid JSON in this exact format:
   }
 ]`;
 
-        const questionsResponse = await socket.botService.chatModel.invoke([
-          { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
-          { role: "user", content: questionsPrompt }
-        ]);
+          const questionsResponse = await socket.botService.chatModel.invoke([
+            { role: "system", content: `You are a language learning assistant. Always respond with valid JSON only. Generate all questions in ${socket.studyLanguage}.` },
+            { role: "user", content: questionsPrompt }
+          ]);
 
-        try {
-          const content = questionsResponse.content.trim();
-          const jsonMatch = content.match(/\[[\s\S]*\]/);
-          questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
-        } catch (parseError) {
-          console.error("[ReadingExercise] Failed to parse questions, using fallback:", parseError);
-          questions = [
-            { id: "q1", question: "What is the main idea of this text?", relatedSectionIndex: 0 },
-            { id: "q2", question: "Can you describe what happened in the text?", relatedSectionIndex: 0 },
-            { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 }
-          ];
+          try {
+            const content = questionsResponse.content.trim();
+            const jsonMatch = content.match(/\[[\s\S]*\]/);
+            questions = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+          } catch (parseError) {
+            console.error("[ReadingExercise] Failed to parse questions, using fallback:", parseError);
+            questions = [
+              { id: "q1", question: "What is the main idea of this text?", relatedSectionIndex: 0 },
+              { id: "q2", question: "Can you describe what happened in the text?", relatedSectionIndex: 0 },
+              { id: "q3", question: "What did you learn from reading this?", relatedSectionIndex: 0 }
+            ];
+          }
         }
-      }
 
-      // Start new attempt
-      const attemptId = progress.startAttempt(readingText, difficultyLevel, vocabIds);
-      await progress.save();
+        // Start new attempt
+        const attemptId = progress.startAttempt(readingText, difficultyLevel, vocabIds);
+        await progress.save();
 
-      // Store attempt info in socket for later use
-      socket.readingAttempt = {
-        attemptId,
-        practiceContext,
-        startTime: Date.now(),
-      };
-      socket.readingQuestions = questions;
-      socket.readingText = readingText;
+        // Store attempt info in socket for later use
+        socket.readingAttempt = {
+          attemptId,
+          practiceContext,
+          startTime: Date.now(),
+        };
+        socket.readingQuestions = questions;
+        socket.readingText = readingText;
 
-      console.log("[ReadingExercise] Reading exercise ready", {
-        attemptId,
-        textLength: readingText.split(/\s+/).length,
-        difficultyLevel,
-        questionsCount: questions.length,
-      });
+        console.log("[ReadingExercise] Reading exercise ready", {
+          attemptId,
+          textLength: readingText.split(/\s+/).length,
+          difficultyLevel,
+          questionsCount: questions.length,
+        });
 
-      socket.emit("readingTextGenerated", {
-        attemptId,
-        readingText,
-        difficultyLevel,
-        vocabularyCount: vocabularyItems.length,
-        questions, // Include pre-generated questions
-      });
-      
+        socket.emit("readingTextGenerated", {
+          attemptId,
+          readingText,
+          difficultyLevel,
+          vocabularyCount: vocabularyItems.length,
+          questions, // Include pre-generated questions
+        });
+
       } else if (practiceContext.type === 'list') {
         const { listId } = practiceContext;
         const userId = socket.decoded._id;
@@ -2946,14 +2363,14 @@ Return ONLY valid JSON in this exact format:
         // Check if we have valid pre-generated content
         if (progress.hasValidPreGenerated()) {
           console.log("[ReadingExercise] Using pre-generated content for list");
-          
+
           // Consume pre-generated content
           const preGenerated = progress.consumePreGenerated();
           readingText = preGenerated.readingText;
           questions = preGenerated.questions;
           difficultyLevel = preGenerated.difficultyLevel;
           vocabIds = preGenerated.vocabularyUsedIds;
-          
+
           // Double-check that questions exist
           if (!questions || questions.length === 0) {
             console.warn("[ReadingExercise] Pre-generated content missing questions, regenerating");
@@ -2966,10 +2383,10 @@ Return ONLY valid JSON in this exact format:
             });
           }
         }
-        
+
         if (!questions) {
           console.log("[ReadingExercise] Generating content for list practice");
-          
+
           // If we don't have reading text yet, generate it
           if (!readingText) {
             difficultyLevel = progress.currentDifficultyLevel;
@@ -2977,12 +2394,12 @@ Return ONLY valid JSON in this exact format:
             // Generate reading text
             socket.botService.uiLanguage = socket.uiLanguage;
             socket.botService.studyLanguage = socket.studyLanguage;
-            
+
             readingText = await socket.botService.generateReadingText(
               vocabularyItems,
               difficultyLevel
             );
-            
+
             vocabIds = vocabularyItems.map(item => item._id || item.vocabularyItemId);
           }
 
@@ -3078,13 +2495,13 @@ Return ONLY valid JSON in this exact format:
   socket.on("explainWordInReading", async (data) => {
     try {
       const { word, sentence, attemptId } = data;
-      
+
       console.log("[ReadingExercise] Explaining word", { word, attemptId });
 
       // Track interaction
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
-        
+
         // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
@@ -3133,13 +2550,13 @@ Return ONLY valid JSON in this exact format:
   socket.on("translateSentenceInReading", async (data) => {
     try {
       const { sentence, attemptId } = data;
-      
+
       console.log("[ReadingExercise] Translating sentence", { attemptId });
 
       // Track interaction
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
-        
+
         // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
@@ -3190,13 +2607,13 @@ Return ONLY valid JSON in this exact format:
   socket.on("pronounceSentenceInReading", async (data) => {
     try {
       const { sentence, attemptId } = data;
-      
+
       console.log("[ReadingExercise] Pronouncing sentence", { attemptId });
 
       // Track interaction
       if (socket.readingAttempt && attemptId === socket.readingAttempt.attemptId) {
         const { practiceContext } = socket.readingAttempt;
-        
+
         // Track for both assignments and lists
         if (practiceContext.type === 'assignment') {
           const progress = await ReadingExerciseProgress.findOne({
@@ -3247,7 +2664,7 @@ Return ONLY valid JSON in this exact format:
   socket.on("startReadingComprehension", async (data) => {
     try {
       const { attemptId, readingText, difficultyLevel } = data;
-      
+
       console.log("[ReadingComprehension] Starting comprehension chat", {
         attemptId,
         difficultyLevel,
@@ -3268,7 +2685,7 @@ Return ONLY valid JSON in this exact format:
       }
       socket.botService.uiLanguage = socket.uiLanguage;
       socket.botService.studyLanguage = socket.studyLanguage;
-      
+
       const firstQuestion = await socket.botService.initReadingComprehensionChat(
         readingText,
         difficultyLevel
@@ -3306,10 +2723,10 @@ Return ONLY valid JSON in this exact format:
   socket.on("readingComprehensionAnswer", async (data) => {
     try {
       const { answer, attemptId } = data;
-      
-      console.log("[ReadingComprehension] Processing answer", { 
+
+      console.log("[ReadingComprehension] Processing answer", {
         attemptId,
-        answerLength: answer?.length 
+        answerLength: answer?.length
       });
 
       if (!socket.botService || !answer) {
@@ -3328,7 +2745,7 @@ Return ONLY valid JSON in this exact format:
       // If comprehension is complete, save results
       if (result.isComplete && socket.readingAttempt && attemptId) {
         const timeSpent = Math.floor((Date.now() - socket.readingAttempt.startTime) / 1000);
-        
+
         const progress = await ReadingExerciseProgress.findOne({
           studentId: socket.decoded._id,
           assignmentId: socket.readingAttempt.assignmentId,
@@ -3377,7 +2794,7 @@ Return ONLY valid JSON in this exact format:
     try {
       const { audioData, attemptId, fileExtension } = data;
       const extension = fileExtension || '.m4a';
-      
+
       console.log("[ReadingComprehension] Processing audio answer", { attemptId });
 
       // Transcribe audio
@@ -3398,7 +2815,7 @@ Return ONLY valid JSON in this exact format:
       // If comprehension is complete, save results
       if (result.isComplete && socket.readingAttempt) {
         const timeSpent = Math.floor((Date.now() - socket.readingAttempt.startTime) / 1000);
-        
+
         const progress = await ReadingExerciseProgress.findOne({
           studentId: socket.decoded._id,
           assignmentId: socket.readingAttempt.assignmentId,
@@ -3576,7 +2993,7 @@ Return ONLY valid JSON in this exact format:
 {
   "isCorrect": true,
   "evaluation": "Good answer! You understood..."
-}`;      const response = await socket.botService.chatModel.invoke([
+}`; const response = await socket.botService.chatModel.invoke([
         { role: "system", content: `You are a language learning assistant evaluating reading comprehension. Always respond with valid JSON only. Provide all feedback in ${socket.studyLanguage}. Be strict in your evaluation - only mark answers as correct if they show actual understanding and provide accurate information.` },
         { role: "user", content: prompt }
       ]);
@@ -3644,10 +3061,10 @@ Return ONLY valid JSON in this exact format:
       // Route based on practice context type
       if (practiceContext.type === 'assignment') {
         // Find progress document that contains this attemptId
-        const progress = await ReadingExerciseProgress.findOne({ 
-          "attempts.attemptId": attemptId 
+        const progress = await ReadingExerciseProgress.findOne({
+          "attempts.attemptId": attemptId
         });
-        
+
         if (!progress) {
           socket.emit("readingExerciseError", {
             message: "Reading attempt not found",
@@ -3714,10 +3131,10 @@ Return ONLY valid JSON in this exact format:
         const userId = socket.decoded._id;
 
         // Find reading progress document that contains this attemptId
-        const readingProgress = await ListReadingProgress.findOne({ 
-          "attempts.attemptId": attemptId 
+        const readingProgress = await ListReadingProgress.findOne({
+          "attempts.attemptId": attemptId
         });
-        
+
         if (!readingProgress) {
           console.warn("[ReadingExercise] ListReadingProgress not found for attemptId, creating simple completion");
         } else {
@@ -3746,18 +3163,18 @@ Return ONLY valid JSON in this exact format:
             if (!userProgress.rankMetrics) {
               userProgress.rankMetrics = {};
             }
-            userProgress.rankMetrics.readingWordsRead = 
+            userProgress.rankMetrics.readingWordsRead =
               (userProgress.rankMetrics.readingWordsRead || 0) + wordsRead;
-            
+
             // Update practice stats
-            userProgress.totalExercisesCompleted = 
+            userProgress.totalExercisesCompleted =
               (userProgress.totalExercisesCompleted || 0) + 1;
-            userProgress.totalTimeSpentMinutes = 
+            userProgress.totalTimeSpentMinutes =
               (userProgress.totalTimeSpentMinutes || 0) + Math.round(timeSpent / 60);
             userProgress.lastPracticeAt = new Date();
 
             await userProgress.save();
-            
+
             console.log("[ReadingExercise] Updated list reading metrics:", {
               wordsRead,
               totalReadingWords: userProgress.rankMetrics.readingWordsRead,
@@ -3802,17 +3219,17 @@ Return ONLY valid JSON in this exact format:
 
           if (userProgress) {
             const wordsRead = socket.readingAttempt?.textLength || 0;
-            
+
             if (wordsRead > 0) {
               if (!userProgress.rankMetrics) {
                 userProgress.rankMetrics = {};
               }
-              userProgress.rankMetrics.readingWordsRead = 
+              userProgress.rankMetrics.readingWordsRead =
                 (userProgress.rankMetrics.readingWordsRead || 0) + wordsRead;
-              
-              userProgress.totalExercisesCompleted = 
+
+              userProgress.totalExercisesCompleted =
                 (userProgress.totalExercisesCompleted || 0) + 1;
-              userProgress.totalTimeSpentMinutes = 
+              userProgress.totalTimeSpentMinutes =
                 (userProgress.totalTimeSpentMinutes || 0) + Math.round(timeSpent / 60);
               userProgress.lastPracticeAt = new Date();
 
@@ -3869,8 +3286,8 @@ Return ONLY valid JSON in this exact format:
 
       socket.emit("readingExercisePreGenerationComplete", {
         success,
-        message: success 
-          ? "Reading exercise pre-generated successfully" 
+        message: success
+          ? "Reading exercise pre-generated successfully"
           : "Failed to pre-generate reading exercise"
       });
 
@@ -3893,9 +3310,9 @@ Return ONLY valid JSON in this exact format:
         decodedId: socket.decoded?._id,
         socketId: socket.id
       });
-      
+
       const { assignmentId, listId } = data;
-      
+
       // Check if user is authenticated
       if (!socket.decoded || !socket.decoded._id) {
         console.error("[getRankInfo] ❌ User not authenticated - socket.decoded:", socket.decoded);
@@ -3904,13 +3321,13 @@ Return ONLY valid JSON in this exact format:
         });
         return;
       }
-      
+
       const userId = socket.decoded._id;
 
       console.log("[getRankInfo] ✅ Authenticated user:", { assignmentId, listId, userId });
 
       let progress = null;
-      
+
       // Check if it's a list or assignment
       if (listId) {
         // User list progress
@@ -3934,7 +3351,7 @@ Return ONLY valid JSON in this exact format:
           readingWordsRead: 0,
           speakingWordsProduced: 0
         });
-        
+
         console.log("[getRankInfo] No progress found, sending default rank info");
         socket.emit("rankInfo", { rankInfo });
         return;
@@ -3942,13 +3359,13 @@ Return ONLY valid JSON in this exact format:
 
       // Get rank info from progress (both models have getRankInfo method)
       const rankInfo = await progress.getRankInfo();
-      
+
       console.log("[getRankInfo] Sending rank info:", {
         rankInfo,
         rankMetrics: progress.rankMetrics,
         progressType: listId ? 'list' : 'assignment'
       });
-      
+
       socket.emit("rankInfo", { rankInfo });
 
     } catch (error) {
@@ -4018,4 +3435,4 @@ Return ONLY valid JSON in this exact format:
 
 
 };
-export default chatSocketHandler;
+export default socketHandler;

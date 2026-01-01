@@ -18,7 +18,8 @@ const settings = {
 
         },
         "FRONTEND_URL": "http://localhost:8081/",
-        "BACKEND_URL": "http://localhost:8000/"
+        "BACKEND_URL": "http://localhost:8000/",
+        "FILE_UPLOAD_LIMIT": "10mb",
         // "BACKEND_URL": "http://192.168.1.112:8000/"
     },
     "production": {
@@ -40,7 +41,8 @@ const settings = {
 
         },
         "FRONTEND_URL": "https://www.lingolabs.io/",
-        "BACKEND_URL": "https://www.lingolabs.io/api/"
+        "BACKEND_URL": "https://www.lingolabs.io/api/",
+        "FILE_UPLOAD_LIMIT": "10mb",
     }
 };
 
