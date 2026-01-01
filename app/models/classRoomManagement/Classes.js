@@ -31,12 +31,12 @@ const classSchema = new mongoose.Schema(
             type: [ObjectId],
             default: [],
         },
-        corpusIds: [
-            {
-                type: ObjectId,
-                ref: "Corpus", // This corresponds to the _id in the corpus table
-            }
-        ],
+        // corpusIds: [
+        //     {
+        //         type: ObjectId,
+        //         ref: "Corpus", // This corresponds to the _id in the corpus table
+        //     }
+        // ],
     },
     { timestamps: true }
 );

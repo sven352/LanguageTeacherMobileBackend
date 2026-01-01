@@ -12,7 +12,7 @@ import { List } from "../models/lists/index.js";
 
 
 // class management
-const loadClasses = async (userId, appMode) => {
+const loadListOfClasses = async (userId, appMode) => {
     console.log("getClasses userId", userId, "appMode", appMode)
     // if appmode is "teacher", get classes where userId is in teacherIds
     // if appmode is "student", get classes where userId is in studentIds
@@ -54,7 +54,7 @@ const joinClass = async (userId, code) => {
     }
     classDetails.studentIds.push(userId);
     return await classDetails.save();
-}   
+}
 
 const getStudents = async (classId) => {
     // get list of student id from class and then retrieve student details
@@ -62,7 +62,7 @@ const getStudents = async (classId) => {
     console.log("classId", classId)
     console.log("classDetails", classDetails)
     if (!classDetails) return [];
-    const studentIds = classDetails.studentIds; 
+    const studentIds = classDetails.studentIds;
     const students = await User.find({ _id: { $in: studentIds } });
     console.log("students", students)
     console.log("studentIds")
@@ -70,14 +70,14 @@ const getStudents = async (classId) => {
 }
 
 const loadClass = async (classId) => {
-    const classDetails = await Classes.findById(classId).populate("corpusIds");
+    const classDetails = await Classes.findById(classId);
     return classDetails;
 }
 
 // Lesson management
 const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
     let finalVocabulary;
-    
+
     if (vocabulary && vocabulary.length > 0) {
         // User provided vocabulary (from preview), generate audio for it
         console.log("Generating audio for provided vocabulary items...");
@@ -101,23 +101,19 @@ const createLesson = async ({ title, studyLanguage, knownLanguage, ownerId, prom
     return await newLesson.save();
 };
 
-const loadLessons = async (userId) => {
-    return await Lesson.find({ ownerId: userId }).sort({ createdAt: -1 });
-};
-
-// Lightweight version for dropdowns - only returns essential fields
-const loadLessonsLight = async (userId) => {
+const loadListOfLessons = async (userId) => {
     return await Lesson.find({ ownerId: userId })
         .select('_id title studyLanguage knownLanguage')
         .sort({ createdAt: -1 });
 };
+
 
 const loadLesson = async (lessonId) => {
     return await Lesson.findById(lessonId);
 };
 
 // Lightweight version for assignment vocabulary - excludes audio files
-const loadLessonVocabularyLight = async (lessonId) => {
+const loadLessonVocabulary = async (lessonId) => {
     const lesson = await Lesson.findById(lessonId)
         .select('_id title studyLanguage knownLanguage vocabulary._id vocabulary.studyLanguageText vocabulary.translationText vocabulary.category');
     return lesson;
@@ -147,7 +143,7 @@ const addVocabularyToLesson = async (lessonId, vocabularyItems) => {
     if (!lesson) {
         throw new Error("Lesson not found");
     }
-    
+
     // Generate audio for each vocabulary item if not provided
     for (const item of vocabularyItems) {
         if (!item.studyLanguageAudio && item.studyLanguageText) {
@@ -171,7 +167,7 @@ const addVocabularyToLesson = async (lessonId, vocabularyItems) => {
             }
         }
     }
-    
+
     lesson.vocabulary.push(...vocabularyItems);
     return await lesson.save();
 };
@@ -181,15 +177,15 @@ const updateVocabularyItem = async (lessonId, vocabularyItemId, updates) => {
     if (!lesson) {
         throw new Error("Lesson not found");
     }
-    
+
     const vocabItem = lesson.vocabulary.id(vocabularyItemId);
     if (!vocabItem) {
         throw new Error("Vocabulary item not found");
     }
-    
+
     // Update fields
     Object.assign(vocabItem, updates);
-    
+
     // Regenerate audio if text changed
     if (updates.studyLanguageText && updates.studyLanguageText !== vocabItem.studyLanguageText) {
         try {
@@ -211,7 +207,7 @@ const updateVocabularyItem = async (lessonId, vocabularyItemId, updates) => {
             console.error("Failed to generate translation audio:", error);
         }
     }
-    
+
     return await lesson.save();
 };
 
@@ -222,13 +218,13 @@ const deleteVocabularyItem = async (lessonId, vocabularyItemId) => {
         console.log(`[deleteVocabularyItem] Lesson not found: ${lessonId}`);
         throw new Error("Lesson not found");
     }
-    
+
     const vocabItem = lesson.vocabulary.find(item => item._id.toString() === vocabularyItemId.toString());
     if (!vocabItem) {
         console.log(`[deleteVocabularyItem] Vocabulary item not found: ${vocabularyItemId}`);
         throw new Error("Vocabulary item not found");
     }
-    
+
     console.log(`[deleteVocabularyItem] Deleting vocabulary item: "${vocabItem.studyLanguageText}"`);
     lesson.vocabulary = lesson.vocabulary.filter(item => item._id.toString() !== vocabularyItemId.toString());
     const updatedLesson = await lesson.save();
@@ -277,17 +273,14 @@ const assignLessonToClass = async ({ lessonId, classId, vocabulary, startDate, e
     return assignment;
 };
 
-const loadAssignments = async (classId) => {
-    return await Assignment.find({ classId }).sort({ createdAt: -1 });
-};
 
 // Optimized endpoint: Load only essential fields for assignment list (without vocabulary)
-const loadAssignmentsList = async (classId) => {
+const loadListOfAssignments = async (classId) => {
     const assignments = await Assignment.find({ classId })
         .select('_id title startDate endDate status description studyLanguage knownLanguage vocabulary._id vocabulary.length')
         .sort({ createdAt: -1 })
         .lean();
-    
+
     // Add vocabulary count without loading full vocabulary array
     const assignmentsWithCount = await Promise.all(
         assignments.map(async (assignment) => {
@@ -297,7 +290,7 @@ const loadAssignmentsList = async (classId) => {
             };
         })
     );
-    
+
     return assignmentsWithCount;
 };
 
@@ -308,7 +301,7 @@ const loadAssignment = async (assignmentId) => {
 // List management for user mode
 const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
     let finalVocabulary;
-    
+
     if (vocabulary && vocabulary.length > 0) {
         // User provided vocabulary (from preview), generate audio for it
         console.log("Generating audio for provided vocabulary items...");
@@ -334,10 +327,10 @@ const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt
 
 const loadListOfLists = async (userId) => {
     const lists = await List.find({ ownerId: userId })
-        .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage vocabulary._id vocabulary.length'  )
+        .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage vocabulary._id vocabulary.length')
         .sort({ updatedAt: -1 })
         .lean();
-    
+
     // show length of each list
     for (let list of lists) {
         console.log("list id:", list._id, "vocabulary length:", list.vocabulary.length);
@@ -351,7 +344,7 @@ const loadListOfLists = async (userId) => {
             };
         })
     );
-    
+
     return listsWithCount;
 };
 
@@ -360,46 +353,46 @@ const loadList = async (listId) => {
 };
 
 const updateAssignmentStatus = async (assignmentId, status, userId) => {
-  console.log(`[updateAssignmentStatus] Attempting to update assignment ${assignmentId} to status: ${status} by user: ${userId}`);
-  
-  // Validate status
-  const validStatuses = ["active", "completed", "archived"];
-  if (!validStatuses.includes(status)) {
-    throw new Error("Invalid status. Must be one of: active, completed, archived");
-  }
-  
-  // Find the assignment first to verify ownership
-  const assignment = await Assignment.findById(assignmentId);
-  if (!assignment) {
-    throw new Error("Assignment not found");
-  }
-  
-  // Verify that the user is the owner of the assignment
-  if (assignment.ownerId.toString() !== userId.toString()) {
-    throw new Error("Unauthorized: You can only update assignments you created");
-  }
-  
-  // Update the status
-  assignment.status = status;
-  await assignment.save();
-  
-  console.log(`[updateAssignmentStatus] Successfully updated assignment ${assignmentId} to status: ${status}`);
-  return { success: true, assignmentId, status, classId: assignment.classId };
-};
+    console.log(`[updateAssignmentStatus] Attempting to update assignment ${assignmentId} to status: ${status} by user: ${userId}`);
 
-const deleteAssignment = async (assignmentId, userId) => {
-  console.log(`[deleteAssignment] Attempting to delete assignment with ID: ${assignmentId} by user: ${userId}`);
+    // Validate status
+    const validStatuses = ["active", "completed", "archived"];
+    if (!validStatuses.includes(status)) {
+        throw new Error("Invalid status. Must be one of: active, completed, archived");
+    }
+
     // Find the assignment first to verify ownership
     const assignment = await Assignment.findById(assignmentId);
     if (!assignment) {
         throw new Error("Assignment not found");
     }
-    
+
+    // Verify that the user is the owner of the assignment
+    if (assignment.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only update assignments you created");
+    }
+
+    // Update the status
+    assignment.status = status;
+    await assignment.save();
+
+    console.log(`[updateAssignmentStatus] Successfully updated assignment ${assignmentId} to status: ${status}`);
+    return { success: true, assignmentId, status, classId: assignment.classId };
+};
+
+const deleteAssignment = async (assignmentId, userId) => {
+    console.log(`[deleteAssignment] Attempting to delete assignment with ID: ${assignmentId} by user: ${userId}`);
+    // Find the assignment first to verify ownership
+    const assignment = await Assignment.findById(assignmentId);
+    if (!assignment) {
+        throw new Error("Assignment not found");
+    }
+
     // Verify that the user is the owner of the assignment
     if (assignment.ownerId.toString() !== userId.toString()) {
         throw new Error("Unauthorized: You can only delete assignments you created");
     }
-    
+
     // Delete the assignment
     await Assignment.findByIdAndDelete(assignmentId);
 
@@ -412,33 +405,33 @@ const deleteAssignment = async (assignmentId, userId) => {
     await VocabularyUsageLog.deleteMany({ assignmentId: assignmentId });
     // from exerciseResults
     await ExerciseResult.deleteMany({ assignmentId: assignmentId });
-    
+
     console.log(`[deleteAssignment] Successfully deleted assignment: ${assignmentId}`);
     return { success: true, assignmentId, classId: assignment.classId };
 };
 
 const removeStudentFromClass = async (classId, studentId, teacherId) => {
     console.log(`[removeStudentFromClass] Attempting to remove student ${studentId} from class ${classId} by teacher ${teacherId}`);
-    
+
     // Find the class
     const classDetails = await Classes.findById(classId);
     if (!classDetails) {
         throw new Error("Class not found");
     }
-    
+
     // Verify that the teacher is authorized (is the owner or is in teacherIds)
-    const isAuthorized = classDetails.createdBy.toString() === teacherId.toString() || 
-                         classDetails.teacherIds.some(id => id.toString() === teacherId.toString());
-    
+    const isAuthorized = classDetails.createdBy.toString() === teacherId.toString() ||
+        classDetails.teacherIds.some(id => id.toString() === teacherId.toString());
+
     if (!isAuthorized) {
         throw new Error("Unauthorized: Only class teachers can remove students");
     }
-    
+
     // Check if student is in the class
     if (!classDetails.studentIds.some(id => id.toString() === studentId.toString())) {
         throw new Error("Student not found in this class");
     }
-    
+
     // Remove the student from the class
     classDetails.studentIds = classDetails.studentIds.filter(id => id.toString() !== studentId.toString());
     await classDetails.save();
@@ -449,13 +442,13 @@ const removeStudentFromClass = async (classId, studentId, teacherId) => {
     await ReadingExerciseProgress.deleteMany({ classId: classId, studentId: studentId });
     await ExerciseResult.deleteMany({ classId: classId, studentId: studentId });
 
-    
+
     console.log(`[removeStudentFromClass] Successfully removed student ${studentId} from class ${classId}`);
     return { success: true, classId, studentId };
 };
 
-export default {  
-    loadClasses,
+export default {
+    loadListOfClasses,
     addClass,
     joinClass,
     getStudents,
@@ -463,18 +456,16 @@ export default {
     removeStudentFromClass,
     // Lesson management
     createLesson,
-    loadLessons,
-    loadLessonsLight,
+    loadListOfLessons,
     loadLesson,
-    loadLessonVocabularyLight,
+    loadLessonVocabulary,
     updateLesson,
     deleteLesson,
     addVocabularyToLesson,
     updateVocabularyItem,
     deleteVocabularyItem,
     assignLessonToClass,
-    loadAssignments,
-    loadAssignmentsList,
+    loadListOfAssignments,
     loadAssignment,
     updateAssignmentStatus,
     deleteAssignment,

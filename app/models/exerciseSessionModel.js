@@ -1,4 +1,3 @@
-// models/exerciseModel.js
 import mongoose from "mongoose";
 
 /**

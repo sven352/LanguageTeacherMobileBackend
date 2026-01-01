@@ -129,10 +129,11 @@ const io = await initIo(server);
 
 
 // io.use(verifyTokenSocket);
-io.on("connection", (socket) => {
-  console.log("a user connected", socket.id);
-  socket.botService = new BotService();
-  socketHandler(socket);
-});
+// io.on("connection", (socket) => {
+//   console.log("a user connected", socket.id);
+//   socket.botService = new BotService();
+//   socketHandler(socket);
+// });
+socketHandler(io);
 
 export default app;

@@ -100,56 +100,6 @@ const userContext = {
     "The user's name is {userName}. The user is a Level {level} in {studyLanguage}.\n\n", // TODO: user level not hardcoded
 };
 
-const fillInTheBlankExercisePrompts = `
-
-
-For a given input sentence, you have to choose a word and save it under the key "solution".
-Take everything before this word and save it under the key "beforeBlank".
-Take everything after this word and save it under the key "afterBlank".
-
-
-This word is the solution that the user has to guess.
-You have to provide three options for the user to choose from, where one of the options is the word replaced by the blank (solution).
-For the other two options you have to find words which do not make sense in this sentence!
-The string(s) before and after the blank should be saved as beforeBlank and afterBlank.
-Don't fill in the translation because this is done later.
-
-Here is a general example:
-{{
-    "beforeBlank": "string(s) before the blank",
-    "afterBlank": "string(s) after the blank",
-    "solution": "word that you have chosen to be the blank",
-    "translation": null,
-    "answerOptions": [
-        {{"text": "option1"}},
-        {{"text": "option2"}},
-        {{"text": "option3"}}
-    ]
-
-}}
-
-
-Here is a concrete example:
-
-Sentence: "I am learning a Language."
-
-Return: 
-{{
-  "beforeBlank": "I am learning a",
-  "afterBlank": ".",
-  "solution": "Language",
-  "translation": null,
-  "answerOptions": [
-    {{"text": "Language"}},
-    {{"text": "Lang"}},
-    {{"text": "Languages"}}
-  ]
-}}
-
-The sentence is in the language {studyLanguage}. 
-Here is the input sentence: {sentence}
-Please return the JSON data for the cloze game.
-`;
 
 const createConversationPrompt = (character, mode, latin, vocabWords = "") => {
   let prompt =
@@ -185,7 +135,42 @@ const createSuggestionPrompt = (starter) => {
   console.log("suggestion prompt", prompt);
   return ["system", prompt];
 };
+// Reading exercise prompts
+const readingTextGenerationPrompt = `You are a creative language learning assistant generating engaging reading texts for learners.
 
+Your task:
+Create a coherent and enjoyable reading passage in {studyLanguage} that naturally incorporates some of the following vocabulary items: {vocabularyWords}
+
+Choose *one* of the text types:
+- A short narrative/story with a clear beginning, middle, and end
+- A natural conversation between characters (formatted as dialogue)
+- A personal diary entry or message
+- A descriptive scene with emotional or sensory details
+- A simple article or blog-style text on an interesting topic
+
+STRICT REQUIREMENTS:
+- Difficulty level: {difficultyLevel} (1 = beginner, 5 = advanced)
+- Target length: ~{targetWordCount} words
+- Use at least {minVocabUsage} vocabulary words organically (no listing them)
+- The text must be **continuous and cohesive**, not a list of unrelated sentences.
+- Sentences must flow logically and feel like real-life language.
+- Include small details, feelings, and context to make it engaging.
+- Make the text sound authentic—not like a vocabulary exercise.
+- For dialogues, characters should speak in connected turns, not one-sentence exchanges.
+
+Difficulty guidelines:
+Level 1 (Beginner): 
+- Short but connected sentences
+- Present tense preferred
+- Everyday situations
+- Very clear context
+- NO lists or isolated sentences
+
+Level 2–5: progressively richer vocabulary, varied grammar, more subtle descriptions.
+
+IMPORTANT:
+Return ONLY the text itself. NO titles, NO explanations, NO labels. Begin immediately with the story, dialogue, or article.
+`;
 
 const readingComprehensionChatPrompt = `You are a language teacher conducting a reading comprehension check.
 The student has just read the following text in {studyLanguage}:

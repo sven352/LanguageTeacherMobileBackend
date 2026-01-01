@@ -25,4 +25,12 @@ export const CHAT_EVENTS = {
     SUGGESTIONS_GENERATED: 'suggestionsGenerated',
     GENERATE_SUGGESTIONS_ERROR: 'generateSuggestionsError', // TODO: frontend implementation
 
+    // vocabChat session events
+    UPDATE_VOCAB_CHAT_SESSION_THRESHOLDS: "updateVocabChatSessionThresholds",
+    END_VOCAB_CHAT_SESSION: "endVocabChatSession",
+    FINISH_VOCAB_CHAT_SESSION: "finishVocabChatSession",
+    VOCAB_CHAT_SESSION_FINISHED: "vocabChatSessionFinished",
+    FINISH_VOCAB_CHAT_SESSION_ERROR: "finishVocabChatSessionError",
+    VOCAB_USED: "vocabUsed",
+    VOCAB_CHAT_SESSION_ELIGIBLE: "vocabChatSessionEligible",
 };

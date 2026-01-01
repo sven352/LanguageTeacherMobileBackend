@@ -28,14 +28,14 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
         assignmentId: targetId
       });
     } else {
-      const { UserListProgress } = await import('../models/lists/index.js');
+      const { UserListProgress } = await import('../models/lists/UserListProgress.js');
       progress = await UserListProgress.findOne({
         userId,
         listId: targetId
       });
     }
   }
-  
+
   if (!progress) {
     // No progress yet - all items are "not started"
     console.log(`[getClassifiedVocabularyForUI] No progress found for user ${userId} on ${targetId}`);
@@ -57,13 +57,13 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
       }
     };
   }
-  
+
   // Map vocabulary items to include progress/SRS state
   const itemsWithProgress = vocabularyContainer.vocabulary.map(vocabItem => {
     const itemProgress = progress.vocabularyProgress.find(
       vp => vp.vocabularyItemId.toString() === vocabItem._id.toString()
     );
-    
+
     return {
       vocabularyItemId: vocabItem._id,
       vocabularyItem: vocabItem,
@@ -74,10 +74,10 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
       ...itemProgress
     };
   });
-  
+
   // Classify using SRS helper
   const classified = classifyItemsForUI(itemsWithProgress, new Date());
-  
+
   // Format for API response (include vocabulary item details)
   const formatItems = (items) => items.map(item => ({
     vocabularyItemId: item.vocabularyItemId,
@@ -87,12 +87,12 @@ export async function getClassifiedVocabularyForUI(userId, targetId, vocabularyC
     performance: {
       attemptsCount: item.attemptsCount || 0,
       correctCount: item.correctCount || 0,
-      accuracy: item.attemptsCount ? 
-        (item.correctCount / item.attemptsCount).toFixed(2) : 
+      accuracy: item.attemptsCount ?
+        (item.correctCount / item.attemptsCount).toFixed(2) :
         0
     }
   }));
-  
+
   return {
     due: formatItems(classified.due),
     notSure: formatItems(classified.notSure),
@@ -123,16 +123,16 @@ export async function getDueItemsForStudent(studentId, assignmentId) {
     path: 'vocabularyProgress.vocabularyItemId',
     model: 'Vocabulary' // Adjust model name if different
   });
-  
+
   if (!studentProgress) {
     return [];
   }
-  
+
   const now = new Date();
   const dueItems = studentProgress.vocabularyProgress.filter(vp => {
     return vp.srs?.nextReviewAt && vp.srs.nextReviewAt <= now;
   });
-  
+
   return dueItems.map(vp => ({
     vocabularyItemId: vp.vocabularyItemId,
     srsState: vp.srs,
@@ -152,7 +152,7 @@ export async function getAssignmentSummary(studentId, assignmentId) {
     studentId,
     assignmentId
   });
-  
+
   if (!studentProgress) {
     return {
       totalItems: 0,
@@ -165,26 +165,26 @@ export async function getAssignmentSummary(studentId, assignmentId) {
       totalPracticeTime: 0
     };
   }
-  
+
   const now = new Date();
   let dueCount = 0;
   let unstableCount = 0;
   let easeFactorSum = 0;
   let easeFactorCount = 0;
-  
+
   for (const vp of studentProgress.vocabularyProgress) {
     if (vp.srs) {
       // Count due items
       if (vp.srs.nextReviewAt && vp.srs.nextReviewAt <= now) {
         dueCount++;
       }
-      
+
       // Count unstable items
-      if (vp.srs.consecutiveFails >= 2 || 
-          vp.srs.lastResultQuality !== null && vp.srs.lastResultQuality <= 2) {
+      if (vp.srs.consecutiveFails >= 2 ||
+        vp.srs.lastResultQuality !== null && vp.srs.lastResultQuality <= 2) {
         unstableCount++;
       }
-      
+
       // Track ease factor
       if (vp.srs.easeFactor) {
         easeFactorSum += vp.srs.easeFactor;
@@ -192,7 +192,7 @@ export async function getAssignmentSummary(studentId, assignmentId) {
       }
     }
   }
-  
+
   return {
     totalItems: studentProgress.overallProgress.totalItems,
     notStarted: studentProgress.overallProgress.notStartedItems,
@@ -200,8 +200,8 @@ export async function getAssignmentSummary(studentId, assignmentId) {
     mastered: studentProgress.overallProgress.masteredItems,
     dueForReview: dueCount,
     unstable: unstableCount,
-    averageEaseFactor: easeFactorCount > 0 ? 
-      (easeFactorSum / easeFactorCount).toFixed(2) : 
+    averageEaseFactor: easeFactorCount > 0 ?
+      (easeFactorSum / easeFactorCount).toFixed(2) :
       2.5,
     totalPracticeTime: Math.round(studentProgress.totalTimeSpentMinutes)
   };
@@ -219,7 +219,7 @@ export async function getSRSAnalytics(studentId, assignmentId) {
     studentId,
     assignmentId
   });
-  
+
   if (!studentProgress || !studentProgress.vocabularyProgress.length) {
     return {
       itemsByInterval: {},
@@ -228,37 +228,37 @@ export async function getSRSAnalytics(studentId, assignmentId) {
       upcomingReviews: []
     };
   }
-  
+
   // Group items by interval ranges
   const intervalBuckets = { '0-1': 0, '1-7': 0, '7-30': 0, '30+': 0 };
   const repetitionBuckets = { '0': 0, '1': 0, '2': 0, '3+': 0 };
   const easeFactorBuckets = { '<1.5': 0, '1.5-2.0': 0, '2.0-2.5': 0, '2.5+': 0 };
   const upcomingReviews = [];
-  
+
   for (const vp of studentProgress.vocabularyProgress) {
     if (!vp.srs) continue;
-    
+
     // Interval distribution
     const interval = vp.srs.intervalDays;
     if (interval <= 1) intervalBuckets['0-1']++;
     else if (interval <= 7) intervalBuckets['1-7']++;
     else if (interval <= 30) intervalBuckets['7-30']++;
     else intervalBuckets['30+']++;
-    
+
     // Repetition distribution
     const reps = vp.srs.repetitions;
     if (reps === 0) repetitionBuckets['0']++;
     else if (reps === 1) repetitionBuckets['1']++;
     else if (reps === 2) repetitionBuckets['2']++;
     else repetitionBuckets['3+']++;
-    
+
     // Ease factor distribution
     const ease = vp.srs.easeFactor;
     if (ease < 1.5) easeFactorBuckets['<1.5']++;
     else if (ease < 2.0) easeFactorBuckets['1.5-2.0']++;
     else if (ease < 2.5) easeFactorBuckets['2.0-2.5']++;
     else easeFactorBuckets['2.5+']++;
-    
+
     // Upcoming reviews (next 7 days)
     if (vp.srs.nextReviewAt) {
       const daysUntil = Math.ceil(
@@ -273,10 +273,10 @@ export async function getSRSAnalytics(studentId, assignmentId) {
       }
     }
   }
-  
+
   // Sort upcoming reviews by date
   upcomingReviews.sort((a, b) => a.nextReviewAt - b.nextReviewAt);
-  
+
   return {
     itemsByInterval: intervalBuckets,
     itemsByRepetitions: repetitionBuckets,

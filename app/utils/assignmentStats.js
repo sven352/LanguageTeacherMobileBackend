@@ -20,17 +20,17 @@ function calculateSkillProficiency(vocabProgress, skill) {
   if (!vocabProgress || vocabProgress.attemptsCount === 0) {
     return 0; // No data = beginner
   }
-  
+
   // Get the actual GAIN_MATRIX to determine which exercises train which skills
   // An exercise trains a skill if its gain value is > 0
   const exerciseTrainsSkill = {};
   for (const [exerciseType, gains] of Object.entries(GAIN_MATRIX)) {
     exerciseTrainsSkill[exerciseType] = gains[skill] > 0;
   }
-  
+
   let totalAttempts = 0;
   let correctAttempts = 0;
-  
+
   // Aggregate performance from all exercise types that train this skill
   if (vocabProgress.exerciseTypePerformance) {
     for (const [exerciseType, performance] of vocabProgress.exerciseTypePerformance.entries()) {
@@ -41,18 +41,18 @@ function calculateSkillProficiency(vocabProgress, skill) {
       }
     }
   }
-  
+
   if (totalAttempts === 0) {
     return 0;
   }
-  
+
   // Calculate proficiency as accuracy
   const accuracy = correctAttempts / totalAttempts;
-  
+
   // Apply a learning curve - early successes shouldn't immediately indicate mastery
   // Require more attempts to reach higher proficiency
   const confidenceFactor = Math.min(totalAttempts / 3, 1); // Max confidence at 10 attempts
-  
+
   return accuracy * confidenceFactor;
 }
 
@@ -64,7 +64,7 @@ function calculateSkillProficiency(vocabProgress, skill) {
  */
 export function buildSkillStats(vocabProgress) {
   const stats = {};
-  
+
   for (const skill of SKILLS) {
     const proficiency = calculateSkillProficiency(vocabProgress, skill);
     stats[skill] = {
@@ -73,7 +73,7 @@ export function buildSkillStats(vocabProgress) {
       level: getProficiencyLevel(proficiency)
     };
   }
-  
+
   return stats;
 }
 
@@ -101,7 +101,7 @@ export function getVocabularyItemStatus(vocabProgress) {
   if (!vocabProgress || vocabProgress.attemptsCount === 0) {
     return 'notStarted';
   }
-  
+
   const skillStats = buildSkillStats(vocabProgress);
   const skills = Object.values(skillStats);
   // console.log("vocabProgress:", vocabProgress)
@@ -110,7 +110,7 @@ export function getVocabularyItemStatus(vocabProgress) {
   // Calculate average proficiency across all skills
   const avgProficiency = skills.reduce((sum, skill) => sum + skill.proficiency, 0) / skills.length;
   const numberOfAttempts = vocabProgress.attemptsCount;
-  
+
   // Convert to percentage (0-100) for threshold comparison
   const avgPercentage = avgProficiency * 100;
   // console.log('Avg Percentage:', avgPercentage, 'Attempts:', numberOfAttempts);
@@ -151,7 +151,7 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
   let correctAttempts = 0;
   const skillTotals = {};
   const skillCounts = {};
-  
+
   // Initialize skill accumulators
   for (const skill of SKILLS) {
     skillTotals[skill] = 0;
@@ -162,10 +162,10 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
   for (const vocabProgress of progressDoc.vocabularyProgress) {
     totalAttempts += vocabProgress.attemptsCount || 0;
     correctAttempts += vocabProgress.correctCount || 0;
-    
+
     // Calculate skills for this item
     const itemSkills = buildSkillStats(vocabProgress);
-    
+
     for (const skill of SKILLS) {
       if (itemSkills[skill].proficiency > 0) {
         skillTotals[skill] += itemSkills[skill].proficiency;
@@ -177,12 +177,12 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
   // Calculate averages
   const averageSkills = {};
   const skillDistribution = {};
-  
+
   for (const skill of SKILLS) {
-    const avgProficiency = skillCounts[skill] > 0 
-      ? skillTotals[skill] / skillCounts[skill] 
+    const avgProficiency = skillCounts[skill] > 0
+      ? skillTotals[skill] / skillCounts[skill]
       : 0;
-    
+
     averageSkills[skill] = {
       proficiency: avgProficiency,
       percentage: Math.round(avgProficiency * 100),
@@ -203,15 +203,15 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
   // Count items by proficiency level for each skill
   for (const vocabProgress of progressDoc.vocabularyProgress) {
     const itemSkills = buildSkillStats(vocabProgress);
-    
+
     for (const skill of SKILLS) {
       const level = itemSkills[skill].level;
       skillDistribution[skill][level]++;
     }
   }
 
-  const accuracy = totalAttempts > 0 
-    ? Math.round((correctAttempts / totalAttempts) * 100) 
+  const accuracy = totalAttempts > 0
+    ? Math.round((correctAttempts / totalAttempts) * 100)
     : 0;
 
   // Calculate vocabulary status distribution
@@ -222,7 +222,7 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
     beginner: 0,
     notStarted: 0
   };
-  
+
   if (progressDoc.vocabularyProgress) {
     for (const vocabProgress of progressDoc.vocabularyProgress) {
       const status = getVocabularyItemStatus(vocabProgress);
@@ -239,7 +239,7 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
       // Import models dynamically to avoid circular dependencies
       const { default: VocabularyUsageLog } = await import('../models/VocabularyUsageLog.js');
       const { default: ReadingExerciseProgress } = await import('../models/assignments/ReadingExerciseProgress.js');
-      
+
       // Count unique conversation turns from VocabularyUsageLog
       const conversationLogs = await VocabularyUsageLog.find({
         studentId,
@@ -247,7 +247,7 @@ export async function calculateAssignmentStats(progressDoc, studentId = null, as
         sessionType: 'vocabChat'
       }).distinct('turnNumber');
       conversationTurns = conversationLogs.length;
-      
+
       // Count completed reading exercises
       const readingProgress = await ReadingExerciseProgress.findOne({
         studentId,
@@ -311,7 +311,7 @@ export function getVocabularyItemStats(vocabProgress) {
       const typeAccuracy = performance.attempts > 0
         ? Math.round((performance.correct / performance.attempts) * 100)
         : 0;
-      
+
       exerciseTypePerformance[exerciseType] = {
         attempts: performance.attempts,
         correct: performance.correct,
@@ -372,7 +372,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   // Fetch the class to get all students and their details
   let actualTotalStudents = progressDocs.length;
   let allStudents = [];
-  
+
   if (assignment && assignment.classId) {
     try {
       const classDoc = await Class.findById(assignment.classId);
@@ -386,7 +386,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
       // Fall back to progressDocs length if error occurs
     }
   }
-  
+
   if (!progressDocs || progressDocs.length === 0) {
     return {
       totalStudents: actualTotalStudents,
@@ -412,10 +412,10 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   let correctAttempts = 0;
   let totalCompletionPercentage = 0;
   let totalExercisesCompleted = 0;
-  
+
   const skillTotals = {};
   const skillCounts = {};
-  
+
   // Initialize skill accumulators
   for (const skill of SKILLS) {
     skillTotals[skill] = 0;
@@ -482,7 +482,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
     for (const vocabProgress of progressDoc.vocabularyProgress) {
       // Calculate skills for this item
       const itemSkills = buildSkillStats(vocabProgress);
-      
+
       for (const skill of SKILLS) {
         if (itemSkills[skill].proficiency > 0) {
           skillTotals[skill] += itemSkills[skill].proficiency;
@@ -498,7 +498,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
       const avgProficiency = studentSkillCounts[skill] > 0
         ? studentSkillTotals[skill] / studentSkillCounts[skill]
         : 0;
-      
+
       studentSkillData[skill].push({
         studentId,
         studentName,
@@ -526,12 +526,12 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   // Calculate class averages
   const averageSkills = {};
   const skillDistribution = {};
-  
+
   for (const skill of SKILLS) {
-    const avgProficiency = skillCounts[skill] > 0 
-      ? skillTotals[skill] / skillCounts[skill] 
+    const avgProficiency = skillCounts[skill] > 0
+      ? skillTotals[skill] / skillCounts[skill]
       : 0;
-    
+
     averageSkills[skill] = {
       proficiency: avgProficiency,
       percentage: Math.round(avgProficiency * 100),
@@ -552,10 +552,10 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   // Count items by proficiency level for each skill across all students
   for (const progressDoc of progressDocs) {
     if (!progressDoc || !progressDoc.vocabularyProgress) continue;
-    
+
     for (const vocabProgress of progressDoc.vocabularyProgress) {
       const itemSkills = buildSkillStats(vocabProgress);
-      
+
       for (const skill of SKILLS) {
         const level = itemSkills[skill].level;
         skillDistribution[skill][level]++;
@@ -563,8 +563,8 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
     }
   }
 
-  const accuracy = totalAttempts > 0 
-    ? Math.round((correctAttempts / totalAttempts) * 100) 
+  const accuracy = totalAttempts > 0
+    ? Math.round((correctAttempts / totalAttempts) * 100)
     : 0;
 
   const averageCompletionPercentage = actualTotalStudents > 0
@@ -587,10 +587,10 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
   const studentList = allStudents.map(student => {
     const studentId = student._id.toString();
     const progressDoc = progressMap.get(studentId);
-    
+
     // Use username or email as fallback for student name
     const studentName = student.username || student.email || 'Unknown';
-    
+
     // Get vocabulary status distribution for this student
     const vocabStatusCounts = {
       mastered: 0,
@@ -599,7 +599,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
       beginner: 0,
       notStarted: totalItems // Default to all not started
     };
-    
+
     if (progressDoc && progressDoc.vocabularyProgress) {
       // Reset notStarted count and calculate actual status
       vocabStatusCounts.notStarted = 0;
@@ -608,7 +608,7 @@ export async function calculateClassAssignmentStats(progressDocs, assignment) {
         vocabStatusCounts[status] = (vocabStatusCounts[status] || 0) + 1;
       }
     }
-    
+
     return {
       studentId,
       studentName,
@@ -661,7 +661,7 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
 
   // Fetch the class to get the actual total number of students
   let actualTotalStudents = progressDocs.length;
-  
+
   if (assignment && assignment.classId) {
     try {
       const classDoc = await Class.findById(assignment.classId);
@@ -680,10 +680,10 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
     let correctAttempts = 0;
     let studentsStarted = 0;
     let studentsMastered = 0;
-    
+
     const skillTotals = {};
     const skillCounts = {};
-    
+
     for (const skill of SKILLS) {
       skillTotals[skill] = 0;
       skillCounts[skill] = 0;
@@ -695,7 +695,7 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
     for (const skill of SKILLS) {
       studentSkillData[skill] = [];
     }
-    
+
     // Status distribution counters
     const statusCounts = {
       mastered: 0,
@@ -708,7 +708,7 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
     // Aggregate across all students
     for (const progressDoc of progressDocs) {
       if (!progressDoc || !progressDoc.vocabularyProgress) continue;
-      
+
       const studentId = progressDoc.studentId.toString();
       const studentName = progressDoc.studentName || 'Unknown';
 
@@ -721,11 +721,11 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
         const itemCorrect = vocabProgress.correctCount || 0;
         totalAttempts += itemAttempts;
         correctAttempts += itemCorrect;
-        
+
         // Calculate status for this student for this vocabulary item
         const itemStatus = getVocabularyItemStatus(vocabProgress);
         statusCounts[itemStatus]++;
-        
+
         if (vocabProgress.status !== 'not_started') {
           studentsStarted++;
         }
@@ -748,7 +748,7 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
 
         // Calculate skills for this student's progress on this item
         const itemSkills = buildSkillStats(vocabProgress);
-        
+
         for (const skill of SKILLS) {
           if (itemSkills[skill].proficiency > 0) {
             skillTotals[skill] += itemSkills[skill].proficiency;
@@ -767,7 +767,7 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
       } else {
         // Student hasn't started this item yet
         statusCounts.notStarted++;
-        
+
         studentAccuracyData.push({
           studentId,
           studentName,
@@ -791,10 +791,10 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
     // Calculate average skills for this item across all students
     const averageSkills = {};
     for (const skill of SKILLS) {
-      const avgProficiency = skillCounts[skill] > 0 
-        ? skillTotals[skill] / skillCounts[skill] 
+      const avgProficiency = skillCounts[skill] > 0
+        ? skillTotals[skill] / skillCounts[skill]
         : 0;
-      
+
       averageSkills[skill] = {
         proficiency: avgProficiency,
         percentage: Math.round(avgProficiency * 100),
@@ -809,8 +809,8 @@ export async function getVocabularyItemsWithClassStats(progressDocs, vocabularyI
     return {
       ...item.toObject ? item.toObject() : item,
       stats: {
-        status: studentsMastered === actualTotalStudents ? 'mastered' : 
-                studentsStarted > 0 ? 'in_progress' : 'not_started',
+        status: studentsMastered === actualTotalStudents ? 'mastered' :
+          studentsStarted > 0 ? 'in_progress' : 'not_started',
         attemptsCount: totalAttempts,
         correctCount: correctAttempts,
         accuracy,
@@ -871,7 +871,7 @@ export function getStatusDistribution(progressDoc) {
   }
 
   const total = progressDoc.vocabularyProgress.length;
-  
+
   // Calculate percentages
   const percentages = {
     mastered: Math.round((distribution.mastered / total) * 100),
