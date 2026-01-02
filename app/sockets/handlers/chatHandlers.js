@@ -644,19 +644,19 @@ const handleAudioMessage = (socket) => async (data) => {
       role: "user",
       language: socket.studyLanguage,
     });
-    const audioMessage = new AudioMessage({
-      user_Id: socket.decoded._id,
-      username: socket.decoded.username,
-      chatId: socket.id,
-      messageId: messageId,
-      text: transcript,
-      role: "user",
-      language: socket.studyLanguage,
-      audioData: audioData,
-    });
+    // const audioMessage = new AudioMessage({
+    //   user_Id: socket.decoded._id,
+    //   username: socket.decoded.username,
+    //   chatId: socket.id,
+    //   messageId: messageId,
+    //   text: transcript,
+    //   role: "user",
+    //   language: socket.studyLanguage,
+    //   audioData: audioData,
+    // });
     console.log("saving ************");
     await message.save();
-    await audioMessage.save();
+    // await audioMessage.save();
     console.log("saved ************");
 
     // Track speaking words for rank system if in vocab session (speaking practice)
