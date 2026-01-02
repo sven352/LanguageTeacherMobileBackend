@@ -31,5 +31,18 @@
   "Email": "E-Mail",
   "Preferences": "Einstellungen",
   "Language": "Sprache",
-  "Logout": "Abmelden"
+  "Logout": "Abmelden",
+  "Account Type": "Kontotyp",
+  "Private Account": "Privates Konto",
+  "Student Account": "Schülerkonto",
+  "Teacher Account": "Lehrerkonto",
+  "For Teachers": "Für Lehrer",
+  "Join a School": "Einer Schule beitreten",
+  "App Settings": "App-Einstellungen",
+  "App Language": "App-Sprache",
+  "Account Settings": "Kontoeinstellungen",
+  "Log out": "Abmelden",
+  "School Code": "Schulcode",
+  "Cancel": "Abbrechen",
+  "Join": "Beitreten"
 }

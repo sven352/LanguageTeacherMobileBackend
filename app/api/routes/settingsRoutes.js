@@ -5,9 +5,9 @@ import { verifyToken } from "../../utils/verifyToken.js";
 
 const router = express.Router();
 
-router.get("/getPrompt", verifyToken, settingsController.getPromptText);
-router.put("/savePrompt", verifyToken, settingsController.savePromptText); // New route for saving text
-router.post("/savePreferences", verifyToken, settingsController.savePreferences);
-router.get("/loadPreferences", verifyToken, settingsController.loadPreferences);
+router.get("/settings/getPrompt", verifyToken, settingsController.getPromptText);
+router.put("/settings/savePrompt", verifyToken, settingsController.savePromptText); // New route for saving text
+router.post("/settings/savePreferences", verifyToken, settingsController.savePreferences);
+router.get("/settings/loadPreferences", verifyToken, settingsController.loadPreferences);
 
 export default router;

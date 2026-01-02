@@ -6,19 +6,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const getTranslations = (req, res) => {
     const lang = req.params.lang;
-    const filePath = path.join(__dirname, "..", "..", "..", "translations", `${lang.split('-')[0]}.json`);
-    console.log(filePath)
+    const langCode = lang.split('-')[0];
+    const filePath = path.join(__dirname, "..", "..", "..", "translations", `${langCode}.json`);
+
     fs.readFile(filePath, "utf8", (err, data) => {
         if (err) {
-            console.error("Error reading translations file:", err);
-            res.status(500).json({ message: "Error reading translations file" });
+            console.error(`Error reading translations file for ${langCode}:`, err);
+            res.status(500).json({ message: "Error reading translations file", lang: langCode });
         } else {
             try {
                 const jsonData = JSON.parse(data);
                 res.set("Cache-Control", "public, max-age=3600");
-                res.json(jsonData); // Send JSON data as a response
+                res.json(jsonData);
             } catch (error) {
-                res.status(500).json({ message: "Error parsing translations file" });
+                console.error(`Error parsing translations file for ${langCode}:`, error);
+                res.status(500).json({ message: "Error parsing translations file", lang: langCode });
             }
         }
     });
