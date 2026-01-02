@@ -3,7 +3,7 @@ import Assignment from "../../models/assignments/assignments.js";
 import StudentAssignmentProgress from "../../models/assignments/StudentAssignmentProgress.js";
 import UserListProgress from "../../models/lists/UserListProgress.js";
 import { ObjectId } from "mongodb";
-import SessionExerciseBuilder from "../../services/sessionExerciseBuilder.js";
+import SessionExerciseBuilder from "../../services/SessionExerciseBuilder.js";
 import ExerciseResult from "../../models/assignments/ExerciseResult.js";
 import evaluateUserAnswer from "../../services/tutor/nodes/evaluateUserAnswer.js";
 
