@@ -22,4 +22,8 @@ export const CLASS_EVENTS = {
     LOAD_CLASS: "loadClass",
     CLASS_LOADED: "classLoaded",
     LOAD_CLASS_ERROR: "loadClassError",
+
+    DELETE_CLASS: "deleteClass",
+    CLASS_DELETED: "classDeleted",
+    DELETE_CLASS_ERROR: "deleteClassError",
 }

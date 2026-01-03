@@ -483,6 +483,37 @@ const removeStudentFromClass = async (classId, studentId, teacherId) => {
     return { success: true, classId, studentId };
 };
 
+const deleteClass = async (classId, userId) => {
+    console.log(`[deleteClass] Attempting to delete class: ${classId} by user: ${userId}`);
+
+    // Find the class first to verify ownership
+    const classDetails = await Classes.findById(classId);
+    if (!classDetails) {
+        throw new Error("Class not found");
+    }
+
+    // Verify that the user is the owner of the class (createdBy or in teacherIds)
+    const isAuthorized = classDetails.createdBy.toString() === userId.toString() ||
+        classDetails.teacherIds.some(id => id.toString() === userId.toString());
+
+    if (!isAuthorized) {
+        throw new Error("Unauthorized: Only class teachers can delete classes");
+    }
+
+    // Delete the class
+    await Classes.findByIdAndDelete(classId);
+
+    // Delete all associated data
+    await Assignment.deleteMany({ classId: classId });
+    await StudentAssignmentProgress.deleteMany({ classId: classId });
+    await ReadingExerciseProgress.deleteMany({ classId: classId });
+    await VocabularyUsageLog.deleteMany({ classId: classId });
+    await ExerciseResult.deleteMany({ classId: classId });
+
+    console.log(`[deleteClass] Successfully deleted class: ${classId}`);
+    return { success: true, classId };
+};
+
 export default {
     loadListOfClasses,
     addClass,
@@ -490,6 +521,7 @@ export default {
     getStudents,
     loadClass,
     removeStudentFromClass,
+    deleteClass,
     // Lesson management
     createLesson,
     loadListOfLessons,

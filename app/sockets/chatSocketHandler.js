@@ -43,6 +43,7 @@ const socketHandler = (io) => {
     socket.on(CLASS_EVENTS.LOAD_LIST_OF_STUDENTS, classHandlers.handleLoadListOfStudents(socket, io));
     socket.on(CLASS_EVENTS.REMOVE_STUDENT_FROM_CLASS, classHandlers.handleRemoveStudentFromClass(socket, io));
     socket.on(CLASS_EVENTS.LOAD_CLASS, classHandlers.handleLoadClass(socket, io));
+    socket.on(CLASS_EVENTS.DELETE_CLASS, classHandlers.handleDeleteClass(socket, io));
 
     // Lesson management socket events
     socket.on(LESSON_EVENTS.LOAD_LIST_OF_LESSONS, lessonHandlers.handleLoadListOfLessons(socket, io));

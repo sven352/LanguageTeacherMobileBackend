@@ -93,6 +93,21 @@ const handleLoadClass = (socket, io) => async (data) => {
     }
 };
 
+const handleDeleteClass = (socket, io) => async (data) => {
+    try {
+        const { classId } = data;
+        const userId = socket.decoded._id;
+        console.log("deleteClass:", { classId, userId });
+
+        const result = await databaseService.deleteClass(classId, userId);
+
+        socket.emit(CLASS_EVENTS.CLASS_DELETED, { classId });
+    } catch (error) {
+        console.error("Error deleting class:", error);
+        socket.emit(CLASS_EVENTS.DELETE_CLASS_ERROR, { message: error.message || "Failed to delete class" });
+    }
+};
+
 
 
 export default {
@@ -102,4 +117,5 @@ export default {
     handleLoadListOfStudents,
     handleRemoveStudentFromClass,
     handleLoadClass,
+    handleDeleteClass,
 };
