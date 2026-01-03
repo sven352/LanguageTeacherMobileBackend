@@ -436,5 +436,23 @@
     "status": "Status",
     "req": "Erf",
     "stats": "Stat."
+  },
+  "snackbar": {
+    "classAddedSuccess": "Klasse erfolgreich hinzugefügt!",
+    "lessonCreatedSuccess": "Lektion erfolgreich erstellt!",
+    "lessonDeletedSuccess": "Lektion erfolgreich gelöscht!",
+    "assignmentArchivedSuccess": "Aufgabe erfolgreich archiviert!",
+    "assignmentActivatedSuccess": "Aufgabe erfolgreich aktiviert!",
+    "authenticationFailed": "Authentifizierung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "loginFailed": "Anmeldung fehlgeschlagen",
+    "tooManyAttempts": "Zu viele Authentifizierungsversuche. Bitte versuchen Sie es später erneut.",
+    "unableToConnect": "Verbindung nicht möglich. Bitte versuchen Sie es erneut.",
+    "noAccountFound": "Kein Konto gefunden. Bitte geben Sie den Registrierungscode ein und melden Sie sich mit Google an.",
+    "registrationFailed": "Registrierung fehlgeschlagen",
+    "enterRegistrationCodeFirst": "Bitte geben Sie zuerst den Registrierungscode ein",
+    "invalidRegistrationCode": "Ungültiger Registrierungscode",
+    "failedToInitiateGoogleSignUp": "Google-Anmeldung konnte nicht initiiert werden",
+    "verificationFailed": "Verifizierung fehlgeschlagen",
+    "failedToLoadAssignments": "Aufgaben konnten nicht geladen werden"
   }
 }

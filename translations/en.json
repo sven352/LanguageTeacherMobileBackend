@@ -436,5 +436,23 @@
     "status": "Status",
     "req": "Req",
     "stats": "Stats"
+  },
+  "snackbar": {
+    "classAddedSuccess": "Class added successfully!",
+    "lessonCreatedSuccess": "Lesson created successfully!",
+    "lessonDeletedSuccess": "Lesson deleted successfully!",
+    "assignmentArchivedSuccess": "Assignment archived successfully!",
+    "assignmentActivatedSuccess": "Assignment activated successfully!",
+    "authenticationFailed": "Authentication failed. Please try again.",
+    "loginFailed": "Login failed",
+    "tooManyAttempts": "Too many authentication attempts. Please try again later.",
+    "unableToConnect": "Unable to connect. Please try again.",
+    "noAccountFound": "No account found. Please enter the registration code and sign up with Google.",
+    "registrationFailed": "Registration failed",
+    "enterRegistrationCodeFirst": "Please enter the registration code first",
+    "invalidRegistrationCode": "Invalid registration code",
+    "failedToInitiateGoogleSignUp": "Failed to initiate Google sign up",
+    "verificationFailed": "Verification failed",
+    "failedToLoadAssignments": "Failed to load assignments"
   }
 }
