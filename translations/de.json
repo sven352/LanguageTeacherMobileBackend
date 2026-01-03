@@ -247,6 +247,27 @@
     "createLesson": "Lektion erstellen",
     "assignToClass": "Zur Klasse zuweisen"
   },
+  "assignLessonToClass": {
+    "title": "\"{lessonTitle}\" zur Klasse zuweisen",
+    "selectClass": "Klasse auswählen",
+    "class": "Klasse",
+    "assignmentPeriod": "Aufgabenzeitraum",
+    "selectDateRange": "Datumsbereich auswählen",
+    "daysCount": "{count} Tage",
+    "vocabularyItems": "Vokabeln ({count})",
+    "checkBoxesHint": "Wählen Sie Elemente aus, um sie in die Aufgabe aufzunehmen",
+    "required": "Erforderlich",
+    "optional": "Optional",
+    "exclude": "Ausschließen",
+    "cancel": "Abbrechen",
+    "assignToClassButton": "Zur Klasse zuweisen",
+    "lessonNotFound": "Lektion nicht gefunden",
+    "assignmentSuccessTitle": "Zuweisung erfolgreich!",
+    "assignmentSuccessMessage": "Die Lektion \"{lessonTitle}\" wurde erfolgreich zu {className} zugewiesen.",
+    "backToLesson": "Zurück zur Lektion",
+    "goToClass": "Zur Klasse gehen",
+    "error": "Fehler"
+  },
   "lists": {
     "createList": "Liste erstellen",
     "listDetails": "Listendetails"

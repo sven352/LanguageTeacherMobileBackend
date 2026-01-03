@@ -247,6 +247,27 @@
     "createLesson": "Create Lesson",
     "assignToClass": "Assign to Class"
   },
+  "assignLessonToClass": {
+    "title": "Assign \"{lessonTitle}\" to Class",
+    "selectClass": "Select Class",
+    "class": "Class",
+    "assignmentPeriod": "Assignment Period",
+    "selectDateRange": "Select Date Range",
+    "daysCount": "{count} days",
+    "vocabularyItems": "Vocabulary Items ({count})",
+    "checkBoxesHint": "Check boxes to include items in assignment",
+    "required": "Required",
+    "optional": "Optional",
+    "exclude": "Exclude",
+    "cancel": "Cancel",
+    "assignToClassButton": "Assign to Class",
+    "lessonNotFound": "Lesson not found",
+    "assignmentSuccessTitle": "Assignment Successful!",
+    "assignmentSuccessMessage": "The lesson \"{lessonTitle}\" has been successfully assigned to {className}.",
+    "backToLesson": "Back to Lesson",
+    "goToClass": "Go to Class",
+    "error": "Error"
+  },
   "lists": {
     "createList": "Create List",
     "listDetails": "List Details"
