@@ -268,6 +268,32 @@
     "goToClass": "Zur Klasse gehen",
     "error": "Fehler"
   },
+  "assignLessonToCurrentClass": {
+    "title": "Lektion zu \"{classTitle}\" zuweisen",
+    "selectLesson": "Lektion auswählen",
+    "lesson": "Lektion",
+    "assignmentPeriod": "Aufgabenzeitraum",
+    "selectDateRange": "Datumsbereich auswählen",
+    "daysCount": "{count} Tage",
+    "vocabularyItems": "Vokabeln",
+    "vocabularyItemsCount": "Vokabeln ({count})",
+    "selectInclusionType": "Wählen Sie den Einschlusstyp für jedes Vokabelelement aus",
+    "required": "Erforderlich",
+    "optional": "Optional",
+    "exclude": "Ausschließen",
+    "cancel": "Abbrechen",
+    "assignToClassButton": "Zur Klasse zuweisen",
+    "assigning": "Wird zugewiesen...",
+    "connectingToServer": "Verbindung zum Server wird hergestellt...",
+    "classNotFound": "Klasse nicht gefunden",
+    "loadingLessons": "Lektionen werden geladen...",
+    "noLessonsAvailable": "Keine Lektionen für die Sprache dieser Klasse verfügbar",
+    "loadingVocabulary": "Vokabeln werden geladen...",
+    "noVocabularyItems": "Keine Vokabeln für diese Lektion gefunden",
+    "errorNotConnected": "Nicht mit dem Server verbunden",
+    "errorSelectLesson": "Bitte wählen Sie eine Lektion aus",
+    "errorSelectDateRange": "Bitte wählen Sie einen Datumsbereich aus"
+  },
   "lists": {
     "createList": "Liste erstellen",
     "listDetails": "Listendetails"
