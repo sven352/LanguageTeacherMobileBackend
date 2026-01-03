@@ -17,7 +17,9 @@
     },
     "chats": {
       "title": "Chats",
-      "startChatIn": "Chat starten in:"
+      "startChatIn": "Chat starten in:",
+      "startChat": "Chat starten",
+      "startChatButton": "Chat starten"
     },
     "classes": {
       "title": "Klassen",
@@ -79,6 +81,7 @@
     "joinSchool": "Einer Schule beitreten",
     "schoolCode": "Schulcode",
     "appSettings": "App-Einstellungen",
+    "studyLanguage": "Lernsprache",
     "appLanguage": "App-Sprache",
     "accountSettings": "Kontoeinstellungen",
     "logout": "Abmelden"
