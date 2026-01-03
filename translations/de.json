@@ -247,6 +247,22 @@
     "createLesson": "Lektion erstellen",
     "assignToClass": "Zur Klasse zuweisen"
   },
+  "teacherLessonPage": {
+    "lessonNotFound": "Lektion nicht gefunden",
+    "learning": "Lernen",
+    "translationsIn": "Übersetzungen in",
+    "vocabularyCount": "Vokabular ({count} Elemente)",
+    "assignToClass": "Zur Klasse zuweisen",
+    "deleteLesson": "Lektion löschen",
+    "deleteLessonConfirm": "Sind Sie sicher, dass Sie \"{title}\" löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "deleteVocabItem": "Vokabelelement löschen",
+    "deleteVocabItemConfirm": "Sind Sie sicher, dass Sie dieses Vokabelelement löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "mandatory": "Pflicht",
+    "optional": "optional",
+    "supplementary": "ergänzend"
+  },
   "assignLessonToClass": {
     "title": "\"{lessonTitle}\" zur Klasse zuweisen",
     "selectClass": "Klasse auswählen",

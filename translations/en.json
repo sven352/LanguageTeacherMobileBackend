@@ -247,6 +247,22 @@
     "createLesson": "Create Lesson",
     "assignToClass": "Assign to Class"
   },
+  "teacherLessonPage": {
+    "lessonNotFound": "Lesson not found",
+    "learning": "Learning",
+    "translationsIn": "Translations in",
+    "vocabularyCount": "Vocabulary ({count} items)",
+    "assignToClass": "Assign to Class",
+    "deleteLesson": "Delete Lesson",
+    "deleteLessonConfirm": "Are you sure you want to delete \"{title}\"? This action cannot be undone.",
+    "deleteVocabItem": "Delete Vocabulary Item",
+    "deleteVocabItemConfirm": "Are you sure you want to delete this vocabulary item? This action cannot be undone.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "mandatory": "mandatory",
+    "optional": "optional",
+    "supplementary": "supplementary"
+  },
   "assignLessonToClass": {
     "title": "Assign \"{lessonTitle}\" to Class",
     "selectClass": "Select Class",
