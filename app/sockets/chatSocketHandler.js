@@ -69,6 +69,7 @@ const socketHandler = (io) => {
     socket.on(LIST_EVENTS.LOAD_LIST_OF_LISTS, listHandlers.handleLoadListOfLists(socket, io));
     socket.on(LIST_EVENTS.LOAD_LIST, listHandlers.handleLoadList(socket, io));
     socket.on(LIST_EVENTS.ADD_LIST, listHandlers.handleAddList(socket, io));
+    socket.on(LIST_EVENTS.DELETE_LIST, listHandlers.handleDeleteList(socket, io));
     socket.on(LIST_EVENTS.GENERATE_LIST_PREVIEW, listHandlers.handleGenerateListPreview(socket, io));
 
     // Stats socket events

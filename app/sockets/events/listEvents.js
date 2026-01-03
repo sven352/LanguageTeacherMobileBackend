@@ -11,6 +11,10 @@ export const LIST_EVENTS = {
     LIST_ADDED: "listAdded",
     ADD_LIST_ERROR: "addListError",
 
+    DELETE_LIST: "deleteList",
+    LIST_DELETED: "listDeleted",
+    DELETE_LIST_ERROR: "deleteListError",
+
     GENERATE_LIST_PREVIEW: "generateListPreview",
     LIST_PREVIEW_GENERATED: "listPreviewGenerated",
     GENERATE_LIST_PREVIEW_ERROR: "generateListPreviewError",

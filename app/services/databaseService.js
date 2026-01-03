@@ -8,7 +8,7 @@ import ReadingExerciseProgress from "../models/assignments/ReadingExerciseProgre
 import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import lessonBuilder from "./lessonBuilder.js";
-import { List } from "../models/lists/index.js";
+import { List, UserListProgress, ListReadingProgress } from "../models/lists/index.js";
 
 
 // class management
@@ -360,6 +360,34 @@ const loadList = async (listId) => {
     return await List.findById(listId).lean();
 };
 
+const deleteList = async (listId, userId) => {
+    console.log(`[deleteList] Attempting to delete list: ${listId} by user: ${userId}`);
+
+    // Find the list first to verify ownership
+    const list = await List.findById(listId);
+    if (!list) {
+        throw new Error("List not found");
+    }
+
+    // Verify that the user is the owner of the list
+    if (list.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only delete lists you created");
+    }
+
+    // Delete the list
+    await List.findByIdAndDelete(listId);
+
+    // Delete associated progress data
+    await UserListProgress.deleteMany({ listId: listId });
+    await ListReadingProgress.deleteMany({ listId: listId });
+    await VocabularyUsageLog.deleteMany({ listId: listId });
+    await ExerciseResult.deleteMany({ listId: listId });
+
+
+    console.log(`[deleteList] Successfully deleted list: ${listId}`);
+    return { success: true, listId };
+};
+
 const updateAssignmentStatus = async (assignmentId, status, userId) => {
     console.log(`[updateAssignmentStatus] Attempting to update assignment ${assignmentId} to status: ${status} by user: ${userId}`);
 
@@ -481,6 +509,7 @@ export default {
     createList,
     loadListOfLists,
     loadList,
+    deleteList,
 };
 
 

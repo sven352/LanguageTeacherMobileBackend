@@ -196,9 +196,25 @@ const handleGenerateListPreview = (socket, io) => async (data) => {
     }
 };
 
+const handleDeleteList = (socket, io) => async (data) => {
+    try {
+        const { listId } = data;
+        const userId = socket.decoded._id;
+        console.log("deleteList:", { listId, userId });
+
+        const result = await databaseService.deleteList(listId, userId);
+
+        socket.emit(LIST_EVENTS.LIST_DELETED, { listId });
+    } catch (error) {
+        console.error("Error deleting list:", error);
+        socket.emit(LIST_EVENTS.DELETE_LIST_ERROR, { message: error.message || "Failed to delete list" });
+    }
+};
+
 export default {
     handleLoadListOfLists,
     handleLoadList,
     handleAddList,
+    handleDeleteList,
     handleGenerateListPreview,
 };
