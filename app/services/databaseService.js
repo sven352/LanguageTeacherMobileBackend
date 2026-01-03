@@ -325,8 +325,16 @@ const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt
     return await newList.save();
 };
 
-const loadListOfLists = async (userId) => {
-    const lists = await List.find({ ownerId: userId })
+const loadListOfLists = async (userId, studyLanguage = null) => {
+    const query = { ownerId: userId };
+
+    // Filter by studyLanguage if provided (for user mode)
+    if (studyLanguage) {
+        query.studyLanguage = studyLanguage;
+        console.log("[loadListOfLists] Filtering lists by studyLanguage:", studyLanguage);
+    }
+
+    const lists = await List.find(query)
         .select('_id title description status studyLanguage knownLanguage lastPracticedAt totalPracticeSessions completionPercentage vocabulary._id vocabulary.length')
         .sort({ updatedAt: -1 })
         .lean();

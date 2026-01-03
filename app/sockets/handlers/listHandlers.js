@@ -10,9 +10,9 @@ import { preGenerateListReadingExercise } from "../../utils/readingExercisePreGe
 
 const handleLoadListOfLists = (socket, io) => async (data) => {
     try {
-        const { appMode } = data;
+        const { appMode, studyLanguage } = data;
         const userId = socket.decoded._id;
-        console.log("loadListsList: userId:", userId, "appMode:", appMode);
+        console.log("loadListsList: userId:", userId, "appMode:", appMode, "studyLanguage:", studyLanguage);
 
         // Only allow users to load lists
         if (appMode !== 'user') {
@@ -20,7 +20,7 @@ const handleLoadListOfLists = (socket, io) => async (data) => {
             return;
         }
 
-        const lists = await databaseService.loadListOfLists(userId);
+        const lists = await databaseService.loadListOfLists(userId, studyLanguage);
 
         // Load progress for each list and include vocabulary with stats for accurate progress circles
         const listsWithStats = await Promise.all(
