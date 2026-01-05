@@ -47,6 +47,7 @@ const socketHandler = (io) => {
 
     // Lesson management socket events
     socket.on(LESSON_EVENTS.LOAD_LIST_OF_LESSONS, lessonHandlers.handleLoadListOfLessons(socket, io));
+    socket.on(LESSON_EVENTS.GENERATE_TABLE_OF_CONTENTS, lessonHandlers.handleGenerateTableOfContents(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_LESSON_PREVIEW, lessonHandlers.handleGenerateLessonPreview(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_CONJUGATIONS, lessonHandlers.handleGenerateConjugations(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_EXAMPLE_SENTENCES, lessonHandlers.handleGenerateExampleSentences(socket, io));
@@ -71,6 +72,7 @@ const socketHandler = (io) => {
     socket.on(LIST_EVENTS.LOAD_LIST, listHandlers.handleLoadList(socket, io));
     socket.on(LIST_EVENTS.ADD_LIST, listHandlers.handleAddList(socket, io));
     socket.on(LIST_EVENTS.DELETE_LIST, listHandlers.handleDeleteList(socket, io));
+    socket.on(LIST_EVENTS.GENERATE_TABLE_OF_CONTENTS, listHandlers.handleGenerateTableOfContents(socket, io));
     socket.on(LIST_EVENTS.GENERATE_LIST_PREVIEW, listHandlers.handleGenerateListPreview(socket, io));
 
     // Stats socket events

@@ -35,6 +35,28 @@ const handleGenerateLessonPreview = (socket, io) => async (data) => {
     }
 };
 
+const handleGenerateTableOfContents = (socket, io) => async (data) => {
+    try {
+        const { studyLanguage, knownLanguage } = data;
+
+        console.log("generateTableOfContents:", { studyLanguage, knownLanguage });
+
+        const tableOfContents = await lessonBuilder.generateTableOfContents(
+            studyLanguage,
+            knownLanguage
+        );
+
+        console.log("=== Generated Table of Contents ===");
+        console.log(tableOfContents);
+        console.log("=== End Table of Contents ===");
+
+        socket.emit(LESSON_EVENTS.TABLE_OF_CONTENTS_GENERATED, { tableOfContents });
+    } catch (error) {
+        console.error("Error generating table of contents:", error);
+        socket.emit(LESSON_EVENTS.GENERATE_TABLE_OF_CONTENTS_ERROR, { message: error.message || "Failed to generate table of contents" });
+    }
+};
+
 const handleGenerateConjugations = (socket, io) => async (data) => {
     try {
         const { verbs, tense, studyLanguage, knownLanguage } = data;
@@ -248,6 +270,7 @@ const handleAssignLessonToClass = (socket, io) => async (data) => {
 export default {
     handleLoadListOfLessons,
     handleGenerateLessonPreview,
+    handleGenerateTableOfContents,
     handleGenerateConjugations,
     handleGenerateExampleSentences,
     handleAddLesson,

@@ -4,6 +4,7 @@ import { RunnableSequence } from "@langchain/core/runnables";
 import { StructuredOutputParser } from "langchain/output_parsers";
 import jsonLlm from "./tutor/model.js";
 import synthesizeAndStoreAudio from "./audioService.js";
+import { createTableOfContentsPrompt } from "../data/prompts.js";
 
 // Constants
 const LANGUAGE_MAPPER = {
@@ -387,10 +388,55 @@ Format your response in JSON with this structure:
     return results;
 };
 
+// Generate Table of Contents for a vocabulary learning book
+const generateTableOfContents = async (studyLanguage, knownLanguage) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    console.log(`Generating table of contents for ${studyLanguageText} learning book`);
+
+    // Create the schema for TOC
+    const tocParser = StructuredOutputParser.fromZodSchema(
+        z.object({
+            chapters: z.array(z.object({
+                title: z.string().describe("The chapter title"),
+                subchapters: z.array(z.string()).describe("List of subchapter titles"),
+            })),
+        })
+    );
+
+    const systemPrompt = createTableOfContentsPrompt()[1]
+        .replace("{studyLanguage}", studyLanguageText)
+        .replace("{knownLanguage}", knownLanguageText);
+
+    const promptTemplate = ChatPromptTemplate.fromMessages([
+        ["system", systemPrompt + "\\n\\n{format_instructions}"],
+    ]);
+
+    const chain = RunnableSequence.from([
+        promptTemplate,
+        jsonLlm,
+        tocParser,
+    ]);
+
+    const start = new Date();
+    const response = await chain.invoke({
+        format_instructions: tocParser.getFormatInstructions(),
+    });
+    const end = new Date() - start;
+    const seconds = Math.floor(end / 1000);
+
+    console.log(`Table of contents generated in ${seconds} seconds`);
+    console.log(`Generated ${response.chapters?.length || 0} chapters`);
+
+    return response;
+};
+
 export default {
     generateVocabTextOnlyFromPrompt,
     generateVocabListFromPromptAndUploads,
     addAudioToVocabularyItems,
     generateVerbConjugations,
     generateExampleSentences,
+    generateTableOfContents,
 };

@@ -15,6 +15,10 @@ export const LIST_EVENTS = {
     LIST_DELETED: "listDeleted",
     DELETE_LIST_ERROR: "deleteListError",
 
+    GENERATE_TABLE_OF_CONTENTS: "generateTableOfContents",
+    TABLE_OF_CONTENTS_GENERATED: "tableOfContentsGenerated",
+    GENERATE_TABLE_OF_CONTENTS_ERROR: "generateTableOfContentsError",
+
     GENERATE_LIST_PREVIEW: "generateListPreview",
     LIST_PREVIEW_GENERATED: "listPreviewGenerated",
     GENERATE_LIST_PREVIEW_ERROR: "generateListPreviewError",

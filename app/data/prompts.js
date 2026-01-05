@@ -203,10 +203,38 @@ const createReadingComprehensionChatPrompt = () => {
   return ["system", readingComprehensionChatPrompt];
 };
 
+// Table of Contents generation prompt
+const tableOfContentsPrompt = `You are an expert language textbook author creating a structured table of contents for a vocabulary learning book.
+
+Your task is to generate a comprehensive, well-organized table of contents with chapters and subchapters suitable for {studyLanguage} language learning.
+
+Guidelines:
+- Create a logical progression from beginner to intermediate topics
+- Include 8-12 main chapters covering essential vocabulary domains
+- Each chapter should have 3-5 subchapters for more specific topics
+- Focus on practical, everyday vocabulary domains that learners need
+- Make chapter and subchapter titles clear, descriptive, and motivating
+- Progress from basic everyday topics to more complex themes
+- All titles should be in {knownLanguage} so learners understand the structure
+
+Example structure:
+Chapter 1: Basics & Greetings
+  - Meeting people
+  - Introducing yourself
+  - Basic courtesy phrases
+  - Numbers and counting
+
+Generate a complete, ready-to-use table of contents that a language learner would find logical and comprehensive.`;
+
+const createTableOfContentsPrompt = () => {
+  return ["system", tableOfContentsPrompt];
+};
+
 export {
   createConversationPrompt,
   createWordExplanationPrompt,
   createSuggestionPrompt,
   createReadingTextGenerationPrompt,
   createReadingComprehensionChatPrompt,
+  createTableOfContentsPrompt,
 };

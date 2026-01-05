@@ -196,6 +196,24 @@ const handleGenerateListPreview = (socket, io) => async (data) => {
     }
 };
 
+const handleGenerateTableOfContents = (socket, io) => async (data) => {
+    try {
+        const { studyLanguage, knownLanguage } = data;
+
+        console.log("generateTableOfContents:", { studyLanguage, knownLanguage });
+
+        const tableOfContents = await lessonBuilder.generateTableOfContents(
+            studyLanguage,
+            knownLanguage
+        );
+
+        socket.emit(LIST_EVENTS.TABLE_OF_CONTENTS_GENERATED, { tableOfContents });
+    } catch (error) {
+        console.error("Error generating table of contents:", error);
+        socket.emit(LIST_EVENTS.GENERATE_TABLE_OF_CONTENTS_ERROR, { message: error.message || "Failed to generate table of contents" });
+    }
+};
+
 const handleDeleteList = (socket, io) => async (data) => {
     try {
         const { listId } = data;
@@ -217,4 +235,5 @@ export default {
     handleAddList,
     handleDeleteList,
     handleGenerateListPreview,
+    handleGenerateTableOfContents,
 };
