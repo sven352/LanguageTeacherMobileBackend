@@ -4,6 +4,7 @@
     "Chats": "Chats",
     "Classes": "Klassen",
     "Lessons": "Lektionen",
+    "Vocabularies": "Vokabeln",
     "Lists": "Listen",
     "Profile": "Profil",
     "Class": "Klasse",
@@ -40,6 +41,13 @@
       "myLessons": "Meine Lektionen",
       "noLessonsYet": "Noch keine Lektionen.",
       "createLesson": "Lektion erstellen"
+    },
+    "vocabularies": {
+      "title": "Vokabeln",
+      "myVocabularyBooks": "Meine Vokabel Bücher",
+      "noVocabularyBooksYet": "Noch keine Vokabel Bücher.",
+      "createVocabularyBook": "Vokabelbuch erstellen",
+      "notAvailable": "Vokabel Bücher sind nur für Lehrer verfügbar."
     },
     "lists": {
       "title": "Listen",
@@ -270,6 +278,10 @@
     "mandatory": "Pflicht",
     "optional": "optional",
     "supplementary": "ergänzend"
+  },
+  "vocabularyBook": {
+    "deleteVocabularyBook": "Vokabelbuch löschen",
+    "deleteVocabularyBookConfirm": "Sind Sie sicher, dass Sie \"{title}\" löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden."
   },
   "assignLessonToClass": {
     "title": "\"{lessonTitle}\" zur Klasse zuweisen",
@@ -525,6 +537,9 @@
     "lessonCreatedSuccess": "Lektion erfolgreich erstellt!",
     "lessonDeletedSuccess": "Lektion erfolgreich gelöscht!",
     "failedToDeleteLesson": "Lektion konnte nicht gelöscht werden",
+    "vocabularyBookCreatedSuccess": "Vokabelbuch erfolgreich erstellt!",
+    "vocabularyBookDeletedSuccess": "Vokabelbuch erfolgreich gelöscht!",
+    "failedToDeleteVocabularyBook": "Vokabelbuch konnte nicht gelöscht werden",
     "assignmentArchivedSuccess": "Aufgabe erfolgreich archiviert!",
     "assignmentActivatedSuccess": "Aufgabe erfolgreich aktiviert!",
     "authenticationFailed": "Authentifizierung fehlgeschlagen. Bitte versuchen Sie es erneut.",

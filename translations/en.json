@@ -4,6 +4,7 @@
     "Chats": "Chats",
     "Classes": "Classes",
     "Lessons": "Lessons",
+    "Vocabularies": "Vocabularies",
     "Lists": "Lists",
     "Profile": "Profile",
     "Class": "Class",
@@ -40,6 +41,13 @@
       "myLessons": "My Lessons",
       "noLessonsYet": "No lessons yet.",
       "createLesson": "Create Lesson"
+    },
+    "vocabularies": {
+      "title": "Vocabularies",
+      "myVocabularyBooks": "My Vocabulary Books",
+      "noVocabularyBooksYet": "No vocabulary books yet.",
+      "createVocabularyBook": "+ Create Vocabulary Book",
+      "notAvailable": "Vocabulary books are only available for teachers."
     },
     "lists": {
       "title": "Lists",
@@ -270,6 +278,10 @@
     "mandatory": "mandatory",
     "optional": "optional",
     "supplementary": "supplementary"
+  },
+  "vocabularyBook": {
+    "deleteVocabularyBook": "Delete Vocabulary Book",
+    "deleteVocabularyBookConfirm": "Are you sure you want to delete \"{title}\"? This action cannot be undone."
   },
   "assignLessonToClass": {
     "title": "Assign \"{lessonTitle}\" to Class",
@@ -525,6 +537,9 @@
     "lessonCreatedSuccess": "Lesson created successfully!",
     "lessonDeletedSuccess": "Lesson deleted successfully!",
     "failedToDeleteLesson": "Failed to delete lesson",
+    "vocabularyBookCreatedSuccess": "Vocabulary book created successfully!",
+    "vocabularyBookDeletedSuccess": "Vocabulary book deleted successfully!",
+    "failedToDeleteVocabularyBook": "Failed to delete vocabulary book",
     "assignmentArchivedSuccess": "Assignment archived successfully!",
     "assignmentActivatedSuccess": "Assignment activated successfully!",
     "authenticationFailed": "Authentication failed. Please try again.",
