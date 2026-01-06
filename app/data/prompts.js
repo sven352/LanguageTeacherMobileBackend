@@ -208,14 +208,17 @@ const tableOfContentsPrompt = `You are an expert language textbook author creati
 
 Your task is to generate a comprehensive, well-organized table of contents with chapters and subchapters suitable for {studyLanguage} language learning.
 
+{userPrompt}
+
 Guidelines:
 - Create a logical progression from beginner to intermediate topics
-- Include 8-12 main chapters covering essential vocabulary domains
-- Each chapter should have 3-5 subchapters for more specific topics
+- Generate EXACTLY {topicCount} main chapters covering essential vocabulary domains
+- Each chapter should have EXACTLY {subtopicCount} subchapters for more specific topics
 - Focus on practical, everyday vocabulary domains that learners need
 - Make chapter and subchapter titles clear, descriptive, and motivating
 - Progress from basic everyday topics to more complex themes
 - All titles should be in {knownLanguage} so learners understand the structure
+- If the user provided specific requirements or topics above, prioritize incorporating them while maintaining a logical structure
 
 Example structure:
 Chapter 1: Basics & Greetings

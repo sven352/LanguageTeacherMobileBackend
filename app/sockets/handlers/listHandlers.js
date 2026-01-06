@@ -198,13 +198,16 @@ const handleGenerateListPreview = (socket, io) => async (data) => {
 
 const handleGenerateTableOfContents = (socket, io) => async (data) => {
     try {
-        const { studyLanguage, knownLanguage } = data;
+        const { studyLanguage, knownLanguage, prompt, topicCount, subtopicCount } = data;
 
-        console.log("generateTableOfContents:", { studyLanguage, knownLanguage });
+        console.log("generateTableOfContents:", { studyLanguage, knownLanguage, prompt, topicCount, subtopicCount });
 
         const tableOfContents = await lessonBuilder.generateTableOfContents(
             studyLanguage,
-            knownLanguage
+            knownLanguage,
+            prompt,
+            topicCount,
+            subtopicCount
         );
 
         socket.emit(LIST_EVENTS.TABLE_OF_CONTENTS_GENERATED, { tableOfContents });

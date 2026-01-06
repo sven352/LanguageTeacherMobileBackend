@@ -389,11 +389,11 @@ Format your response in JSON with this structure:
 };
 
 // Generate Table of Contents for a vocabulary learning book
-const generateTableOfContents = async (studyLanguage, knownLanguage) => {
+const generateTableOfContents = async (studyLanguage, knownLanguage, prompt = null, topicCount = 10, subtopicCount = 4) => {
     const studyLanguageText = getLanguageName(studyLanguage);
     const knownLanguageText = getLanguageName(knownLanguage);
 
-    console.log(`Generating table of contents for ${studyLanguageText} learning book`);
+    console.log(`Generating table of contents for ${studyLanguageText} learning book with ${topicCount} topics and ${subtopicCount} subtopics each`);
 
     // Create the schema for TOC
     const tocParser = StructuredOutputParser.fromZodSchema(
@@ -405,9 +405,17 @@ const generateTableOfContents = async (studyLanguage, knownLanguage) => {
         })
     );
 
+    // Build user prompt section
+    const userPromptSection = prompt 
+        ? `User's specific requirements:\n${prompt}\n\n` 
+        : "";
+
     const systemPrompt = createTableOfContentsPrompt()[1]
         .replace("{studyLanguage}", studyLanguageText)
-        .replace("{knownLanguage}", knownLanguageText);
+        .replace("{knownLanguage}", knownLanguageText)
+        .replace("{userPrompt}", userPromptSection)
+        .replace("{topicCount}", topicCount.toString())
+        .replace("{subtopicCount}", subtopicCount.toString());
 
     const promptTemplate = ChatPromptTemplate.fromMessages([
         ["system", systemPrompt + "\\n\\n{format_instructions}"],
