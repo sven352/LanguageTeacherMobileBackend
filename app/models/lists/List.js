@@ -40,6 +40,11 @@ const listSchema = new mongoose.Schema(
       enum: ["active", "archived"],
       default: "active",
     },
+    listType: {
+      type: String,
+      enum: ["lesson", "vocabularyBook"],
+      default: "lesson",
+    },
     // Practice-related fields
     lastPracticedAt: {
       type: Date,

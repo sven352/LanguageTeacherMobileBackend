@@ -22,4 +22,8 @@ export const LIST_EVENTS = {
     GENERATE_LIST_PREVIEW: "generateListPreview",
     LIST_PREVIEW_GENERATED: "listPreviewGenerated",
     GENERATE_LIST_PREVIEW_ERROR: "generateListPreviewError",
+
+    GENERATE_VOCABULARY_FOR_SUBTOPIC: "generateVocabularyForSubtopic",
+    VOCABULARY_FOR_SUBTOPIC_GENERATED: "vocabularyForSubtopicGenerated",
+    GENERATE_VOCABULARY_FOR_SUBTOPIC_ERROR: "generateVocabularyForSubtopicError",
 }

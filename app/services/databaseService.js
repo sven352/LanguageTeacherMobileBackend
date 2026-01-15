@@ -299,7 +299,7 @@ const loadAssignment = async (assignmentId) => {
 };
 
 // List management for user mode
-const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
+const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null, listType = 'lesson' }) => {
     let finalVocabulary;
 
     if (vocabulary && vocabulary.length > 0) {
@@ -321,12 +321,13 @@ const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt
         uploads,
         vocabulary: finalVocabulary,
         status: "active",
+        listType,
     });
     return await newList.save();
 };
 
 const loadListOfLists = async (userId, studyLanguage = null) => {
-    const query = { ownerId: userId };
+    const query = { ownerId: userId, listType: 'lesson' };
 
     // Filter by studyLanguage if provided (for user mode)
     if (studyLanguage) {
@@ -354,6 +355,19 @@ const loadListOfLists = async (userId, studyLanguage = null) => {
     );
 
     return listsWithCount;
+};
+
+const loadListOfVocabularyBooks = async (userId) => {
+    const query = { ownerId: userId, listType: 'vocabularyBook' };
+
+    const vocabularyBooks = await List.find(query)
+        .select('_id title description studyLanguage knownLanguage')
+        .sort({ updatedAt: -1 })
+        .lean();
+
+    console.log("[loadListOfVocabularyBooks] Found", vocabularyBooks.length, "vocabulary books for user:", userId);
+
+    return vocabularyBooks;
 };
 
 const loadList = async (listId) => {
@@ -542,6 +556,7 @@ export default {
     loadListOfLists,
     loadList,
     deleteList,
+    loadListOfVocabularyBooks,
 };
 
 

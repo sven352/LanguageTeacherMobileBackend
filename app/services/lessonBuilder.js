@@ -440,6 +440,35 @@ const generateTableOfContents = async (studyLanguage, knownLanguage, prompt = nu
     return response;
 };
 
+// Helper function to generate vocabulary for a specific subtopic (for vocabulary book chapters)
+const generateVocabularyForSubtopic = async (chapterTitle, subchapterTitle, studyLanguage, knownLanguage, additionalPrompt = null, vocabularyCount = 10) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    console.log(`Generating vocabulary for subtopic: "${chapterTitle} - ${subchapterTitle}"`);
+
+    // Build the context-aware prompt
+    const contextPrompt = `Generate vocabulary for the topic "${chapterTitle}", specifically for the subtopic "${subchapterTitle}".`;
+    const userPromptSection = additionalPrompt ? `\n\nAdditional requirements from the user:\n${additionalPrompt}` : "";
+    const fullPrompt = contextPrompt + userPromptSection;
+
+    // Generate vocabulary using the existing chain
+    const response = await invokeVocabularyChain(fullPrompt, "", studyLanguageText, knownLanguageText, false, vocabularyCount);
+
+    // Process vocabulary items without audio
+    const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, false);
+    const vocabularyItems = words;
+
+    console.log(`Generated ${vocabularyItems.length} vocabulary items for "${subchapterTitle}"`);
+    
+    // Return structured data with topic/subtopic information
+    return {
+        chapterTitle,
+        subchapterTitle,
+        vocabulary: vocabularyItems,
+    };
+};
+
 export default {
     generateVocabTextOnlyFromPrompt,
     generateVocabListFromPromptAndUploads,
@@ -447,4 +476,5 @@ export default {
     generateVerbConjugations,
     generateExampleSentences,
     generateTableOfContents,
+    generateVocabularyForSubtopic,
 };
