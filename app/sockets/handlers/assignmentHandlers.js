@@ -1,5 +1,6 @@
 import { ASSIGNMENT_EVENTS } from "../events/assignmentEvents.js";
 import { preGenerateReadingExercise } from '../../utils/readingExercisePreGeneration.js';
+import vocabularyTransformer from "../../utils/vocabularyTransformer.js";
 import databaseService from "../../services/databaseService.js";
 import StudentAssignmentProgress from "../../models/assignments/StudentAssignmentProgress.js";
 import { calculateAssignmentStats, calculateClassAssignmentStats, getVocabularyItemsWithStats, getVocabularyItemsWithClassStats } from "../../utils/assignmentStats.js";
@@ -110,15 +111,18 @@ const handleLoadAssignment = (socket, io) => async (data) => {
                 assignmentId
             });
 
+            // Transform vocabulary for frontend compatibility first
+            const transformedAssignment = vocabularyTransformer.transformDataForFrontend(assignment);
+
             // Add class-aggregated stats to assignment and vocabulary items
             const assignmentWithStats = {
-                ...assignment,
+                ...transformedAssignment,
                 stats: allProgress.length > 0
-                    ? await calculateClassAssignmentStats(allProgress, assignment)
+                    ? await calculateClassAssignmentStats(allProgress, transformedAssignment)
                     : null,
                 vocabulary: allProgress.length > 0
-                    ? await getVocabularyItemsWithClassStats(allProgress, assignment.vocabulary, assignment)
-                    : assignment.vocabulary
+                    ? await getVocabularyItemsWithClassStats(allProgress, transformedAssignment.vocabulary, transformedAssignment)
+                    : transformedAssignment.vocabulary
             };
 
             socket.emit(ASSIGNMENT_EVENTS.ASSIGNMENT_LOADED, { assignment: assignmentWithStats });
@@ -138,10 +142,13 @@ const handleLoadAssignment = (socket, io) => async (data) => {
                 });
             }
 
+            // Transform vocabulary for frontend compatibility first
+            const transformedAssignment = vocabularyTransformer.transformDataForFrontend(assignment);
+
             // Add stats to assignment and vocabulary items
             const vocabularyWithStats = progress
-                ? getVocabularyItemsWithStats(progress, assignment.vocabulary)
-                : assignment.vocabulary;
+                ? getVocabularyItemsWithStats(progress, transformedAssignment.vocabulary)
+                : transformedAssignment.vocabulary;
 
             console.log(`[loadAssignment] Vocabulary items with stats:`, {
                 totalItems: vocabularyWithStats.length,
@@ -149,7 +156,7 @@ const handleLoadAssignment = (socket, io) => async (data) => {
             });
 
             const assignmentWithStats = {
-                ...assignment,
+                ...transformedAssignment,
                 stats: progress ? await calculateAssignmentStats(progress, userId, assignmentId) : null,
                 vocabulary: vocabularyWithStats
             };

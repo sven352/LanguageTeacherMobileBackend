@@ -6,6 +6,7 @@ import { ObjectId } from "mongodb";
 import SessionExerciseBuilder from "../../services/SessionExerciseBuilder.js";
 import ExerciseResult from "../../models/assignments/ExerciseResult.js";
 import evaluateUserAnswer from "../../services/tutor/nodes/evaluateUserAnswer.js";
+import vocabularyTransformer from "../../utils/vocabularyTransformer.js";
 
 const handleStartPracticeSession = (socket, io) => async (data) => {
     try {
@@ -33,19 +34,28 @@ const handleStartPracticeSession = (socket, io) => async (data) => {
             temperature
         });
 
-        // Load assignment
-        const assignment = await Assignment.findById(assignmentId).lean();
+        // Load assignment with populated vocabulary
+        const assignment = await Assignment.findById(assignmentId)
+            .populate('vocabulary.vocabularySourceId')
+            .lean();
+        
         if (!assignment) {
             socket.emit(VOCABULARY_PRACTICE_EVENTS.START_PRACTICE_SESSION_ERROR, { message: "Assignment not found" });
             return;
         }
 
+        // Transform populated vocabulary back to flat structure
+        const transformedAssignment = {
+            ...assignment,
+            vocabulary: vocabularyTransformer.transformVocabularyForFrontend(assignment.vocabulary)
+        };
+
         // Filter selected vocabulary items - if empty array, use all vocabulary
         const selectedVocabulary = selectedVocabularyIds && selectedVocabularyIds.length > 0
-            ? assignment.vocabulary.filter(item =>
+            ? transformedAssignment.vocabulary.filter(item =>
                 selectedVocabularyIds.includes(item._id.toString())
             )
-            : assignment.vocabulary;
+            : transformedAssignment.vocabulary;
 
         if (selectedVocabulary.length === 0) {
             socket.emit(VOCABULARY_PRACTICE_EVENTS.START_PRACTICE_SESSION_ERROR, { message: "No vocabulary items available" });
@@ -67,7 +77,7 @@ const handleStartPracticeSession = (socket, io) => async (data) => {
                 studentId,
                 assignmentId,
                 classId: assignment.classId,
-                vocabularyProgress: assignment.vocabulary.map(item => ({
+                vocabularyProgress: transformedAssignment.vocabulary.map(item => ({
                     vocabularyItemId: item._id,
                     status: "not_started",
                 })),
@@ -159,16 +169,25 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
             userSelectedCount: userSelectedIds?.length
         });
 
-        // Get the user list
+        // Get the user list with populated vocabulary
         const List = (await import("../../models/lists/List.js")).default;
-        const userList = await List.findById(listId).lean();
+        const userList = await List.findById(listId)
+            .populate('vocabulary.vocabularySourceId')
+            .lean();
+            
         if (!userList) {
             socket.emit(VOCABULARY_PRACTICE_EVENTS.START_LIST_PRACTICE_SESSION_ERROR, { message: "List not found" });
             return;
         }
 
+        // Transform populated vocabulary back to flat structure
+        const transformedList = {
+            ...userList,
+            vocabulary: vocabularyTransformer.transformVocabularyForFrontend(userList.vocabulary)
+        };
+
         // Verify ownership
-        if (userList.ownerId.toString() !== userId.toString()) {
+        if (transformedList.ownerId.toString() !== userId.toString()) {
             socket.emit(VOCABULARY_PRACTICE_EVENTS.START_LIST_PRACTICE_SESSION_ERROR, { message: "Unauthorized" });
             return;
         }
@@ -179,7 +198,7 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
             progress = new UserListProgress({
                 userId,
                 listId,
-                vocabularyProgress: userList.vocabulary.map(item => ({
+                vocabularyProgress: transformedList.vocabulary.map(item => ({
                     vocabularyItemId: item._id,
                     attemptsCount: 0,
                     correctCount: 0,
@@ -190,8 +209,8 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
             await progress.save();
         }
 
-        // Get vocabulary items - already loaded in userList.vocabulary
-        const vocabularyItems = userList.vocabulary;
+        // Get vocabulary items - already loaded in transformedList.vocabulary
+        const vocabularyItems = transformedList.vocabulary;
 
         // Generate exercises based on user selection or SRS
         let selectedVocabularyIds;
@@ -212,7 +231,7 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
 
             // If not enough due items, add some random ones
             if (selectedVocabularyIds.length < sessionSize) {
-                const remaining = userList.vocabulary
+                const remaining = transformedList.vocabulary
                     .map(item => item._id.toString())
                     .filter(id => !selectedVocabularyIds.includes(id))
                     .sort(() => Math.random() - 0.5)
@@ -222,10 +241,10 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
         } else {
             // Random selection
             console.log(`[startListPracticeSession] Using random selection`);
-            selectedVocabularyIds = userList.vocabulary
+            selectedVocabularyIds = transformedList.vocabulary
                 .map(item => item._id.toString())
                 .sort(() => Math.random() - 0.5)
-                .slice(0, Math.min(sessionSize, userList.vocabulary.length));
+                .slice(0, Math.min(sessionSize, transformedList.vocabulary.length));
         }
 
         const selectedVocabulary = vocabularyItems.filter(v =>
@@ -236,8 +255,8 @@ const handleStartListPracticeSession = (socket, io) => async (data) => {
 
         // Build exercises using the scoring system
         const exerciseBuilder = new SessionExerciseBuilder(
-            userList.studyLanguage,
-            userList.knownLanguage,
+            transformedList.studyLanguage,
+            transformedList.knownLanguage,
             {
                 userId,
                 skillWeights: {},

@@ -1,6 +1,7 @@
 import { LESSON_EVENTS } from "../events/lessonEvents.js";
 import databaseService from "../../services/databaseService.js";
 import lessonBuilder from "../../services/lessonBuilder.js";
+import vocabularyTransformer from "../../utils/vocabularyTransformer.js";
 
 const handleLoadListOfLessons = (socket, io) => async (data) => {
     try {
@@ -125,7 +126,9 @@ const handleAddLesson = (socket, io) => async (data) => {
             vocabulary: vocabulary || null, // Pass vocabulary if provided
         });
 
-        socket.emit(LESSON_EVENTS.LESSON_ADDED, { lessonData: newLesson });
+        // Transform vocabulary for frontend compatibility
+        const transformedLesson = vocabularyTransformer.transformDataForFrontend(newLesson);
+        socket.emit(LESSON_EVENTS.LESSON_ADDED, { lessonData: transformedLesson });
     } catch (error) {
         console.error("Error adding lesson:", error);
         socket.emit(LESSON_EVENTS.ADD_LESSON_ERROR, { message: error.message || "Failed to add lesson" });
@@ -143,7 +146,9 @@ const handleLoadLesson = (socket, io) => async (data) => {
             return;
         }
 
-        socket.emit(LESSON_EVENTS.LESSON_LOADED, { lesson });
+        // Transform vocabulary for frontend compatibility
+        const transformedLesson = vocabularyTransformer.transformDataForFrontend(lesson);
+        socket.emit(LESSON_EVENTS.LESSON_LOADED, { lesson: transformedLesson });
     } catch (error) {
         console.error("Error loading lesson:", error);
         socket.emit(LESSON_EVENTS.LOAD_LESSON_ERROR, { message: "Failed to load lesson" });
@@ -161,7 +166,9 @@ const handleLoadLessonVocabulary = (socket, io) => async (data) => {
             return;
         }
 
-        socket.emit(LESSON_EVENTS.LESSON_VOCABULARY_LOADED, { lesson });
+        // Transform vocabulary for frontend compatibility
+        const transformedLesson = vocabularyTransformer.transformDataForFrontend(lesson);
+        socket.emit(LESSON_EVENTS.LESSON_VOCABULARY_LOADED, { lesson: transformedLesson });
     } catch (error) {
         console.error("Error loading lesson vocabulary:", error);
         socket.emit(LESSON_EVENTS.LOAD_LESSON_VOCABULARY_ERROR, { message: "Failed to load lesson vocabulary" });
@@ -213,7 +220,9 @@ const handleAddVocabularyToLesson = (socket, io) => async (data) => {
 
         const updatedLesson = await databaseService.addVocabularyToLesson(lessonId, vocabularyItems);
 
-        socket.emit(LESSON_EVENTS.VOCABULARY_ADDED_TO_LESSON, { lesson: updatedLesson });
+        // Transform vocabulary for frontend compatibility
+        const transformedLesson = vocabularyTransformer.transformDataForFrontend(updatedLesson);
+        socket.emit(LESSON_EVENTS.VOCABULARY_ADDED_TO_LESSON, { lesson: transformedLesson });
     } catch (error) {
         console.error("Error adding vocabulary to lesson:", error);
         socket.emit(LESSON_EVENTS.ADD_VOCABULARY_ERROR, { message: error.message || "Failed to add vocabulary" });
@@ -227,7 +236,9 @@ const handleUpdateVocabularyItem = (socket, io) => async (data) => {
 
         const updatedLesson = await databaseService.updateVocabularyItem(lessonId, vocabularyItemId, updates);
 
-        socket.emit(LESSON_EVENTS.VOCABULARY_ITEM_UPDATED, { lesson: updatedLesson });
+        // Transform vocabulary for frontend compatibility
+        const transformedLesson = vocabularyTransformer.transformDataForFrontend(updatedLesson);
+        socket.emit(LESSON_EVENTS.VOCABULARY_ITEM_UPDATED, { lesson: transformedLesson });
     } catch (error) {
         console.error("Error updating vocabulary item:", error);
         socket.emit(LESSON_EVENTS.UPDATE_VOCABULARY_ITEM_ERROR, { message: error.message || "Failed to update vocabulary item" });
@@ -263,7 +274,9 @@ const handleAssignLessonToClass = (socket, io) => async (data) => {
             ownerId: userId
         });
 
-        socket.emit(LESSON_EVENTS.LESSON_ASSIGNED, { assignment });
+        // Transform vocabulary for frontend compatibility
+        const transformedAssignment = vocabularyTransformer.transformDataForFrontend(assignment);
+        socket.emit(LESSON_EVENTS.LESSON_ASSIGNED, { assignment: transformedAssignment });
     } catch (error) {
         console.error("Error assigning lesson:", error);
         socket.emit(LESSON_EVENTS.ASSIGN_LESSON_ERROR, { message: error.message || "Failed to assign lesson" });

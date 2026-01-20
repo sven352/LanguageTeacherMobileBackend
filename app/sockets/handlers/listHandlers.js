@@ -1,6 +1,7 @@
 import { LIST_EVENTS } from "../events/listEvents.js";
 import databaseService from "../../services/databaseService.js";
 import lessonBuilder from "../../services/lessonBuilder.js";
+import vocabularyTransformer from "../../utils/vocabularyTransformer.js";
 import UserListProgress from "../../models/lists/UserListProgress.js";
 import { getVocabularyItemStats } from "../../utils/assignmentStats.js";
 import { getVocabularyItemsWithStats } from "../../utils/assignmentStats.js";
@@ -30,7 +31,7 @@ const handleLoadListOfLists = (socket, io) => async (data) => {
                     listId: list._id
                 });
 
-                // Add stats to vocabulary items
+                // Add stats to vocabulary items (vocabulary is already transformed by database service)
                 const vocabularyWithStats = list.vocabulary.map((vocabItem) => {
                     const vocabProgress = progress
                         ? progress.vocabularyProgress.find(vp => vp.vocabularyItemId.toString() === vocabItem._id.toString())
@@ -105,10 +106,13 @@ const handleLoadList = (socket, io) => async (data) => {
             });
         }
 
-        // Add stats to list and vocabulary items
+        // Transform vocabulary for frontend compatibility first
+        const transformedList = vocabularyTransformer.transformDataForFrontend(list);
+
+        // Add stats to vocabulary items
         const vocabularyWithStats = progress
-            ? getVocabularyItemsWithStats(progress, list.vocabulary)
-            : list.vocabulary;
+            ? getVocabularyItemsWithStats(progress, transformedList.vocabulary)
+            : transformedList.vocabulary;
 
         console.log(`[loadList] Vocabulary items with stats:`, {
             totalItems: vocabularyWithStats.length,
@@ -116,7 +120,7 @@ const handleLoadList = (socket, io) => async (data) => {
         });
 
         const listWithStats = {
-            ...list,
+            ...transformedList,
             stats: progress ? {
                 totalItems: progress.overallProgress.totalItems,
                 masteredItems: progress.overallProgress.masteredItems,
@@ -170,11 +174,14 @@ const handleAddList = (socket, io) => async (data) => {
             listType,
         });
 
+        // Transform vocabulary for frontend compatibility
+        const transformedList = vocabularyTransformer.transformDataForFrontend(newList);
+
         // Emit different events based on listType
         if (listType === 'vocabularyBook') {
-            socket.emit("vocabularyBookAdded", { vocabularyBookData: newList });
+            socket.emit("vocabularyBookAdded", { vocabularyBookData: transformedList });
         } else {
-            socket.emit(LIST_EVENTS.LIST_ADDED, { listData: newList });
+            socket.emit(LIST_EVENTS.LIST_ADDED, { listData: transformedList });
         }
     } catch (error) {
         console.error("Error adding list:", error);
