@@ -303,7 +303,10 @@ const handleLoadVocabularyBook = (socket, io) => async (data) => {
             return;
         }
 
-        socket.emit("vocabularyBookLoaded", { vocabularyBook });
+        // Transform vocabulary for frontend compatibility
+        const transformedVocabularyBook = vocabularyTransformer.transformDataForFrontend(vocabularyBook);
+
+        socket.emit("vocabularyBookLoaded", { vocabularyBook: transformedVocabularyBook });
     } catch (error) {
         console.error("Error loading vocabulary book:", error);
         socket.emit("loadVocabularyBookError", { message: error.message || "Failed to load vocabulary book" });
