@@ -76,10 +76,13 @@ const socketHandler = (io) => {
     socket.on(LIST_EVENTS.GENERATE_LIST_PREVIEW, listHandlers.handleGenerateListPreview(socket, io));
     socket.on(LIST_EVENTS.GENERATE_VOCABULARY_FOR_SUBTOPIC, listHandlers.handleGenerateVocabularyForSubtopic(socket, io));
     
-    // Vocabulary Books (teacher mode)
-    socket.on("loadListOfVocabularyBooks", listHandlers.handleLoadListOfVocabularyBooks(socket, io));
+    // Books (teacher mode)
+    socket.on("loadListOfBooks", listHandlers.handleLoadListOfVocabularyBooks(socket, io));
+    socket.on("createBook", listHandlers.handleCreateBook(socket, io));
+    socket.on("createBookFromVocabularyPages", listHandlers.handleCreateBookFromVocabularyPages(socket, io));
     socket.on("loadVocabularyBook", listHandlers.handleLoadVocabularyBook(socket, io));
-    socket.on("deleteVocabularyBook", listHandlers.handleDeleteVocabularyBook(socket, io));
+    socket.on("deleteBook", listHandlers.handleDeleteVocabularyBook(socket, io));
+    socket.on("addTopicToBook", listHandlers.handleAddTopicToBook(socket, io));
 
     // Stats socket events
     socket.on(STATS_EVENTS.LOAD_CLASSIFIED_VOCABULARY, statsHandlers.handleLoadClassifiedVocabulary(socket, io));

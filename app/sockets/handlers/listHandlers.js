@@ -159,9 +159,9 @@ const handleLoadList = (socket, io) => async (data) => {
 const handleAddList = (socket, io) => async (data) => {
     try {
         const userId = socket.decoded._id;
-        const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary, listType = 'lesson' } = data;
+        const { title, studyLanguage, knownLanguage, prompt, uploads, vocabulary } = data;
 
-        console.log("addList:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length, listType });
+        console.log("addList:", { title, studyLanguage, knownLanguage, prompt, uploads: uploads?.length, vocabulary: vocabulary?.length });
 
         const newList = await databaseService.createList({
             title,
@@ -171,25 +171,16 @@ const handleAddList = (socket, io) => async (data) => {
             prompt,
             uploads: uploads || [],
             vocabulary: vocabulary || null, // Pass vocabulary if provided
-            listType,
         });
 
         // Transform vocabulary for frontend compatibility
         const transformedList = vocabularyTransformer.transformDataForFrontend(newList);
 
-        // Emit different events based on listType
-        if (listType === 'vocabularyBook') {
-            socket.emit("vocabularyBookAdded", { vocabularyBookData: transformedList });
-        } else {
-            socket.emit(LIST_EVENTS.LIST_ADDED, { listData: transformedList });
-        }
+        // Emit list added event
+        socket.emit(LIST_EVENTS.LIST_ADDED, { listData: transformedList });
     } catch (error) {
         console.error("Error adding list:", error);
-        if (data.listType === 'vocabularyBook') {
-            socket.emit("addVocabularyBookError", { message: error.message || "Failed to add vocabulary book" });
-        } else {
-            socket.emit(LIST_EVENTS.ADD_LIST_ERROR, { message: error.message || "Failed to add list" });
-        }
+        socket.emit(LIST_EVENTS.ADD_LIST_ERROR, { message: error.message || "Failed to add list" });
     }
 };
 
@@ -277,10 +268,10 @@ const handleLoadListOfVocabularyBooks = (socket, io) => async (data) => {
         console.log("loadListOfVocabularyBooks: userId:", userId);
 
         const vocabularyBooks = await databaseService.loadListOfVocabularyBooks(userId);
-        socket.emit("listOfVocabularyBooksLoaded", { vocabularyBooks });
+        socket.emit("listOfBooksLoaded", { books: vocabularyBooks });
     } catch (error) {
         console.error("Error loading vocabulary books:", error);
-        socket.emit("addVocabularyBookError", { message: error.message || "Failed to load vocabulary books" });
+        socket.emit("loadBooksError", { message: error.message || "Failed to load vocabulary books" });
     }
 };
 
@@ -290,23 +281,24 @@ const handleLoadVocabularyBook = (socket, io) => async (data) => {
         const userId = socket.decoded._id;
         console.log("loadVocabularyBook: vocabularyBookId:", vocabularyBookId, "userId:", userId);
 
-        const vocabularyBook = await databaseService.loadList(vocabularyBookId);
+        const book = await databaseService.loadBook(vocabularyBookId);
+        console.log("Book loaded from database:", book ? "Found" : "Not found", book ? `with ${book.topics?.length || 0} topics` : "");
         
-        if (!vocabularyBook) {
-            socket.emit("loadVocabularyBookError", { message: "Vocabulary book not found" });
+        if (!book) {
+            console.log("Book not found, emitting error");
+            socket.emit("loadVocabularyBookError", { message: "Book not found" });
             return;
         }
 
         // Verify ownership
-        if (vocabularyBook.ownerId.toString() !== userId.toString()) {
-            socket.emit("loadVocabularyBookError", { message: "Unauthorized: You can only access your own vocabulary books" });
+        if (book.ownerId.toString() !== userId.toString()) {
+            console.log("Ownership verification failed");
+            socket.emit("loadVocabularyBookError", { message: "Unauthorized: You can only access your own books" });
             return;
         }
 
-        // Transform vocabulary for frontend compatibility
-        const transformedVocabularyBook = vocabularyTransformer.transformDataForFrontend(vocabularyBook);
-
-        socket.emit("vocabularyBookLoaded", { vocabularyBook: transformedVocabularyBook });
+        console.log("Emitting vocabularyBookLoaded with book data");
+        socket.emit("vocabularyBookLoaded", { vocabularyBook: book });
     } catch (error) {
         console.error("Error loading vocabulary book:", error);
         socket.emit("loadVocabularyBookError", { message: error.message || "Failed to load vocabulary book" });
@@ -319,12 +311,147 @@ const handleDeleteVocabularyBook = (socket, io) => async (data) => {
         const userId = socket.decoded._id;
         console.log("deleteVocabularyBook:", { vocabularyBookId, userId });
 
-        const result = await databaseService.deleteList(vocabularyBookId, userId);
+        const result = await databaseService.deleteBook(vocabularyBookId, userId);
 
-        socket.emit("vocabularyBookDeleted", { vocabularyBookId });
+        socket.emit("bookDeleted", { bookId: vocabularyBookId });
     } catch (error) {
         console.error("Error deleting vocabulary book:", error);
-        socket.emit("deleteVocabularyBookError", { message: error.message || "Failed to delete vocabulary book" });
+        socket.emit("deleteBookError", { message: error.message || "Failed to delete vocabulary book" });
+    }
+};
+
+// New book handlers
+const handleCreateBook = (socket, io) => async (data) => {
+    try {
+        const userId = socket.decoded._id;
+        const { title, description, studyLanguage, knownLanguage } = data;
+        console.log("createBook:", { title, description, studyLanguage, knownLanguage });
+
+        const newBook = await databaseService.createBook({
+            title,
+            description,
+            studyLanguage,
+            knownLanguage,
+            ownerId: userId,
+        });
+
+        socket.emit("bookCreated", { bookData: newBook });
+    } catch (error) {
+        console.error("Error creating book:", error);
+        socket.emit("createBookError", { message: error.message || "Failed to create book" });
+    }
+};
+
+const handleAddTopicToBook = (socket, io) => async (data) => {
+    try {
+        const userId = socket.decoded._id;
+        const { bookId, topicTitle, description } = data;
+        console.log("addTopicToBook:", { bookId, topicTitle, description });
+
+        const topic = await databaseService.addTopicToBook(bookId, topicTitle, description);
+        
+        socket.emit("topicAddedToBook", { bookId, topic });
+    } catch (error) {
+        console.error("Error adding topic to book:", error);
+        socket.emit("addTopicError", { message: error.message || "Failed to add topic" });
+    }
+};
+
+const handleAddSubtopicToBook = (socket, io) => async (data) => {
+    try {
+        const userId = socket.decoded._id;
+        const { bookId, topicId, subtopicTitle, listData } = data;
+        console.log("addSubtopicToBook:", { bookId, topicId, subtopicTitle, listData: !!listData });
+
+        // First create the list for this subtopic
+        const newList = await databaseService.createList({
+            title: listData.title,
+            studyLanguage: listData.studyLanguage,
+            knownLanguage: listData.knownLanguage,
+            ownerId: userId,
+            prompt: listData.prompt,
+            uploads: listData.uploads || [],
+            vocabulary: listData.vocabulary || null,
+        });
+
+        // Then add the subtopic to the book
+        const subtopic = await databaseService.addSubtopicToBook(bookId, topicId, subtopicTitle, newList._id);
+        
+        socket.emit("subtopicAddedToBook", { bookId, topicId, subtopic, listId: newList._id });
+    } catch (error) {
+        console.error("Error adding subtopic to book:", error);
+        socket.emit("addSubtopicError", { message: error.message || "Failed to add subtopic" });
+    }
+};
+
+const handleRemoveSubtopicFromBook = (socket, io) => async (data) => {
+    try {
+        const userId = socket.decoded._id;
+        const { bookId, topicId, subtopicId } = data;
+        console.log("removeSubtopicFromBook:", { bookId, topicId, subtopicId });
+
+        const result = await databaseService.removeSubtopicFromBook(bookId, topicId, subtopicId, userId);
+        
+        socket.emit("subtopicRemovedFromBook", { bookId, topicId, subtopicId, deletedListId: result.deletedListId });
+    } catch (error) {
+        console.error("Error removing subtopic from book:", error);
+        socket.emit("removeSubtopicError", { message: error.message || "Failed to remove subtopic" });
+    }
+};
+
+const handleCreateBookFromVocabularyPages = (socket, io) => async (data) => {
+    try {
+        const userId = socket.decoded._id;
+        const { title, description, studyLanguage, knownLanguage, vocabularyPages } = data;
+        console.log("createBookFromVocabularyPages:", { title, description, studyLanguage, knownLanguage, pages: vocabularyPages?.length });
+
+        // Create the book first
+        const newBook = await databaseService.createBook({
+            title,
+            description,
+            studyLanguage,
+            knownLanguage,
+            ownerId: userId,
+        });
+
+        // Process each vocabulary page as a topic with subtopics
+        for (let pageIndex = 0; pageIndex < vocabularyPages.length; pageIndex++) {
+            const page = vocabularyPages[pageIndex];
+            
+            // Add topic to the book
+            const topic = await databaseService.addTopicToBook(
+                newBook._id,
+                page.chapterTitle || `Chapter ${pageIndex + 1}`,
+                page.description || ""
+            );
+
+            // Create list for this subtopic
+            const newList = await databaseService.createList({
+                title: page.subchapterTitle || `${page.chapterTitle} - Content`,
+                studyLanguage,
+                knownLanguage,
+                ownerId: userId,
+                prompt: "", // No prompt for vocabulary pages
+                uploads: [],
+                vocabulary: page.vocabulary || []
+            });
+
+            // Add subtopic to the topic
+            await databaseService.addSubtopicToBook(
+                newBook._id,
+                topic._id,
+                page.subchapterTitle || `${page.chapterTitle} - Content`,
+                newList._id
+            );
+        }
+
+        // Load the complete book to return
+        const completeBook = await databaseService.loadBook(newBook._id);
+
+        socket.emit("bookCreated", { bookData: completeBook });
+    } catch (error) {
+        console.error("Error creating book from vocabulary pages:", error);
+        socket.emit("createBookError", { message: error.message || "Failed to create book from vocabulary pages" });
     }
 };
 
@@ -339,4 +466,9 @@ export default {
     handleLoadListOfVocabularyBooks,
     handleLoadVocabularyBook,
     handleDeleteVocabularyBook,
+    handleCreateBook,
+    handleCreateBookFromVocabularyPages,
+    handleAddTopicToBook,
+    handleAddSubtopicToBook,
+    handleRemoveSubtopicFromBook,
 };

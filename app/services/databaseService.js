@@ -11,6 +11,7 @@ import VocabularyUsageLog from "../models/VocabularyUsageLog.js";
 import ExerciseResult from "../models/assignments/ExerciseResult.js";
 import lessonBuilder from "./lessonBuilder.js";
 import { List, UserListProgress, ListReadingProgress } from "../models/lists/index.js";
+import { Book } from "../models/books/index.js";
 
 
 // class management
@@ -332,7 +333,7 @@ const loadAssignment = async (assignmentId) => {
 };
 
 // List management for user mode
-const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null, listType = 'lesson' }) => {
+const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt, uploads = [], vocabulary = null }) => {
     let vocabularyReferences;
 
     if (vocabulary && vocabulary.length > 0) {
@@ -373,13 +374,12 @@ const createList = async ({ title, studyLanguage, knownLanguage, ownerId, prompt
         uploads,
         vocabulary: vocabularyItems,
         status: "active",
-        listType,
     });
     return await newList.save();
 };
 
 const loadListOfLists = async (userId, studyLanguage = null) => {
-    const query = { ownerId: userId, listType: 'lesson' };
+    const query = { ownerId: userId };
 
     // Filter by studyLanguage if provided (for user mode)
     if (studyLanguage) {
@@ -411,16 +411,143 @@ const loadListOfLists = async (userId, studyLanguage = null) => {
 };
 
 const loadListOfVocabularyBooks = async (userId) => {
-    const query = { ownerId: userId, listType: 'vocabularyBook' };
-
-    const vocabularyBooks = await List.find(query)
-        .select('_id title description studyLanguage knownLanguage')
+    const books = await Book.find({ ownerId: userId })
+        .populate('topics.subtopics.listId', '_id title')
         .sort({ updatedAt: -1 })
         .lean();
 
-    console.log("[loadListOfVocabularyBooks] Found", vocabularyBooks.length, "vocabulary books for user:", userId);
+    console.log("[loadListOfVocabularyBooks] Found", books.length, "books for user:", userId);
 
-    return vocabularyBooks;
+    return books;
+};
+
+// Books collection operations
+const createBook = async ({ title, description, studyLanguage, knownLanguage, ownerId }) => {
+    const newBook = new Book({
+        title,
+        description,
+        studyLanguage,
+        knownLanguage,
+        ownerId,
+        topics: [],
+        status: "active"
+    });
+    
+    return await newBook.save();
+};
+
+const loadBook = async (bookId) => {
+    return await Book.findById(bookId)
+        .populate({
+            path: 'topics.subtopics.listId',
+            populate: {
+                path: 'vocabulary.vocabularySourceId'
+            }
+        })
+        .lean();
+};
+
+const addTopicToBook = async (bookId, topicTitle, description = "") => {
+    const book = await Book.findById(bookId);
+    if (!book) {
+        throw new Error("Book not found");
+    }
+    
+    const topic = book.addTopic(topicTitle, description);
+    await book.save();
+    return topic;
+};
+
+const addSubtopicToBook = async (bookId, topicId, subtopicTitle, listId) => {
+    const book = await Book.findById(bookId);
+    if (!book) {
+        throw new Error("Book not found");
+    }
+    
+    // Verify the list exists and belongs to the same owner
+    const list = await List.findById(listId);
+    if (!list) {
+        throw new Error("List not found");
+    }
+    
+    if (list.ownerId.toString() !== book.ownerId.toString()) {
+        throw new Error("List must belong to the same owner as the book");
+    }
+    
+    const subtopic = book.addSubtopic(topicId, subtopicTitle, listId);
+    await book.save();
+    return subtopic;
+};
+
+const deleteBook = async (bookId, userId) => {
+    console.log(`[deleteBook] Attempting to delete book: ${bookId} by user: ${userId}`);
+
+    // Find the book first to verify ownership
+    const book = await Book.findById(bookId);
+    if (!book) {
+        throw new Error("Book not found");
+    }
+
+    // Verify that the user is the owner of the book
+    if (book.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only delete books you created");
+    }
+
+    // Get all list IDs referenced by this book
+    const listIds = [];
+    book.topics.forEach(topic => {
+        topic.subtopics.forEach(subtopic => {
+            listIds.push(subtopic.listId);
+        });
+    });
+
+    // Delete the referenced lists and their associated data
+    if (listIds.length > 0) {
+        await List.deleteMany({ _id: { $in: listIds }, ownerId: userId });
+        await UserListProgress.deleteMany({ listId: { $in: listIds } });
+        await ListReadingProgress.deleteMany({ listId: { $in: listIds } });
+        await VocabularyUsageLog.deleteMany({ listId: { $in: listIds } });
+        await ExerciseResult.deleteMany({ listId: { $in: listIds } });
+    }
+
+    // Delete the book
+    await Book.findByIdAndDelete(bookId);
+
+    console.log(`[deleteBook] Successfully deleted book: ${bookId} and ${listIds.length} associated lists`);
+    return { success: true, bookId, deletedLists: listIds.length };
+};
+
+const removeSubtopicFromBook = async (bookId, topicId, subtopicId, userId) => {
+    const book = await Book.findById(bookId);
+    if (!book) {
+        throw new Error("Book not found");
+    }
+    
+    if (book.ownerId.toString() !== userId.toString()) {
+        throw new Error("Unauthorized: You can only modify books you created");
+    }
+    
+    // Get the subtopic to find the listId before removing it
+    const topic = book.topics.id(topicId);
+    if (!topic) {
+        throw new Error("Topic not found");
+    }
+    
+    const subtopic = topic.subtopics.id(subtopicId);
+    if (!subtopic) {
+        throw new Error("Subtopic not found");
+    }
+    
+    const listId = subtopic.listId;
+    
+    // Remove the subtopic from the book
+    book.removeSubtopic(topicId, subtopicId);
+    await book.save();
+    
+    // Delete the associated list and its data
+    await deleteList(listId.toString(), userId);
+    
+    return { success: true, deletedListId: listId };
 };
 
 const loadList = async (listId) => {
@@ -609,7 +736,14 @@ export default {
     loadListOfLists,
     loadList,
     deleteList,
+    // Books management
     loadListOfVocabularyBooks,
+    createBook,
+    loadBook,
+    addTopicToBook,
+    addSubtopicToBook,
+    deleteBook,
+    removeSubtopicFromBook,
 };
 
 
