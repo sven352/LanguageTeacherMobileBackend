@@ -3,6 +3,8 @@ import { preGenerateReadingExercise } from '../../utils/readingExercisePreGenera
 import ReadingExerciseProgress from "../../models/assignments/ReadingExerciseProgress.js";
 import ListReadingProgress from "../../models/lists/ListReadingProgress.js";
 import StudentAssignmentProgress from "../../models/assignments/StudentAssignmentProgress.js";
+import TranslationService from "../../services/translationService.js";
+import SpeechService from "../../services/speechService.js";
 
 const handleStartReadingExercise = (socket, io) => async (data) => {
     try {
@@ -390,7 +392,7 @@ const handleTranslateSentenceInReading = (socket, io) => async (data) => {
 
 const handlePronounceSentenceInReading = (socket, io) => async (data) => {
     try {
-        const { sentence, attemptId } = data;
+        const { sentence, attemptId, sentenceId } = data;
 
         console.log("[ReadingExercise] Pronouncing sentence", { attemptId });
 
@@ -430,6 +432,7 @@ const handlePronounceSentenceInReading = (socket, io) => async (data) => {
 
         socket.emit(READING_EVENTS.SENTENCE_PRONOUNCED_IN_READING, {
             sentence,
+            sentenceId,
             blobUrl: `data:audio/wav;base64,${base64}`,
             arrayBuffer: base64,
         });

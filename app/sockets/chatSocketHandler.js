@@ -100,6 +100,7 @@ const socketHandler = (io) => {
     socket.on(READING_EVENTS.START_READING_EXERCISE, readingHandlers.handleStartReadingExercise(socket, io));
     socket.on(READING_EVENTS.EXPLAIN_WORD_IN_READING, readingHandlers.handleExplainWordInReading(socket, io));
     socket.on(READING_EVENTS.TRANSLATE_SENTENCE_IN_READING, readingHandlers.handleTranslateSentenceInReading(socket, io));
+    socket.on(READING_EVENTS.PRONOUNCE_SENTENCE_IN_READING, readingHandlers.handlePronounceSentenceInReading(socket, io));
     socket.on(READING_EVENTS.EVALUATE_READING_ANSWER, readingHandlers.handleEvaluateReadingAnswer(socket, io));
     socket.on(READING_EVENTS.COMPLETE_READING_EXERCISE, readingHandlers.handleCompleteReadingExercise(socket, io));
 
