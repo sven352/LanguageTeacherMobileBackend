@@ -411,11 +411,17 @@ const generateTableOfContents = async (studyLanguage, knownLanguage, prompt = nu
         : "";
 
     const systemPrompt = createTableOfContentsPrompt()[1]
-        .replace("{studyLanguage}", studyLanguageText)
-        .replace("{knownLanguage}", knownLanguageText)
-        .replace("{userPrompt}", userPromptSection)
-        .replace("{topicCount}", topicCount.toString())
-        .replace("{subtopicCount}", subtopicCount.toString());
+        .replace(/\{studyLanguage\}/g, studyLanguageText)
+        .replace(/\{knownLanguage\}/g, knownLanguageText)
+        .replace(/\{userPrompt\}/g, userPromptSection)
+        .replace(/\{topicCount\}/g, topicCount.toString())
+        .replace(/\{subtopicCount\}/g, subtopicCount.toString());
+
+    // Debug logging to check for any unreplaced placeholders
+    console.log("Final system prompt:", systemPrompt.substring(0, 300) + "...");
+    if (systemPrompt.includes("{") || systemPrompt.includes("}")) {
+        console.warn("WARNING: Prompt still contains unreplaced placeholders!");
+    }
 
     const promptTemplate = ChatPromptTemplate.fromMessages([
         ["system", systemPrompt + "\\n\\n{format_instructions}"],
@@ -436,6 +442,34 @@ const generateTableOfContents = async (studyLanguage, knownLanguage, prompt = nu
 
     console.log(`Table of contents generated in ${seconds} seconds`);
     console.log(`Generated ${response.chapters?.length || 0} chapters`);
+
+    // Validate and fix the subtopic count if necessary
+    if (response.chapters && Array.isArray(response.chapters)) {
+        response.chapters.forEach((chapter, chapterIndex) => {
+            if (chapter.subchapters && Array.isArray(chapter.subchapters)) {
+                const currentSubchapterCount = chapter.subchapters.length;
+                console.log(`Chapter ${chapterIndex + 1} has ${currentSubchapterCount} subchapters (expected: ${subtopicCount})`);
+                
+                if (currentSubchapterCount !== subtopicCount) {
+                    console.warn(`WARNING: Chapter ${chapterIndex + 1} has ${currentSubchapterCount} subchapters but should have ${subtopicCount}`);
+                    
+                    // Fix the count by trimming or duplicating
+                    if (currentSubchapterCount > subtopicCount) {
+                        // Trim excess subchapters
+                        chapter.subchapters = chapter.subchapters.slice(0, subtopicCount);
+                        console.log(`Trimmed chapter ${chapterIndex + 1} to ${subtopicCount} subchapters`);
+                    } else if (currentSubchapterCount < subtopicCount && currentSubchapterCount > 0) {
+                        // Add generic subchapters to meet the count
+                        const needed = subtopicCount - currentSubchapterCount;
+                        for (let i = 0; i < needed; i++) {
+                            chapter.subchapters.push(`${chapter.title} - Part ${currentSubchapterCount + i + 1}`);
+                        }
+                        console.log(`Added ${needed} subchapters to chapter ${chapterIndex + 1}`);
+                    }
+                }
+            }
+        });
+    }
 
     return response;
 };

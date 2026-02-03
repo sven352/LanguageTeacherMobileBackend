@@ -210,22 +210,23 @@ Your task is to generate a comprehensive, well-organized table of contents with 
 
 {userPrompt}
 
-Guidelines:
-- Create a logical progression from beginner to intermediate topics
+CRITICAL REQUIREMENTS:
 - Generate EXACTLY {topicCount} main chapters covering essential vocabulary domains
-- Each chapter should have EXACTLY {subtopicCount} subchapters for more specific topics
+- Each chapter MUST have EXACTLY {subtopicCount} subchapters - no more, no less
+- If {subtopicCount} is 1, each chapter should have only 1 subchapter
+- If {subtopicCount} is 2, each chapter should have only 2 subchapters
+- If {subtopicCount} is 3, each chapter should have only 3 subchapters
+- And so on...
+
+Additional Guidelines:
+- Create a logical progression from beginner to intermediate topics
 - Focus on practical, everyday vocabulary domains that learners need
 - Make chapter and subchapter titles clear, descriptive, and motivating
 - Progress from basic everyday topics to more complex themes
 - All titles should be in {knownLanguage} so learners understand the structure
 - If the user provided specific requirements or topics above, prioritize incorporating them while maintaining a logical structure
 
-Example structure:
-Chapter 1: Basics & Greetings
-  - Meeting people
-  - Introducing yourself
-  - Basic courtesy phrases
-  - Numbers and counting
+IMPORTANT: Count your subchapters for each chapter carefully. Each chapter must have exactly {subtopicCount} subchapters.
 
 Generate a complete, ready-to-use table of contents that a language learner would find logical and comprehensive.`;
 
