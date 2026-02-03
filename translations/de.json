@@ -395,7 +395,9 @@
     "describeExampleSentences": "Beschreiben Sie die Beispielsätze (optional)",
     "exampleSentencesPlaceholder": "Z.B. 'Erstelle einfache Präsenssätze' oder 'Verwende diese Wörter in einem alltäglichen Gesprächskontext'",
     "generateSentences": "Sätze generieren",
-    "generatingSentences": "Wird generiert..."
+    "generatingSentences": "Wird generiert...",
+    "addSubtopic": "Unterthema hinzufügen",
+    "addNewChapter": "Neues Kapitel hinzufügen"
   },
   "lessonCreator": {
     "title": "Neue Lektion erstellen",

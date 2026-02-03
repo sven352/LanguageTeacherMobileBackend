@@ -395,7 +395,9 @@
     "describeExampleSentences": "Describe the example sentences (optional)",
     "exampleSentencesPlaceholder": "E.g., 'Create simple present tense sentences' or 'Use these words in a daily conversation context'",
     "generateSentences": "Generate Sentences",
-    "generatingSentences": "Generating..."
+    "generatingSentences": "Generating...",
+    "addSubtopic": "Add Subtopic",
+    "addNewChapter": "Add New Chapter"
   },
   "lessonCreator": {
     "title": "Create New Lesson",
