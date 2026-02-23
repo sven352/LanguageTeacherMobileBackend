@@ -3,6 +3,10 @@ export const LESSON_EVENTS = {
     LIST_OF_LESSONS_LOADED: "listOfLessonsLoaded",
     LOAD_LIST_OF_LESSONS_ERROR: "loadListOfLessonsError",
 
+    GENERATE_TABLE_OF_CONTENTS: "generateTableOfContents",
+    TABLE_OF_CONTENTS_GENERATED: "tableOfContentsGenerated",
+    GENERATE_TABLE_OF_CONTENTS_ERROR: "generateTableOfContentsError",
+
     GENERATE_LESSON_PREVIEW: "generateLessonPreview",
     LESSON_PREVIEW_GENERATED: "lessonPreviewGenerated",
     GENERATE_LESSON_PREVIEW_ERROR: "generateLessonPreviewError",

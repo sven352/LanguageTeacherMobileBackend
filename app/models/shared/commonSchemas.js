@@ -1,9 +1,27 @@
 import mongoose from "mongoose";
 
 /**
- * Shared vocabulary item schema used by Lessons, Assignments, and Lists
+ * Updated vocabulary item schema - now references VocabularySource collection
+ * Used by Lessons, Assignments, and Lists to reference centralized vocabulary
  */
 export const vocabularyItemSchema = new mongoose.Schema({
+  vocabularySourceId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "VocabularySource",
+    required: true,
+  },
+  category: {
+    type: String,
+    enum: ["mandatory", "optional", "supplementary"],
+    default: "mandatory",
+  },
+}, { _id: true });
+
+/**
+ * Legacy embedded vocabulary item schema 
+ * Kept for compatibility during transition or specific use cases
+ */
+export const embeddedVocabularyItemSchema = new mongoose.Schema({
   studyLanguageText: {
     type: String,
     required: true,

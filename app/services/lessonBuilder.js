@@ -4,6 +4,7 @@ import { RunnableSequence } from "@langchain/core/runnables";
 import { StructuredOutputParser } from "langchain/output_parsers";
 import jsonLlm from "./tutor/model.js";
 import synthesizeAndStoreAudio from "./audioService.js";
+import { createTableOfContentsPrompt } from "../data/prompts.js";
 
 // Constants
 const LANGUAGE_MAPPER = {
@@ -387,10 +388,127 @@ Format your response in JSON with this structure:
     return results;
 };
 
+// Generate Table of Contents for a vocabulary learning book
+const generateTableOfContents = async (studyLanguage, knownLanguage, prompt = null, topicCount = 10, subtopicCount = 4) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    console.log(`Generating table of contents for ${studyLanguageText} learning book with ${topicCount} topics and ${subtopicCount} subtopics each`);
+
+    // Create the schema for TOC
+    const tocParser = StructuredOutputParser.fromZodSchema(
+        z.object({
+            chapters: z.array(z.object({
+                title: z.string().describe("The chapter title"),
+                subchapters: z.array(z.string()).describe("List of subchapter titles"),
+            })),
+        })
+    );
+
+    // Build user prompt section
+    const userPromptSection = prompt 
+        ? `User's specific requirements:\n${prompt}\n\n` 
+        : "";
+
+    const systemPrompt = createTableOfContentsPrompt()[1]
+        .replace(/\{studyLanguage\}/g, studyLanguageText)
+        .replace(/\{knownLanguage\}/g, knownLanguageText)
+        .replace(/\{userPrompt\}/g, userPromptSection)
+        .replace(/\{topicCount\}/g, topicCount.toString())
+        .replace(/\{subtopicCount\}/g, subtopicCount.toString());
+
+    // Debug logging to check for any unreplaced placeholders
+    console.log("Final system prompt:", systemPrompt.substring(0, 300) + "...");
+    if (systemPrompt.includes("{") || systemPrompt.includes("}")) {
+        console.warn("WARNING: Prompt still contains unreplaced placeholders!");
+    }
+
+    const promptTemplate = ChatPromptTemplate.fromMessages([
+        ["system", systemPrompt + "\\n\\n{format_instructions}"],
+    ]);
+
+    const chain = RunnableSequence.from([
+        promptTemplate,
+        jsonLlm,
+        tocParser,
+    ]);
+
+    const start = new Date();
+    const response = await chain.invoke({
+        format_instructions: tocParser.getFormatInstructions(),
+    });
+    const end = new Date() - start;
+    const seconds = Math.floor(end / 1000);
+
+    console.log(`Table of contents generated in ${seconds} seconds`);
+    console.log(`Generated ${response.chapters?.length || 0} chapters`);
+
+    // Validate and fix the subtopic count if necessary
+    if (response.chapters && Array.isArray(response.chapters)) {
+        response.chapters.forEach((chapter, chapterIndex) => {
+            if (chapter.subchapters && Array.isArray(chapter.subchapters)) {
+                const currentSubchapterCount = chapter.subchapters.length;
+                console.log(`Chapter ${chapterIndex + 1} has ${currentSubchapterCount} subchapters (expected: ${subtopicCount})`);
+                
+                if (currentSubchapterCount !== subtopicCount) {
+                    console.warn(`WARNING: Chapter ${chapterIndex + 1} has ${currentSubchapterCount} subchapters but should have ${subtopicCount}`);
+                    
+                    // Fix the count by trimming or duplicating
+                    if (currentSubchapterCount > subtopicCount) {
+                        // Trim excess subchapters
+                        chapter.subchapters = chapter.subchapters.slice(0, subtopicCount);
+                        console.log(`Trimmed chapter ${chapterIndex + 1} to ${subtopicCount} subchapters`);
+                    } else if (currentSubchapterCount < subtopicCount && currentSubchapterCount > 0) {
+                        // Add generic subchapters to meet the count
+                        const needed = subtopicCount - currentSubchapterCount;
+                        for (let i = 0; i < needed; i++) {
+                            chapter.subchapters.push(`${chapter.title} - Part ${currentSubchapterCount + i + 1}`);
+                        }
+                        console.log(`Added ${needed} subchapters to chapter ${chapterIndex + 1}`);
+                    }
+                }
+            }
+        });
+    }
+
+    return response;
+};
+
+// Helper function to generate vocabulary for a specific subtopic (for vocabulary book chapters)
+const generateVocabularyForSubtopic = async (chapterTitle, subchapterTitle, studyLanguage, knownLanguage, additionalPrompt = null, vocabularyCount = 10) => {
+    const studyLanguageText = getLanguageName(studyLanguage);
+    const knownLanguageText = getLanguageName(knownLanguage);
+
+    console.log(`Generating vocabulary for subtopic: "${chapterTitle} - ${subchapterTitle}"`);
+
+    // Build the context-aware prompt
+    const contextPrompt = `Generate vocabulary for the topic "${chapterTitle}", specifically for the subtopic "${subchapterTitle}".`;
+    const userPromptSection = additionalPrompt ? `\n\nAdditional requirements from the user:\n${additionalPrompt}` : "";
+    const fullPrompt = contextPrompt + userPromptSection;
+
+    // Generate vocabulary using the existing chain
+    const response = await invokeVocabularyChain(fullPrompt, "", studyLanguageText, knownLanguageText, false, vocabularyCount);
+
+    // Process vocabulary items without audio
+    const words = await processVocabularyItems(response.words, "word", studyLanguage, knownLanguage, false);
+    const vocabularyItems = words;
+
+    console.log(`Generated ${vocabularyItems.length} vocabulary items for "${subchapterTitle}"`);
+    
+    // Return structured data with topic/subtopic information
+    return {
+        chapterTitle,
+        subchapterTitle,
+        vocabulary: vocabularyItems,
+    };
+};
+
 export default {
     generateVocabTextOnlyFromPrompt,
     generateVocabListFromPromptAndUploads,
     addAudioToVocabularyItems,
     generateVerbConjugations,
     generateExampleSentences,
+    generateTableOfContents,
+    generateVocabularyForSubtopic,
 };

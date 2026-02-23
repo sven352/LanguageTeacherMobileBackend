@@ -47,6 +47,7 @@ const socketHandler = (io) => {
 
     // Lesson management socket events
     socket.on(LESSON_EVENTS.LOAD_LIST_OF_LESSONS, lessonHandlers.handleLoadListOfLessons(socket, io));
+    socket.on(LESSON_EVENTS.GENERATE_TABLE_OF_CONTENTS, lessonHandlers.handleGenerateTableOfContents(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_LESSON_PREVIEW, lessonHandlers.handleGenerateLessonPreview(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_CONJUGATIONS, lessonHandlers.handleGenerateConjugations(socket, io));
     socket.on(LESSON_EVENTS.GENERATE_EXAMPLE_SENTENCES, lessonHandlers.handleGenerateExampleSentences(socket, io));
@@ -71,7 +72,17 @@ const socketHandler = (io) => {
     socket.on(LIST_EVENTS.LOAD_LIST, listHandlers.handleLoadList(socket, io));
     socket.on(LIST_EVENTS.ADD_LIST, listHandlers.handleAddList(socket, io));
     socket.on(LIST_EVENTS.DELETE_LIST, listHandlers.handleDeleteList(socket, io));
+    socket.on(LIST_EVENTS.GENERATE_TABLE_OF_CONTENTS, listHandlers.handleGenerateTableOfContents(socket, io));
     socket.on(LIST_EVENTS.GENERATE_LIST_PREVIEW, listHandlers.handleGenerateListPreview(socket, io));
+    socket.on(LIST_EVENTS.GENERATE_VOCABULARY_FOR_SUBTOPIC, listHandlers.handleGenerateVocabularyForSubtopic(socket, io));
+    
+    // Books (teacher mode)
+    socket.on("loadListOfBooks", listHandlers.handleLoadListOfVocabularyBooks(socket, io));
+    socket.on("createBook", listHandlers.handleCreateBook(socket, io));
+    socket.on("createBookFromVocabularyPages", listHandlers.handleCreateBookFromVocabularyPages(socket, io));
+    socket.on("loadVocabularyBook", listHandlers.handleLoadVocabularyBook(socket, io));
+    socket.on("deleteBook", listHandlers.handleDeleteVocabularyBook(socket, io));
+    socket.on("addTopicToBook", listHandlers.handleAddTopicToBook(socket, io));
 
     // Stats socket events
     socket.on(STATS_EVENTS.LOAD_CLASSIFIED_VOCABULARY, statsHandlers.handleLoadClassifiedVocabulary(socket, io));
